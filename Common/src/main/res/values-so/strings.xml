@@ -3810,7 +3810,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="activation_body">Si aad u bilowdo isticmaalka app-ka, geli koodka hawlgelinta hoos.</string>
     <string name="activation_code_hint">Koodka hawlgelinta</string>
     <string name="activation_button">Hawlgeli</string>
-    <string name="activation_support">Caawimaad ma u baahan tahay? La xiriir taageerada</string>
+    <string name="activation_support">Caawimaad ma u baahan tahay? Booqo feejig.com</string>
     <string name="activation_code_empty">Geli koodkaaga hawlgelinta.</string>
     <string name="activation_success">Hawlgelintu way guulaysatay</string>
     <string name="activation_invalid">Koodka hawlgelintu sax maaha.</string>

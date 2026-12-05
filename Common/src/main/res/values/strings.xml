@@ -3950,7 +3950,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="activation_body">To begin using the app, enter your activation code below.</string>
     <string name="activation_code_hint">Activation code</string>
     <string name="activation_button">Activate</string>
-    <string name="activation_support">Need help? Contact support</string>
+    <string name="activation_support">Need help? Visit feejig.com</string>
+    <string name="activation_email" translatable="false">support@feejig.com</string>
     <string name="activation_code_empty">Enter your activation code.</string>
     <string name="activation_success">Activation successful</string>
     <string name="activation_invalid">Invalid activation code.</string>

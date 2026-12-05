@@ -69,7 +69,7 @@ object AppUpdateSettings {
         return stored?.takeIf { UpdateSource.isValid(it) } ?: defaultUpdateSource
     }
 
-    val defaultUpdateSource: String get() = "https://marfash.com/kormeer/stable.json"
+    val defaultUpdateSource: String get() = "https://marfash.com/feejig/stable.json"
 
     fun isDefaultUpdateSource(context: Context): Boolean =
         updateSource(context) == defaultUpdateSource

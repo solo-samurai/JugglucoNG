@@ -50,6 +50,21 @@ public class ActivationActivity extends AppCompatActivity {
         progressLoading = findViewById(R.id.progress_loading);
         txtStatus = findViewById(R.id.status_message);
 
+        findViewById(R.id.activation_support).setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://feejig.com")));
+            } catch (android.content.ActivityNotFoundException e) {
+                // No browser: the address stays on screen to type elsewhere.
+            }
+        });
+        findViewById(R.id.activation_email).setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:support@feejig.com")));
+            } catch (android.content.ActivityNotFoundException e) {
+                // No email app: the address stays on screen to copy.
+            }
+        });
+
         btnActivate.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
