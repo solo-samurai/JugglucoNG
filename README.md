@@ -10,8 +10,8 @@ added, and changes need a PIN or the parent's fingerprint or face.
 <sub>English · Soomaali</sub>
 
 > [!WARNING]
-> **Feejig is not a medical device.** It has not been cleared or approved by the FDA, CE-marked or approved by any
-> other medical regulator, and it has not been clinically validated. Readings may be wrong, late or missing. Do not
+> **Feejig is not a medical device.** It has not been approved as a medical device by any health authority, and it
+> has not been clinically validated. Readings may be wrong, late or missing. Do not
 > use Feejig to decide insulin doses or any other treatment, and do not rely on its alarms alone. Always confirm
 > readings with the sensor manufacturer's official app or reader, or with a fingerstick meter, and follow the advice
 > of your doctor or diabetes team. In an emergency, call your local emergency number.
