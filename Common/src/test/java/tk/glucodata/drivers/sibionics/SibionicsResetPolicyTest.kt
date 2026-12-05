@@ -101,7 +101,7 @@ class SibionicsResetPolicyTest {
     @Test
     fun `hard reset runs four hours before the 23 day expected end`() {
         assertEquals(
-            start + SibionicsConstants.SIBIONICS2_EXPECTED_LIFETIME_MS -
+            start + SibionicsConstants.SIBIONICS2_RESET_POLICY_LIFETIME_MS -
                 SibionicsResetPolicy.EXPECTED_END_GUARD_MS,
             hardDeadline,
         )

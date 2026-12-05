@@ -232,6 +232,7 @@ class SibionicsBleManager(
     @Volatile private var connectionKeyGroups: List<SibionicsConstants.Variant> = emptyList()
     @Volatile private var loggedChineseProtocolMismatch: Boolean = false
     @Volatile private var pendingResetCommand: Boolean = false
+    private var loggedFeejigEnd = false
     @Volatile private var discardNotificationsUntilResetDisconnect: Boolean = false
     @Volatile private var loggedDiscardedPostResetNotification: Boolean = false
     @Volatile private var connectionPrioritySettled: Boolean = false
@@ -426,7 +427,8 @@ class SibionicsBleManager(
         ) {
             SibionicsRegistry.saveAutoResetDays(context, SerialNumber, autoResetDays)
         }
-        pendingResetCommand = SibionicsRegistry.isResetRequested(context, SerialNumber)
+        // Feejig never sends a reset, including one queued before an update to this build.
+        pendingResetCommand = false
         algorithmSelection = SibionicsRegistry.loadAlgorithmSelection(context, SerialNumber)
         // The diagnostics trace is a debug preference, so it has to be restored
         // here too: a toggle that silently resets on restart is worse than no
@@ -2018,7 +2020,14 @@ class SibionicsBleManager(
             )
         }.onFailure {
             Log.stack(SibionicsConstants.TAG, "local algorithm rebuild", it)
-        }.getOrNull() ?: return
+        }.getOrNull()?.let { rebuilt ->
+            // Feejig: nothing sampled after the 15-day limit is stored, rebuilt or not.
+            if (startTimeMs <= 0L) rebuilt else rebuilt.copy(
+                readings = rebuilt.readings.filter {
+                    it.sampleMs < startTimeMs + SibionicsConstants.FEEJIG_MAX_LIFETIME_MS
+                },
+            )
+        } ?: return
         if (result.readings.isEmpty() || generation != rebuildGeneration || selection != algorithmSelection ||
             variantSnapshot != variant || shortCodeSnapshot != shortCode || sensitivitySnapshot != sensitivity
         ) return
@@ -2334,7 +2343,17 @@ class SibionicsBleManager(
         if (readings.isEmpty()) return
         val history = ArrayList<EmittedReading>()
         var live: EmittedReading? = null
+        // Feejig: a sensor ends at 15 days. Readings sampled after that are not stored or
+        // shown, so the sensor reads as ended and has to be replaced.
+        val endMs = if (startTimeMs > 0L) startTimeMs + SibionicsConstants.FEEJIG_MAX_LIFETIME_MS else Long.MAX_VALUE
         for (reading in readings.sortedBy { it.sampleMs }) {
+            if (reading.sampleMs >= endMs) {
+                if (!loggedFeejigEnd) {
+                    loggedFeejigEnd = true
+                    Log.i(SibionicsConstants.TAG, "sensor past Feejig's 15-day limit; readings no longer stored")
+                }
+                continue
+            }
             if (reading.live) {
                 live = reading
             } else if (reading.index != lastLiveIndexSeen) {
@@ -2632,12 +2651,15 @@ class SibionicsBleManager(
         }
     }
 
-    override fun supportsResetAction(): Boolean = true
+    // Feejig: no manual reset either; a reset would start a new session past 15 days.
+    override fun supportsResetAction(): Boolean = false
 
-    override fun sendMaintenanceCommand(opCode: Int): Boolean =
-        if (opCode == 0x10 || opCode == 0) resetSensor() else false
+    override fun sendMaintenanceCommand(opCode: Int): Boolean = false
 
-    override fun resetSensor(): Boolean {
+    override fun resetSensor(): Boolean = false
+
+    @Suppress("unused")
+    private fun upstreamResetSensor(): Boolean {
         Applic.app?.let { SibionicsRegistry.requestReset(it, SerialNumber) }
         pendingResetCommand = false
         val ok = writeResetCommand("user")
@@ -2702,8 +2724,8 @@ class SibionicsBleManager(
 
     override fun supportsClearCalibrationAction(): Boolean = false
 
-    override fun supportsAutoReset(): Boolean =
-        variant == SibionicsConstants.Variant.SIBIONICS2
+    // Feejig never resets a sensor into another session: at 15 days it is replaced.
+    override fun supportsAutoReset(): Boolean = false
 
     override fun getAutoResetDays(): Int = autoResetDays
 
@@ -2839,7 +2861,7 @@ class SibionicsBleManager(
     }
 
     private fun maybeScheduleAutoReset() {
-        if (variant != SibionicsConstants.Variant.SIBIONICS2 ||
+        if (!supportsAutoReset() || variant != SibionicsConstants.Variant.SIBIONICS2 ||
             autoResetScheduled || pendingResetCommand || startTimeMs <= 0L
         ) return
         if (System.currentTimeMillis() < autoResetNotBeforeMs) {
@@ -2885,7 +2907,7 @@ class SibionicsBleManager(
 
     private fun scheduleResetMaintenanceCheck() {
         handler.removeCallbacks(resetMaintenanceRunnable)
-        if (variant != SibionicsConstants.Variant.SIBIONICS2 ||
+        if (!supportsAutoReset() || variant != SibionicsConstants.Variant.SIBIONICS2 ||
             autoResetScheduled || pendingResetCommand || startTimeMs <= 0L
         ) return
         val context = Applic.app ?: return

@@ -2608,6 +2608,14 @@ class ICanHealthBleManager(
                 scheduleNoDataWatchdogIfNeeded()
                 return
             }
+            if (pastFeejigLimit(sampleTimeMs)) {
+                // Feejig: the sensor has ended at 15 days. Its readings are not stored or shown.
+                lastHandledLiveSequence = reading.sequenceNumber
+                lastHandledLiveTimestampMs = sampleTimeMs
+                phase = Phase.STREAMING
+                setUiStatus(UiStatusKind.CONNECTED)
+                return
+            }
             latestCurrentRaw = reading.currentValue
             latestTemperatureC = reading.temperatureC
             if (glucoseTransfer) {
@@ -2788,6 +2796,13 @@ class ICanHealthBleManager(
                 Log.w(TAG, "Unsupported SN history subtype=${batch.subtype} len=${data.size}")
             }
         }
+    }
+
+    /** Feejig: a Sinocare sensor ends 15 days after its session started. */
+    private fun pastFeejigLimit(sampleTimeMs: Long): Boolean {
+        val start = sessionStartEpochMs
+        return start > 0L &&
+            sampleTimeMs >= start + ICanHealthConstants.ADVISORY_EXPECTED_LIFETIME_DAYS * 24L * 60L * 60L * 1000L
     }
 
     private fun storeMeasurement(glucoseMgdl: Float, sampleTimeMs: Long) {
@@ -4221,7 +4236,9 @@ class ICanHealthBleManager(
                 SerialNumber, firstMinute, lastMinuteEnd,
             ) ?: return emptySet()
         val deletedMinutes = deleted.mapTo(HashSet()) { it / SEQUENCE_UNIT_MS }
-        val eligible = ordered.filter { it.timestampMs / SEQUENCE_UNIT_MS !in deletedMinutes }
+        val eligible = ordered.filter {
+            it.timestampMs / SEQUENCE_UNIT_MS !in deletedMinutes && !pastFeejigLimit(it.timestampMs)
+        }
         val repairedIntervals = if (repair) {
             ICanHealthHistoryPolicy.timezoneRepairIntervals(
                 LongArray(eligible.size) { eligible[it].timestampMs }, readingIntervalMs(),

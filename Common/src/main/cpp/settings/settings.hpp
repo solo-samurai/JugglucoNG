@@ -978,9 +978,10 @@ public:
     int unit = data()->unit;
 
     if (unit == 0) {
-      // Feejig: a new install starts in mg/dL whatever the country.
-      (void)country;
-      unit = 2;
+      if (country && *country)
+        unit = getunit(country);
+      else
+        unit = 3;
       setalarms(36 * 18, 9 * 180, false, false, false, false);
       setranges(0, 13 * 180, 36 * 18, 9 * 180);
     } else {

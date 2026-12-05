@@ -96,7 +96,8 @@ android {
                     : ['arm64-v8a', 'armeabi-v7a']))
         }
 
-        applicationId = "tk.glucodata.ng"
+        // Feejig's own Play Store identity (upstream: tk.glucodata.ng).
+        applicationId = "com.marfash.feejig"
         versionName = appVersionName
         versionCode = appVersionCode
 
@@ -403,7 +404,7 @@ androidComponents {
         def parts = [isWear ? 'wear' : '', buildTypeTag].findAll { it }
         def suffix = parts ? '-' + parts.join('-') : ''
         variant.outputs.each { output ->
-            output.outputFileName.set("JugglucoNG-${appVersionName}${suffix}.apk")
+            output.outputFileName.set("Feejig-${appVersionName}${suffix}.apk")
         }
         // Feejig ships English and Somali only (res/xml/locales_config.xml). Debug keeps every
         // translation so the JVM tests that render other locales still run.

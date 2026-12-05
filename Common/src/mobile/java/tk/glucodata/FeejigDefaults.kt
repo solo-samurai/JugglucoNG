@@ -25,10 +25,23 @@ object FeejigDefaults {
         biometricUnlock = true,
     )
 
+    /** mg/dL, as Settings › Unit stores it. */
+    const val UNIT_MGDL = 2
+
+    private const val PREFS = "feejig_defaults"
+    private const val KEY_APPLIED = "applied"
+
+    /** Runs once per installation; later launches and updates leave every choice alone. */
     @JvmStatic
     fun applyOnFirstInstall(context: Context) {
-        if (!isFirstInstall(context)) return
-        RestrictedMode.applyFirstRunDefaults(context, CHILD_MODE, DEFAULT_PIN)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_APPLIED, false)) return
+        if (isFirstInstall(context)) {
+            RestrictedMode.applyFirstRunDefaults(context, CHILD_MODE, DEFAULT_PIN)
+            // The same as picking mg/dL in Settings › Unit.
+            (context as? Applic ?: Applic.app)?.setunit(UNIT_MGDL)
+        }
+        prefs.edit().putBoolean(KEY_APPLIED, true).apply()
     }
 
     /** Installed and never updated: the install and update times are the same. */

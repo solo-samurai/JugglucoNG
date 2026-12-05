@@ -11,11 +11,19 @@ object SibionicsConstants {
     const val DAY_MS = 24L * 60L * 60L * 1000L
     const val MAX_ALGORITHM_GLUCOSE_MMOL = 50.0f
     const val MAX_ALGORITHM_GLUCOSE_MGDL = MAX_ALGORITHM_GLUCOSE_MMOL * MGDL_PER_MMOLL
+    /**
+     * Feejig: no Sibionics sensor is used past 15 days. Readings sampled later are not stored
+     * or shown, and the sensor is never reset to start another session; it has to be replaced.
+     */
+    const val FEEJIG_MAX_LIFETIME_MS = 15L * DAY_MS
     const val DEFAULT_EXPECTED_LIFETIME_MS = 14L * DAY_MS
-    const val EXTENDED_CHINESE_LIFETIME_MS = 572L * 60L * 60L * 1000L - 19L * 60L * 1000L
-    const val SIBIONICS2_OFFICIAL_LIFETIME_MS = 15L * DAY_MS
-    const val SIBIONICS2_EXPECTED_LIFETIME_MS = 15L * DAY_MS
-    const val GS3_EXPECTED_LIFETIME_MS = DEFAULT_EXPECTED_LIFETIME_MS + 36L * 60L * 60L * 1000L
+    const val EXTENDED_CHINESE_LIFETIME_MS = FEEJIG_MAX_LIFETIME_MS
+    const val SIBIONICS2_OFFICIAL_LIFETIME_MS = FEEJIG_MAX_LIFETIME_MS
+    const val SIBIONICS2_EXPECTED_LIFETIME_MS = FEEJIG_MAX_LIFETIME_MS
+    const val GS3_EXPECTED_LIFETIME_MS = FEEJIG_MAX_LIFETIME_MS
+
+    /** Upstream's Sibionics 2 wear, read only by [SibionicsResetPolicy], which Feejig never runs. */
+    const val SIBIONICS2_RESET_POLICY_LIFETIME_MS = 23L * DAY_MS
 
     const val MANAGED_PREFIX = "SIBI:"
 
