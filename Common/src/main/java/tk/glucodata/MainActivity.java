@@ -491,6 +491,13 @@ public class MainActivity extends AppCompatActivity implements NfcAdapter.Reader
         }
 
         super.onCreate(savedInstanceState);
+        android.content.SharedPreferences prefs = getSharedPreferences("activation_prefs", MODE_PRIVATE);
+        if (!prefs.getBoolean("activated", false)) {
+            Intent intent = new Intent(this, ActivationActivity.class);
+            startActivity(intent);
+            finish();
+            return;
+        }
         thisone = this;
 
         if (android.os.Build.VERSION.SDK_INT >= 21) {

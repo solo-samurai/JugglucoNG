@@ -83,6 +83,7 @@ object RestrictedMode {
     private const val KEY_LOCKOUT_UNTIL_ELAPSED = "pin_lockout_until_elapsed_ms"
     private const val KEY_LOCKOUT_DURATION = "pin_lockout_duration_ms"
     private const val KEY_LOCKOUT_BOOT = "pin_lockout_boot"
+    private const val KEY_FIRST_RUN_DEFAULTS = "first_run_defaults_applied"
 
     /** How long the app may be off screen before full mode ends by itself. */
     const val RELOCK_GRACE_MS = 60_000L
@@ -174,6 +175,36 @@ object RestrictedMode {
                 after.copy(biometricUnlock = after.biometricUnlock && after.hasPin),
                 unlocked,
             )
+        }
+    }
+
+    /**
+     * Writes [defaults] and [pin] once, on a phone whose restricted-mode file has never been
+     * written, so a product build can start restricted. An existing configuration is never
+     * touched, and the session starts locked.
+     */
+    @JvmStatic
+    fun applyFirstRunDefaults(context: Context, defaults: RestrictedModeConfig, pin: String?) {
+        synchronized(this) {
+            val prefs = prefs(context)
+            if (prefs.getBoolean(KEY_FIRST_RUN_DEFAULTS, false) || prefs.contains(KEY_ENABLED)) return
+            val withPin = pin != null && RestrictedModePin.isValid(pin)
+            val editor = prefs.edit()
+                .putBoolean(KEY_ENABLED, defaults.enabled)
+                .putBoolean(KEY_ALLOW_SENSOR_CHANGE, defaults.allowSensorChange)
+                .putStringSet(KEY_ALLOWED_SENSOR_TYPES, defaults.allowedSensorTypes)
+                .putBoolean(KEY_ALLOW_JOURNAL, defaults.allowJournal)
+                .putBoolean(KEY_ALLOW_CALIBRATION, defaults.allowCalibration)
+                .putBoolean(KEY_ALLOW_ALARM_STOP, defaults.allowAlarmStop)
+                .putBoolean(KEY_ALLOW_ALARM_SETTINGS, defaults.allowAlarmSettings)
+                .putBoolean(KEY_ALLOW_VOICE_SETTINGS, defaults.allowVoiceSettings)
+                .putBoolean(KEY_ALLOW_DISPLAY_SETTINGS, defaults.allowDisplaySettings)
+                .putBoolean(KEY_BIOMETRIC, defaults.biometricUnlock && withPin)
+                .putBoolean(KEY_FIRST_RUN_DEFAULTS, true)
+            if (withPin) editor.putString(KEY_PIN, RestrictedModePin.encode(pin!!))
+            editor.commit()
+            loaded = false
+            ensureLoaded(context)
         }
     }
 

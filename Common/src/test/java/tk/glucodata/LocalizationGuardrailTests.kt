@@ -52,7 +52,10 @@ class LocalizationGuardrailTests {
         val tags = localesConfigTags()
         assertEquals("duplicate entries in locales_config.xml", tags.size, tags.toSet().size)
         assertTrue("locales_config.xml must list the default language", "en" in tags)
-        assertEquals(localeStrings.keys, tags.toSet() - "en")
+        // Feejig offers English and Somali only; the other translations stay in the tree
+        // for upstream merges and are stripped from release builds.
+        assertEquals(setOf("en", "so"), tags.toSet())
+        assertTrue(localeStrings.keys.containsAll(tags.toSet() - "en"))
     }
 
     @Test

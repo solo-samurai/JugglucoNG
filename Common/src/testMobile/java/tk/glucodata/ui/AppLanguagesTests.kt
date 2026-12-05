@@ -86,8 +86,6 @@ class AppLanguagesTests {
 
     @Test
     fun bothPortugueseVariantsHaveDistinctNativeAndTranslatedNames() {
-        val tags = AppLanguages.supportedTags(context)
-        assertTrue(tags.containsAll(listOf("pt", "pt-BR")))
         assertEquals("Português (Portugal)", AppLanguages.nativeName("pt"))
         assertEquals("Português (Brasil)", AppLanguages.nativeName("pt-BR"))
         val french = resourcesFor(Locale.FRENCH)

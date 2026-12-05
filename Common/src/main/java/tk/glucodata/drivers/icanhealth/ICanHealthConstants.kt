@@ -66,7 +66,8 @@ object ICanHealthConstants {
     // (see LAUNCHER_ENDED_STATUS_SEQUENCE_CAP_MINUTES below) — observed end-of-life
     // sequence count = 40320 min. The advisory expected end UI label should match
     // this physical cap, not the previous 31-day estimate.
-    const val ADVISORY_EXPECTED_LIFETIME_DAYS = 28
+    // Feejig caps Sinocare (iCan) sensors at 15 days.
+    const val ADVISORY_EXPECTED_LIFETIME_DAYS = 15
     private const val STANDALONE_USER_ID_LENGTH = 12
 
     // ---- BLE Service UUIDs ----

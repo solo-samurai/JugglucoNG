@@ -473,8 +473,8 @@ class SibionicsAdaptiveAlgorithmTest {
         assertEquals(14L * day, SibionicsConstants.Variant.EU.officialLifetimeMs)
         assertEquals(14L * day, SibionicsConstants.Variant.HEMATONIX.officialLifetimeMs)
         assertEquals(14L * day, SibionicsConstants.Variant.CHINESE.officialLifetimeMs)
-        assertEquals(22L * day, SibionicsConstants.Variant.SIBIONICS2.officialLifetimeMs)
-        assertEquals(23L * day, SibionicsConstants.Variant.SIBIONICS2.expectedLifetimeMs)
+        assertEquals(15L * day, SibionicsConstants.Variant.SIBIONICS2.officialLifetimeMs)
+        assertEquals(15L * day, SibionicsConstants.Variant.SIBIONICS2.expectedLifetimeMs)
         assertEquals(14L * day, SibionicsConstants.Variant.GS3.officialLifetimeMs)
         assertEquals(14L * day + 36L * 60L * 60L * 1000L, SibionicsConstants.Variant.GS3.expectedLifetimeMs)
     }

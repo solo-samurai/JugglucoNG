@@ -216,7 +216,7 @@ android {
         releasedub {
             versionNameSuffix = 'DUB'
             applicationIdSuffix = ".dub"
-            resValue "string", "app_name", "Glucy Dub"
+            resValue "string", "app_name", "Feejig Dub"
             signingConfig = signingConfigs.alg
             minifyEnabled = true
             shrinkResources = true
@@ -235,7 +235,7 @@ android {
         releasedub2 {
             versionNameSuffix = 'DUB2'
             applicationIdSuffix = ".dub2"
-            resValue "string", "app_name", "Glucy Dub 2"
+            resValue "string", "app_name", "Feejig Dub 2"
             signingConfig = signingConfigs.alg
             minifyEnabled = true
             shrinkResources = true
@@ -404,6 +404,11 @@ androidComponents {
         def suffix = parts ? '-' + parts.join('-') : ''
         variant.outputs.each { output ->
             output.outputFileName.set("JugglucoNG-${appVersionName}${suffix}.apk")
+        }
+        // Feejig ships English and Somali only (res/xml/locales_config.xml). Debug keeps every
+        // translation so the JVM tests that render other locales still run.
+        if (variant.buildType != 'debug') {
+            variant.androidResources.localeFilters.addAll(['en', 'so'])
         }
     }
 }

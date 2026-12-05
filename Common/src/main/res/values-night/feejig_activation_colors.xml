@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="activation_background">#121212</color>
+    <color name="activation_title">#FFFFFF</color>
+    <color name="activation_body">#9E9E9E</color>
+    <color name="activation_input_fill">#222222</color>
+    <color name="activation_input_stroke">#444444</color>
+    <color name="activation_input_text">#FFFFFF</color>
+    <color name="activation_input_hint">#757575</color>
+    <color name="activation_accent">#009688</color>
+    <color name="activation_accent_dark">#00695C</color>
+    <color name="activation_on_accent">#FFFFFF</color>
+    <color name="activation_error">#FF5252</color>
+</resources>

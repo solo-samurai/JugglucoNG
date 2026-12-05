@@ -25,7 +25,7 @@ object MobileComposeHost : ComposeHost {
         tk.glucodata.ui.components.SensorImages.attach(activity.applicationContext)
         activity.setContent {
             val prefs = activity.getSharedPreferences(activity.packageName + "_preferences", Context.MODE_PRIVATE)
-            val savedTheme = prefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM"
+            val savedTheme = prefs.getString("theme_mode", "LIGHT") ?: "LIGHT" // Feejig starts light
             var themeMode by remember { mutableStateOf(ThemeMode.valueOf(savedTheme)) }
 
             JugglucoTheme(themeMode = themeMode) {

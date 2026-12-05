@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Feejig activation screen, light theme (the app's default). values-night holds the dark set. -->
+<resources>
+    <color name="activation_background">#FFFFFF</color>
+    <color name="activation_title">#1B1B1F</color>
+    <color name="activation_body">#5F6368</color>
+    <color name="activation_input_fill">#F3F4F6</color>
+    <color name="activation_input_stroke">#C4C7C5</color>
+    <color name="activation_input_text">#1B1B1F</color>
+    <color name="activation_input_hint">#80868B</color>
+    <color name="activation_accent">#00796B</color>
+    <color name="activation_accent_dark">#004D40</color>
+    <color name="activation_on_accent">#FFFFFF</color>
+    <color name="activation_error">#B3261E</color>
+</resources>

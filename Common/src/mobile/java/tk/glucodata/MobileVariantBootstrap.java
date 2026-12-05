@@ -19,6 +19,7 @@ public class MobileVariantBootstrap implements VariantBootstrap {
     public void start(Application application) {
         // Idempotent safety net; the real registration happens in onCreate.
         Specific.registerBridges();
+        FeejigDefaults.applyOnFirstInstall(application);
         watchdrip.set(Natives.getwatchdrip());
         SuperGattCallback.doGadgetbridge = Natives.getgadgetbridge();
         tk.glucodata.data.HistoryRepository.resumePendingHistoryWrites();

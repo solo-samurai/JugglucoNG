@@ -3,7 +3,6 @@ package tk.glucodata.update
 import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONObject
-import tk.glucodata.BuildConfig
 
 /**
  * Preferences for the in-app updater, plus the cached result of the last check.
@@ -64,13 +63,13 @@ object AppUpdateSettings {
             .apply()
     }
 
-    /** The https URL releases are read from. Defaults to this build's own project. */
+    /** The https URL releases are read from. Defaults to this build's hosted manifest. */
     fun updateSource(context: Context): String {
         val stored = prefs(context).getString(KEY_SOURCE, null)
         return stored?.takeIf { UpdateSource.isValid(it) } ?: defaultUpdateSource
     }
 
-    val defaultUpdateSource: String get() = "https://github.com/${BuildConfig.UPDATE_REPO}"
+    val defaultUpdateSource: String get() = "https://marfash.com/kormeer/stable.json"
 
     fun isDefaultUpdateSource(context: Context): Boolean =
         updateSource(context) == defaultUpdateSource

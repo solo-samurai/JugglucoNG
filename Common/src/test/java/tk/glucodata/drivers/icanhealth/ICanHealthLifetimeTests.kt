@@ -56,11 +56,11 @@ class ICanHealthLifetimeTests {
     }
 
     @Test
-    fun i3DeclaresTwentyEightDaysNotItsFifteenDayRating() {
+    fun i3DeclaresFeejigsFifteenDayCap() {
         // The regression this covers: an i3 sized to its 15-day rating stopped storing on day 15
         // even though the hardware kept running.
         val i3 = ICanHealthProfileResolver.resolve("iCGM-t3")
         assertEquals(15, i3.ratedLifetimeDays)
-        assertEquals(28, i3.advisoryExpectedDays)
+        assertEquals(15, i3.advisoryExpectedDays) // Feejig caps Sinocare at 15 days
     }
 }

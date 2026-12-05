@@ -19,10 +19,10 @@ class ICanHealthProfileTests {
     }
 
     @Test
-    fun advisoryDefaultsTo28Days() {
+    fun advisoryDefaultsTo15DaysOnFeejig() {
         val profile = ICanHealthProfile("test", 3, 120, 15)
-        assertEquals(28, profile.advisoryExpectedDays)
-        assertEquals(28L * 24 * 60 * 60 * 1000, profile.expectedLifetimeMs())
+        assertEquals(15, profile.advisoryExpectedDays)
+        assertEquals(15L * 24 * 60 * 60 * 1000, profile.expectedLifetimeMs())
     }
 
     @Test

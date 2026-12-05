@@ -11,23 +11,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import tk.glucodata.R
-
-/** Clearance around the ink in the wordmark drawables, in wordmark units (see docs/brand/build.py). */
-private const val WORDMARK_MARGIN = 2f
 
 /**
  * The Glucy lockup: the trace-and-sensor mark in a round badge, followed by the wordmark.
@@ -51,30 +49,24 @@ fun GlucyLockup(
     wordmarkColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val name = stringResource(R.string.app_name)
-    val onDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val wordmark = painterResource(
-        if (onDark) R.drawable.glucy_wordmark_dark else R.drawable.glucy_wordmark_light
-    )
-    // The drawables are one wordmark unit per dp; the cap height is 100 units.
-    val cap = badgeSize * 0.43f
-    val unit = cap / 100f
-    val density = LocalDensity.current
-    val (unitsWide, unitsHigh) = with(density) {
-        wordmark.intrinsicSize.width.toDp().value to wordmark.intrinsicSize.height.toDp().value
-    }
+    // Feejig: the wordmark drawables spell the upstream name, so the lockup sets the app name
+    // as text instead, its cap height (about 0.7 of the font size) at 0.43 of the badge.
+    val fontSize = with(LocalDensity.current) { (badgeSize * 0.43f / 0.7f).toSp() }
     Row(
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = name },
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         GlucyBadge(size = badgeSize)
         Spacer(Modifier.width(badgeSize * 0.28f))
-        Image(
-            painter = wordmark,
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(wordmarkColor),
-            modifier = Modifier
-                .padding(top = badgeSize / 2 - cap / 2 - unit * WORDMARK_MARGIN)
-                .size(width = unit * unitsWide, height = unit * unitsHigh),
+        Text(
+            text = name,
+            color = wordmarkColor,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontSize = fontSize,
+                lineHeight = fontSize,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            maxLines = 1,
         )
     }
 }
