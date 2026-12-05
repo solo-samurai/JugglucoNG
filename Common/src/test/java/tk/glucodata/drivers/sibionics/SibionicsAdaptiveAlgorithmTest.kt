@@ -476,7 +476,7 @@ class SibionicsAdaptiveAlgorithmTest {
         assertEquals(15L * day, SibionicsConstants.Variant.SIBIONICS2.officialLifetimeMs)
         assertEquals(15L * day, SibionicsConstants.Variant.SIBIONICS2.expectedLifetimeMs)
         assertEquals(14L * day, SibionicsConstants.Variant.GS3.officialLifetimeMs)
-        assertEquals(15L * day, SibionicsConstants.Variant.GS3.expectedLifetimeMs) // Feejig 15-day cap
+        assertEquals(14L * day + 36L * 60L * 60L * 1000L, SibionicsConstants.Variant.GS3.expectedLifetimeMs)
     }
 
     @Test

@@ -2024,7 +2024,7 @@ class SibionicsBleManager(
             // Feejig: nothing sampled after the 15-day limit is stored, rebuilt or not.
             if (startTimeMs <= 0L) rebuilt else rebuilt.copy(
                 readings = rebuilt.readings.filter {
-                    it.sampleMs < startTimeMs + SibionicsConstants.FEEJIG_MAX_LIFETIME_MS
+                    it.sampleMs < startTimeMs + variant.expectedLifetimeMs
                 },
             )
         } ?: return
@@ -2345,12 +2345,12 @@ class SibionicsBleManager(
         var live: EmittedReading? = null
         // Feejig: a sensor ends at 15 days. Readings sampled after that are not stored or
         // shown, so the sensor reads as ended and has to be replaced.
-        val endMs = if (startTimeMs > 0L) startTimeMs + SibionicsConstants.FEEJIG_MAX_LIFETIME_MS else Long.MAX_VALUE
+        val endMs = if (startTimeMs > 0L) startTimeMs + variant.expectedLifetimeMs else Long.MAX_VALUE
         for (reading in readings.sortedBy { it.sampleMs }) {
             if (reading.sampleMs >= endMs) {
                 if (!loggedFeejigEnd) {
                     loggedFeejigEnd = true
-                    Log.i(SibionicsConstants.TAG, "sensor past Feejig's 15-day limit; readings no longer stored")
+                    Log.i(SibionicsConstants.TAG, "sensor past its Feejig lifetime; readings no longer stored")
                 }
                 continue
             }

@@ -28,6 +28,14 @@ class GithubReleaseParserTests {
     """.trimIndent()
 
     @Test
+    fun `a watch APK listed under the phone's applicationId never becomes the phone's update`() {
+        val manifest = GithubReleaseParser.parseManifest(FEEJIG_MANIFEST)
+        assertNotNull(manifest)
+        assertEquals("Feejig-1.2.0-Alpha.apk", manifest!!.artifacts["com.marfash.feejig"]?.fileName)
+        assertEquals(1, manifest.artifacts.size)
+    }
+
+    @Test
     fun `parses a release list and drops drafts`() {
         val json = "[${release()},${release(tag = "1.3.0-Alpha", draft = true)}]"
         val releases = GithubReleaseParser.parseReleases(json)
@@ -153,6 +161,22 @@ class GithubReleaseParserTests {
         ).joinToString(",")
 
         fun wearAsset() = asset("JugglucoNG-1.2.0-Alpha-wear.apk")
+
+        /** Shaped like Feejig's hosted stable.json: phone and watch under one applicationId. */
+        val FEEJIG_MANIFEST = """
+            {
+              "schema": 1,
+              "versionName": "1.2.0-Alpha",
+              "versionCode": 1020,
+              "minSdk": 26,
+              "artifacts": [
+                { "applicationId": "com.marfash.feejig", "file": "Feejig-1.2.0-Alpha.apk",
+                  "size": 28946822, "sha256": "$SHA", "url": "apks/Feejig-1.2.0-Alpha.apk" },
+                { "applicationId": "com.marfash.feejig", "file": "Feejig-1.2.0-Alpha-wear.apk",
+                  "size": 15169610, "sha256": "$SHA", "url": "apks/Feejig-1.2.0-Alpha-wear.apk" }
+              ]
+            }
+        """.trimIndent()
 
         val MANIFEST = """
             {

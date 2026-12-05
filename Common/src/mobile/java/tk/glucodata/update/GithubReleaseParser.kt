@@ -110,6 +110,10 @@ object GithubReleaseParser {
                 val entry = array.optJSONObject(i) ?: continue
                 val applicationId = entry.optString("applicationId").takeIf { it.isNotBlank() } ?: continue
                 val file = entry.optString("file").takeIf { it.isNotBlank() } ?: continue
+                // The updater runs on the phone. A watch APK shares the phone's applicationId,
+                // and the Feejig manifest lists it for the website's watch download, so it must
+                // never take the phone's entry.
+                if (file.contains("-wear", ignoreCase = true)) continue
                 artifacts[applicationId] = ManifestArtifact(
                     fileName = file,
                     sizeBytes = entry.optLong("size", 0L),
