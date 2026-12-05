@@ -1,117 +1,86 @@
-<img alt="Glucy" src="docs/brand/lockup.svg" width="360">
+# Feejig
 
-# Glucy
+Feejig is a continuous glucose monitoring (CGM) companion app for Android and Wear OS. It reads glucose values from
+supported CGM sensors over Bluetooth and shows them on the phone and the watch, with alarms, history and statistics.
+It is made for families: new installs start in a locked child mode where only the sensors the family uses can be
+added, and changes need a PIN or the parent's fingerprint or face.
 
-Glucy (formerly JugglucoNG) is an experimental continuous glucose monitoring app for Android.
+[Website](https://feejig.com) · [Install guide](https://feejig.com/install) · [Support](mailto:support@feejig.com)
 
-Originally forked from [Juggluco](https://github.com/j-kaltes/Juggluco) by Jaap Korthals Altes, it continues to evolve with a modern Compose UI using Material 3, a sensor-independent data layer, support for multiple CGM systems, a treatment journal with IOB/eIOB/COB tracking, predictive simulation, a redesigned alarm engine, and bidirectional Nightscout integration.
-
-[Website](https://glucy.org/)
-
-<sub>English · Беларуская · 中文 · Deutsch · Español · Français · Italiano · Nederlands · Polski · Português · Русский · Svenska · Soomaali · Türkçe · Українська · Монгол</sub>
+<sub>English · Soomaali</sub>
 
 > [!WARNING]
-> **Experimental software — not a medical device.**
->
-> Glucy may contain bugs and may display incorrect, delayed, or missing data. Do not rely on it as the sole basis for treatment, insulin dosing, diagnosis, or other medical decisions. Always verify clinically significant readings using the manufacturer's official system or another appropriate method.
+> **Feejig is not a medical device.** It has not been cleared or approved by the FDA, CE-marked or approved by any
+> other medical regulator, and it has not been clinically validated. Readings may be wrong, late or missing. Do not
+> use Feejig to decide insulin doses or any other treatment, and do not rely on its alarms alone. Always confirm
+> readings with the sensor manufacturer's official app or reader, or with a fingerstick meter, and follow the advice
+> of your doctor or diabetes team. In an emergency, call your local emergency number.
 
-## Download
+## What it does
 
-<!-- download-info:start -->
-[![Download Glucy 1.3.3-Alpha for Android](docs/assets/download-android.svg?version=1.3.3-Alpha)][download-phone] [![Nightly builds](docs/assets/download-nightly.svg)](https://github.com/ctqvva/JugglucoNG/releases?q=nightly-&expanded=true)
-<!-- download-info:end -->
+- **Sensors.** Sibionics (GS1, Sibionics 2, GS3) and Sinocare iCan (i3, i6). Each sensor is used for at most about
+  15 days and is never restarted or reset to run longer; when it ends it has to be replaced.
+- **Child mode.** On by default on new installs: PIN (default `1234`, change it on first use) and fingerprint or
+  face unlock; only Sibionics and Sinocare sensors can be added.
+- **Glucose display.** Dashboard with trend arrow and change, history charts, time in range and other statistics,
+  notification and home-screen widgets, Wear OS app and watch face. mg/dL by default, mmol/L available.
+- **Alarms.** Low and high alarms, rapid rise and fall, signal loss and sensor end warnings.
+- **Activation.** The app is activated once with a code from the shop that supplied it.
+- **Updates.** The app checks [feejig.com](https://feejig.com) for new versions and only installs an update that
+  is signed with the same key.
 
-<sub>Android 8.0 or newer · [Release notes][download-release] · [Wear OS][download-wear] · [Phone DUB][download-phone-dub] · [Wear OS DUB][download-wear-dub]</sub>
+## Privacy
 
-<details>
-<summary>Installation and other versions</summary>
+Glucose data stays on your phone and watch unless you turn on sharing yourself (for example Nightscout, Health
+Connect or copying to another phone). Feejig has no advertising and no tracking. It contacts its own server only to:
 
-Open the downloaded APK on your phone. If Android asks, allow installation from
-the browser or file manager you used. Back up settings and data before updating;
-the matching APK updates your existing installation.
+- **activate the app:** the activation code and the Android device ID are sent to `marfash.com` once;
+- **check for updates:** it downloads the release list from `marfash.com`; nothing about you is sent.
 
-| Download | Use it for |
-| --- | --- |
-| **[Android phone][download-phone]** | The standard phone app; the right choice for most people |
-| [Wear OS][download-wear] | A Wear OS watch |
-| [Phone DUB][download-phone-dub] | A second, separate phone app with its own data |
-| [Wear OS DUB][download-wear-dub] | The matching separate app on a Wear OS watch |
+Feejig needs Bluetooth (Nearby devices) to talk to the sensor, notifications for alarms and readings, and the
+camera to scan the sensor's code.
 
-Standard and DUB installations update with their matching APK. Watch APKs are
-installed on the watch. [Nightlies](https://github.com/ctqvva/JugglucoNG/releases?q=nightly-&expanded=true)
-are test builds from recent main changes; choose the file ending in `-phone.apk`
-for a standard phone.
+## Trademarks and affiliation
 
-Browse [all releases](https://github.com/ctqvva/JugglucoNG/releases) for older versions.
+Feejig is an independent app. It is **not made, endorsed, supported or affiliated with** Sibionics (Shenzhen
+Sibionics Technology), Sinocare, Abbott, Dexcom or any other sensor maker. Sensor and company names are trademarks
+of their owners and are used only to say which devices the app works with. For problems with a sensor itself, contact
+its manufacturer; for problems with the app, contact [support@feejig.com](mailto:support@feejig.com).
 
-</details>
+## Built on open source
 
-<!-- download-links:start -->
-[download-phone]: https://github.com/ctqvva/JugglucoNG/releases/download/1.3.3-Alpha/JugglucoNG-1.3.3-Alpha.apk
-[download-wear]: https://github.com/ctqvva/JugglucoNG/releases/download/1.3.3-Alpha/JugglucoNG-1.3.3-Alpha-wear.apk
-[download-phone-dub]: https://github.com/ctqvva/JugglucoNG/releases/download/1.3.3-Alpha/JugglucoNG-1.3.3-Alpha-dub.apk
-[download-wear-dub]: https://github.com/ctqvva/JugglucoNG/releases/download/1.3.3-Alpha/JugglucoNG-1.3.3-Alpha-wear-dub.apk
-[download-release]: https://github.com/ctqvva/JugglucoNG/releases/tag/1.3.3-Alpha
-<!-- download-links:end -->
+Feejig is a fork of open-source projects and is released under the same license, the
+[GNU General Public License v3.0](LICENSE.txt). This repository is its complete source code.
 
-## Sensor and data-source support
+- **[Juggluco](https://github.com/j-kaltes/Juggluco)** by Jaap Korthals Altes: the original app Feejig is built on
+  (GPL-3.0).
+- **[JugglucoNG](https://github.com/ctqvva/JugglucoNG)** by [ctqvva](https://github.com/ctqvva) and its
+  contributors: the modern Compose interface, sensor drivers, alarms and much more (GPL-3.0). Feejig follows its
+  releases.
+- **[libjuice](https://github.com/paullouisageneau/libjuice)** by Paul-Louis Ageneau: connections for copying data to
+  another phone (MPL-2.0).
+- **[LibAscon](https://github.com/TheMatjaz/LibAscon)** by Matjaž Guštin: Ascon cryptography (CC0-1.0).
+- Android, Jetpack and other libraries listed in the build files, each under its own license.
 
-- Abbott FreeStyle Libre / 2 / 2+ / 3 / 3+
-- Dexcom G7 / ONE+ / Flex
-- CareSens Air
-- Accu-Chek SmartGuide
-
-- Sibionics GS1 (EU, Chinese, and Hematonix), Sibionics 2
-- AiDex X / LinX
-- iCan i3 / i6 (Sinocare)
-- Anytime / Yuwell
-- MQ / Glutec
-- Ottai / SyAi
-
-Follower sources: Nightscout and the HTTP API.
-
-Multiple direct sensors can run at the same time. An opt-in handover mode starts the next sensor automatically when the current one reaches its official expiry. Bluetooth fingerstick meters can log readings straight into the journal.
-
-Support for individual sensors is community-developed and may change or stop working as manufacturers update firmware, protocols, or online services.
-
-## Features
-
-**Glucose display.** Material 3 dashboard with trend arrow, delta, and reading history; statistics (time in range, GMI, AGP percentile views, exportable reports) with persistent time ranges; charts in the notification shade; always-on display; floating overlay; home-screen widgets; automatic dark mode.
-
-**Alarms.** Custom alarm engine: low/high with time ranges and episodes, rate-of-change alarms (falling/rising fast), sensor-expiry warnings at configurable thresholds, signal-loss and forecast alerts, follower alerts. Alarms can be spoken (TTS), delayed, or vibrate-first, and a failed delivery does not silently consume the alarm.
-
-**Journal and insulin.** Food database with meal curves, dose calculator, insulin-on-board (IOB/eIOB) and carbs-on-board (COB) tracking, treatment intake from AAPS, treatment sync with Nightscout, quick-add entries.
-
-**Prediction.** On-device predictive simulation of glucose, insulin, and meals, with configurable model profiles.
-
-**Nightscout.** Upload readings and treatments, follow a remote site, and exchange IOB/eIOB/COB through `devicestatus` in both roles (opt-in). Long-acting insulin entries are supported.
-
-**Data.** Sensor-independent local database with export/import, direct import of Juggluco's TSV export, settings export, and non-destructive calibration exports. Per-sensor calibration models with chart and table views.
-
-**Sharing and integrations.** [Clone the app to another phone](docs/clone.md) over LAN or the internet (ICE/TURN, no account needed); `glucodata`-style broadcasts for other apps and watchfaces; Health Connect; Pebble; an [outbound API](docs/outbound-api.md) that pushes readings to chatbots, emergency SMS, or any webhook.
+Thank you to everyone who built and maintains these projects. Their copyright notices are kept in the source files.
 
 ## Building
 
-Requirements: JDK 21, Android SDK with NDK and CMake, and the libjuice submodule:
+Requirements: JDK 21, the Android SDK with NDK and CMake, and the libjuice submodule:
 
 ```sh
 git submodule update --init
-
-./gradlew :Common:assembleMobileDebug --no-daemon
---
-./gradlew :Common:assembleMobileRelease --no-daemon
+./gradlew :Common:assembleMobileRelease :Common:assembleWearRelease -PjugglucoAbi=arm64-v8a
 ```
 
-The app is localized into 15 languages; new user-facing strings go into `Common/src/main/res/values/strings.xml` and every `values-*` locale.
+Release builds must be signed with the Feejig release key; the in-app updater only accepts updates with the same
+signature.
 
-Build helpers live in [scripts/](scripts/README.md), developer tools in `tools/`, and documentation images in `docs/assets/`. Historical root files are preserved in [tools/archive/root-cleanup/](tools/archive/root-cleanup/README.md).
+## License and warranty
 
-## Version history
+Copyright © the Juggluco and JugglucoNG authors, and Marfash for the Feejig changes. Licensed under the
+[GNU General Public License v3.0](LICENSE.txt).
 
-See the [Releases page](https://github.com/ctqvva/JugglucoNG/releases) for the changelog of each Alpha build.
-
-## License and credits
-
-GPL-3.0 (see [LICENSE.txt](LICENSE.txt)). Forked from [Juggluco](https://github.com/j-kaltes/Juggluco) by Jaap Korthals Altes. Developed by [ctqvva](https://github.com/ctqvva) with contributions from the community.
-
-**Disclaimer:** This software is provided **"as is"**, without warranty of any kind, to the fullest extent permitted by applicable law. Glucy is experimental software and is **not a medical device**. The authors and contributors make no guarantees regarding its accuracy, reliability, availability, or fitness for any particular purpose. Always verify clinically significant readings using the manufacturer's official system or another appropriate method before making treatment decisions.
+This program is distributed **"as is", without any warranty**, without even the implied warranty of merchantability
+or fitness for a particular purpose, to the extent permitted by law. The authors and contributors are not liable for
+any harm, including harm from wrong, late or missing readings or alarms. See the license for details.
