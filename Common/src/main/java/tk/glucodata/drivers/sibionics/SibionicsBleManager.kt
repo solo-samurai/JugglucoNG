@@ -427,7 +427,8 @@ class SibionicsBleManager(
         ) {
             SibionicsRegistry.saveAutoResetDays(context, SerialNumber, autoResetDays)
         }
-        // Feejig never sends a reset, including one queued before an update to this build.
+        // Feejig does not resume a reset queued in an earlier run (such as an upstream
+        // auto-reset); a manual reset is queued in memory and sent on the next link.
         pendingResetCommand = false
         algorithmSelection = SibionicsRegistry.loadAlgorithmSelection(context, SerialNumber)
         // The diagnostics trace is a debug preference, so it has to be restored
@@ -2651,14 +2652,23 @@ class SibionicsBleManager(
         }
     }
 
-    // Feejig: no manual reset either; a reset would start a new session past 15 days.
-    override fun supportsResetAction(): Boolean = false
+    /**
+     * Feejig: only a manual reset, and only for Sibionics 2, whose transmitter is reused
+     * across sensors. Without it a transmitter moved to a new sensor keeps counting the
+     * old session: the whole old session is downloaded again, and the 15-day limit counts
+     * from the old start. Auto-reset stays off.
+     */
+    private fun manualResetAllowed(): Boolean = variant == SibionicsConstants.Variant.SIBIONICS2
+
+    override fun supportsResetAction(): Boolean = manualResetAllowed()
 
     override fun sendMaintenanceCommand(opCode: Int): Boolean = false
 
-    override fun resetSensor(): Boolean = false
+    override fun resetSensor(): Boolean {
+        if (!manualResetAllowed()) return false
+        return upstreamResetSensor()
+    }
 
-    @Suppress("unused")
     private fun upstreamResetSensor(): Boolean {
         Applic.app?.let { SibionicsRegistry.requestReset(it, SerialNumber) }
         pendingResetCommand = false
@@ -2724,7 +2734,8 @@ class SibionicsBleManager(
 
     override fun supportsClearCalibrationAction(): Boolean = false
 
-    // Feejig never resets a sensor into another session: at 15 days it is replaced.
+    // Feejig never resets a sensor by itself: at 15 days it is replaced. Only the
+    // user's manual reset (Sibionics 2) is sent.
     override fun supportsAutoReset(): Boolean = false
 
     override fun getAutoResetDays(): Int = autoResetDays

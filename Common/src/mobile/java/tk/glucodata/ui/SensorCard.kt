@@ -3260,9 +3260,11 @@ fun SensorCard(
                 }
             }
 
-            // Row 1: Unified Reset Button (Sibionics only - full width, styled like "Previous calibrations")
+            // Row 1: Unified Reset Button (Sibionics only - full width, styled like "Previous calibrations").
+            // A managed sensor (no native record) shows it only when its driver can reset;
+            // otherwise the button would do nothing.
             if (sensor.isSibionics) {
-                FilledTonalButton(
+                if (sensor.dataptr != 0L || sensor.supportsHardwareReset) FilledTonalButton(
                     onClick = { showUnifiedResetDialog = true },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
