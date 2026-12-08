@@ -417,11 +417,16 @@ class SibionicsBleManager(
         sensitivityOverride = SibionicsRegistry.loadAlgorithmSensitivityOverride(context, SerialNumber)
         sensitivity = sensitivityOverride ?: automaticSensitivity
         val persistedAutoResetDays = SibionicsRegistry.loadAutoResetDays(context, SerialNumber)
-        autoResetDays = SibionicsResetPolicy.normalizedDays(
-            variant = variant,
-            persistedDays = persistedAutoResetDays,
-            hasPersistedSetting = SibionicsRegistry.hasAutoResetSetting(context, SerialNumber),
-        )
+        // Feejig never auto-resets, so the setting always starts, and stays, off.
+        autoResetDays = if (supportsAutoReset()) {
+            SibionicsResetPolicy.normalizedDays(
+                variant = variant,
+                persistedDays = persistedAutoResetDays,
+                hasPersistedSetting = SibionicsRegistry.hasAutoResetSetting(context, SerialNumber),
+            )
+        } else {
+            SibionicsResetPolicy.DISABLED_DAYS
+        }
         if (autoResetDays != persistedAutoResetDays ||
             !SibionicsRegistry.hasAutoResetSetting(context, SerialNumber)
         ) {
