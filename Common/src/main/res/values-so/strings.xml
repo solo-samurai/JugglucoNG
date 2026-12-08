@@ -3817,4 +3817,8 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="activation_failed">Hawlgelintu way fashilantay.</string>
     <string name="activation_server_error">Cillad server (HTTP %1$d).</string>
     <string name="activation_connection_error">Cillad xiriir: %1$s</string>
+    <string name="sibionics_new_sensor_title">Ma sensor cusub baa?</string>
+    <string name="sibionics_new_sensor_desc">Dooro Haa haddii aad hadda sensor cusub ku xidhay transmitter-kan. Transmitter-ku wuxuu bilaabayaa fadhi cusub: sensor-ku mar kale ayuu diirimaadayaa, 15-kiisa maalmood-na waxay ka bilaabanayaan hadda. Dooro Maya haddii sensor-kan horeba loo xidhan yahay.</string>
+    <string name="sibionics_new_sensor_yes">Haa, sensor cusub</string>
+    <string name="sibionics_new_sensor_no">Maya</string>
 </resources>

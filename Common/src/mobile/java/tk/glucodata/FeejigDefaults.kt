@@ -25,13 +25,7 @@ object FeejigDefaults {
         biometricUnlock = true,
     )
 
-    /**
-     * Feejig never resets a Sibionics sensor by itself: at 15 days it is replaced. The
-     * auto-reset switch is not shown, in full mode either.
-     */
-    const val SHOW_SIBIONICS_AUTO_RESET = false
-
-    /** Days the auto-reset stepper starts at, if it is ever shown: the sensor's 15-day life. */
+    /** Days the Sibionics 2 auto-reset stepper starts at (the switch itself starts off). */
     const val SIBIONICS_AUTO_RESET_DEFAULT_DAYS = 15
 
     /** mg/dL, as Settings › Unit stores it. */

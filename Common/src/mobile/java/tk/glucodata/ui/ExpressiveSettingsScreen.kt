@@ -90,7 +90,8 @@ import tk.glucodata.ui.components.*
 import kotlin.math.roundToInt
 import tk.glucodata.ui.symbols.Symbols
 
-private const val GLUCY_WEBSITE_HOST = "glucy.org"
+// Feejig's own site, as on the activation screen.
+private const val FEEJIG_WEBSITE_HOST = "feejig.com"
 
 /**
  * The Settings tab. Rows in one group are joined into a single card stack
@@ -953,11 +954,11 @@ fun ExpressiveSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 TextButton(
-                    onClick = { uriHandler.openUri("https://$GLUCY_WEBSITE_HOST/") },
+                    onClick = { uriHandler.openUri("https://$FEEJIG_WEBSITE_HOST/") },
                     shapes = ButtonDefaults.shapes(),
                     contentPadding = ButtonDefaults.TextButtonContentPadding,
                 ) {
-                    Text(GLUCY_WEBSITE_HOST)
+                    Text(FEEJIG_WEBSITE_HOST)
                 }
             }
         }

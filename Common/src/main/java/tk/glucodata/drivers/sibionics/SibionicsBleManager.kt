@@ -417,12 +417,13 @@ class SibionicsBleManager(
         sensitivityOverride = SibionicsRegistry.loadAlgorithmSensitivityOverride(context, SerialNumber)
         sensitivity = sensitivityOverride ?: automaticSensitivity
         val persistedAutoResetDays = SibionicsRegistry.loadAutoResetDays(context, SerialNumber)
-        // Feejig never auto-resets, so the setting always starts, and stays, off.
-        autoResetDays = if (supportsAutoReset()) {
+        // Feejig: auto-reset starts off; only the user turns it on. A value saved before
+        // the user chose one in Feejig (upstream's on-at-22-days default) does not count.
+        autoResetDays = if (supportsAutoReset() && SibionicsRegistry.isAutoResetUserChoice(context, SerialNumber)) {
             SibionicsResetPolicy.normalizedDays(
                 variant = variant,
                 persistedDays = persistedAutoResetDays,
-                hasPersistedSetting = SibionicsRegistry.hasAutoResetSetting(context, SerialNumber),
+                hasPersistedSetting = true,
             )
         } else {
             SibionicsResetPolicy.DISABLED_DAYS
@@ -433,8 +434,10 @@ class SibionicsBleManager(
             SibionicsRegistry.saveAutoResetDays(context, SerialNumber, autoResetDays)
         }
         // Feejig does not resume a reset queued in an earlier run (such as an upstream
-        // auto-reset); a manual reset is queued in memory and sent on the next link.
-        pendingResetCommand = false
+        // auto-reset), except the one setup asks for when the user says the sensor is new:
+        // it is sent on the first link, before any data is requested.
+        pendingResetCommand = manualResetAllowed() &&
+            SibionicsRegistry.isNewSensorResetRequested(context, SerialNumber)
         algorithmSelection = SibionicsRegistry.loadAlgorithmSelection(context, SerialNumber)
         // The diagnostics trace is a debug preference, so it has to be restored
         // here too: a toggle that silently resets on restart is worse than no
@@ -2658,10 +2661,9 @@ class SibionicsBleManager(
     }
 
     /**
-     * Feejig: only a manual reset, and only for Sibionics 2, whose transmitter is reused
-     * across sensors. Without it a transmitter moved to a new sensor keeps counting the
-     * old session: the whole old session is downloaded again, and the 15-day limit counts
-     * from the old start. Auto-reset stays off.
+     * Feejig: resets only for Sibionics 2, whose transmitter is reused across sensors.
+     * Without one a transmitter moved to a new sensor keeps counting the old session: the
+     * whole old session is downloaded again, and the 15-day limit counts from the old start.
      */
     private fun manualResetAllowed(): Boolean = variant == SibionicsConstants.Variant.SIBIONICS2
 
@@ -2739,9 +2741,8 @@ class SibionicsBleManager(
 
     override fun supportsClearCalibrationAction(): Boolean = false
 
-    // Feejig never resets a sensor by itself: at 15 days it is replaced. Only the
-    // user's manual reset (Sibionics 2) is sent.
-    override fun supportsAutoReset(): Boolean = false
+    // Feejig: Sibionics 2 auto-reset is available but starts off.
+    override fun supportsAutoReset(): Boolean = variant == SibionicsConstants.Variant.SIBIONICS2
 
     override fun getAutoResetDays(): Int = autoResetDays
 
@@ -2753,7 +2754,10 @@ class SibionicsBleManager(
             SibionicsResetPolicy.DISABLED_DAYS
         }
         autoResetScheduled = false
-        Applic.app?.let { SibionicsRegistry.saveAutoResetDays(it, SerialNumber, autoResetDays) }
+        Applic.app?.let {
+            SibionicsRegistry.saveAutoResetDays(it, SerialNumber, autoResetDays)
+            SibionicsRegistry.markAutoResetUserChoice(it, SerialNumber)
+        }
         scheduleResetMaintenanceCheck()
         UiRefreshBus.requestStatusRefresh()
         return true

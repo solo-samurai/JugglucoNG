@@ -3958,4 +3958,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="activation_failed">Activation failed.</string>
     <string name="activation_server_error">Server error (HTTP %1$d).</string>
     <string name="activation_connection_error">Connection error: %1$s</string>
+    <string name="sibionics_new_sensor_title">Is this a new sensor?</string>
+    <string name="sibionics_new_sensor_desc">Choose Yes if you just put a new sensor on this transmitter. The transmitter starts a new session: the sensor warms up again and its 15 days count from now. Choose No if this sensor is already being worn.</string>
+    <string name="sibionics_new_sensor_yes">Yes, new sensor</string>
+    <string name="sibionics_new_sensor_no">No</string>
 </resources>

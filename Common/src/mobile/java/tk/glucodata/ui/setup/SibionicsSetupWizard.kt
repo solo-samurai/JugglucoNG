@@ -427,7 +427,42 @@ fun SibionicsSetupWizard(
     var currentStep by remember { mutableStateOf(SibionicsSetupStep.SELECT_TYPE) }
     var selectedType by remember { mutableStateOf(SibionicsType.EU) }
     var sensorName by remember { mutableStateOf("") }
+    // Sibionics 2 only: a yes resets the transmitter on its first link, so a reused
+    // transmitter starts a new session instead of sending the old one. Asked here, in
+    // setup, because restricted mode hides the sensor card's Reset.
+    var newSensor by remember { mutableStateOf(false) }
+    var showNewSensorQuestion by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    if (showNewSensorQuestion) {
+        AlertDialog(
+            onDismissRequest = { showNewSensorQuestion = false },
+            title = { Text(stringResource(R.string.sibionics_new_sensor_title)) },
+            text = { Text(stringResource(R.string.sibionics_new_sensor_desc)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        newSensor = true
+                        showNewSensorQuestion = false
+                        currentStep = SibionicsSetupStep.SCAN_SENSOR
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = ButtonDefaults.TextButtonContentPadding,
+                ) { Text(stringResource(R.string.sibionics_new_sensor_yes)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        newSensor = false
+                        showNewSensorQuestion = false
+                        currentStep = SibionicsSetupStep.SCAN_SENSOR
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = ButtonDefaults.TextButtonContentPadding,
+                ) { Text(stringResource(R.string.sibionics_new_sensor_no)) }
+            },
+        )
+    }
     val handleDismiss: () -> Unit = onDismiss
     val handleBack: () -> Unit = {
         when (currentStep) {
@@ -472,7 +507,12 @@ fun SibionicsSetupWizard(
                         selectedType = type
                     },
                     onNext = {
-                        currentStep = SibionicsSetupStep.SCAN_SENSOR
+                        if (selectedType == SibionicsType.SIBIONICS2) {
+                            showNewSensorQuestion = true
+                        } else {
+                            newSensor = false
+                            currentStep = SibionicsSetupStep.SCAN_SENSOR
+                        }
                     },
                 )
 
@@ -487,6 +527,7 @@ fun SibionicsSetupWizard(
                             displayName = null,
                             variant = selectedType.toManagedVariant(),
                             bleName = device?.name,
+                            newSensor = newSensor,
                         )
                         sensorName = record.displayName
                         currentStep = SibionicsSetupStep.CONNECTING
@@ -506,6 +547,7 @@ fun SibionicsSetupWizard(
                             displayName = device.name,
                             variant = selectedType.toManagedVariant(),
                             bleName = device.name,
+                            newSensor = newSensor,
                         )
                         sensorName = record.displayName
                         currentStep = SibionicsSetupStep.CONNECTING

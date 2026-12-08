@@ -3283,7 +3283,7 @@ fun SensorCard(
                     Text(stringResource(R.string.reset_sensor))
                 }
 
-                if (sensor.isSibionics2 && tk.glucodata.FeejigDefaults.SHOW_SIBIONICS_AUTO_RESET) {
+                if (sensor.isSibionics2) {
                     val isAutoResetEnabled = sensor.autoResetDays in 1..22
                     var daysValue by remember(sensor.serial, sensor.autoResetDays) {
                         mutableIntStateOf(

@@ -37,6 +37,8 @@ object SibionicsRegistry {
     private const val PREF_RESET_POSTPONED_UNTIL_PREFIX = "sibionics_managed_reset_postponed_until_"
     private const val PREF_RESET_REMINDER_AT_PREFIX = "sibionics_managed_reset_reminder_at_"
     private const val PREF_RESET_REQUESTED_PREFIX = "sibionics_managed_reset_requested_"
+    private const val PREF_NEW_SENSOR_RESET_PREFIX = "sibionics_managed_new_sensor_reset_"
+    private const val PREF_AUTO_RESET_USER_CHOICE_PREFIX = "sibionics_managed_auto_reset_user_choice_"
     private const val PREF_AUTO_RESET_NOT_BEFORE_PREFIX = "sibionics_managed_auto_reset_not_before_"
     private const val PREF_CUSTOM_ALGORITHM_PREFIX = "sibionics_managed_custom_algorithm_"
     private const val PREF_ALGORITHM_SELECTION_PREFIX = "sibionics_managed_algorithm_selection_"
@@ -278,6 +280,7 @@ object SibionicsRegistry {
         displayName: String?,
         variant: SibionicsConstants.Variant,
         bleName: String? = null,
+        newSensor: Boolean = false,
     ): SensorRecord {
         val record = ensureSensorRecord(
             context = context,
@@ -288,9 +291,16 @@ object SibionicsRegistry {
             bleNameOverride = bleName,
             variantIsUserChoice = true,
         )
+        // Setup's "is this a new sensor?" answered yes: the transmitter starts a new session.
+        val resetForNewSensor = newSensor && variant == SibionicsConstants.Variant.SIBIONICS2
+        if (resetForNewSensor) requestNewSensorReset(context, record.sensorId)
         SensorBluetooth.mygatts()?.filterIsInstance<SibionicsBleManager>()
             ?.filter { record.matchesId(it.SerialNumber) }
-            ?.forEach { it.refreshProbeCalibration(context) }
+            ?.forEach {
+                it.refreshProbeCalibration(context)
+                // A manager already running read the request before it was made.
+                if (resetForNewSensor) it.resetSensor()
+            }
         runCatching {
             if (tk.glucodata.Natives.getusebluetooth()) {
                 SensorBluetooth.updateDevices()
@@ -589,6 +599,14 @@ object SibionicsRegistry {
     fun hasAutoResetSetting(context: Context, sensorId: String): Boolean =
         prefs(context).contains(PREF_AUTO_RESET_DAYS_PREFIX + sensorId)
 
+    /** Feejig: the auto-reset setting was set by the user, not left from a default. */
+    fun markAutoResetUserChoice(context: Context, sensorId: String) {
+        prefs(context).edit().putBoolean(PREF_AUTO_RESET_USER_CHOICE_PREFIX + sensorId, true).apply()
+    }
+
+    fun isAutoResetUserChoice(context: Context, sensorId: String): Boolean =
+        prefs(context).getBoolean(PREF_AUTO_RESET_USER_CHOICE_PREFIX + sensorId, false)
+
     fun saveAutoResetDays(context: Context, sensorId: String, days: Int) {
         prefs(context).edit()
             .putInt(PREF_AUTO_RESET_DAYS_PREFIX + sensorId, days.coerceIn(1, 300))
@@ -620,6 +638,19 @@ object SibionicsRegistry {
     fun isResetRequested(context: Context, sensorId: String): Boolean =
         prefs(context).getBoolean(PREF_RESET_REQUESTED_PREFIX + sensorId, false)
 
+    /**
+     * Setup's "is this a new sensor?" answered yes: the transmitter gets a reset on its first
+     * link. Kept apart from [requestReset], which Feejig does not resume after a restart, and
+     * committed, so a process killed before the first link still sends it. Cleared once the
+     * reset is sent ([clearResetMaintenanceState]).
+     */
+    fun requestNewSensorReset(context: Context, sensorId: String) {
+        prefs(context).edit().putBoolean(PREF_NEW_SENSOR_RESET_PREFIX + sensorId, true).commit()
+    }
+
+    fun isNewSensorResetRequested(context: Context, sensorId: String): Boolean =
+        prefs(context).getBoolean(PREF_NEW_SENSOR_RESET_PREFIX + sensorId, false)
+
     fun loadAutoResetNotBeforeMs(context: Context, sensorId: String): Long =
         prefs(context).getLong(PREF_AUTO_RESET_NOT_BEFORE_PREFIX + sensorId, 0L)
 
@@ -640,6 +671,7 @@ object SibionicsRegistry {
             remove(PREF_RESET_POSTPONED_UNTIL_PREFIX + sensorId)
             remove(PREF_RESET_REMINDER_AT_PREFIX + sensorId)
             remove(PREF_RESET_REQUESTED_PREFIX + sensorId)
+            remove(PREF_NEW_SENSOR_RESET_PREFIX + sensorId)
         }.apply()
     }
 
