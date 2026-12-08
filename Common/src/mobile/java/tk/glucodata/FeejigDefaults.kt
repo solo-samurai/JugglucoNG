@@ -3,6 +3,9 @@ package tk.glucodata
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import tk.glucodata.alerts.AlertDefaults
+import tk.glucodata.alerts.AlertRepository
+import tk.glucodata.alerts.AlertType
 import tk.glucodata.ui.components.SensorType
 
 /**
@@ -43,8 +46,31 @@ object FeejigDefaults {
             RestrictedMode.applyFirstRunDefaults(context, CHILD_MODE, DEFAULT_PIN)
             // The same as picking mg/dL in Settings › Unit.
             (context as? Applic ?: Applic.app)?.setunit(UNIT_MGDL)
+            turnOnAlerts()
         }
         prefs.edit().putBoolean(KEY_APPLIED, true).apply()
+    }
+
+    /**
+     * Alerts a first install turns on, at the app's own default thresholds. The native
+     * settings start every alert off, and restricted mode closes the alert settings, so
+     * without this a child's phone would never alert.
+     */
+    val FIRST_INSTALL_ALERTS: List<AlertType> = listOf(
+        AlertType.LOW,
+        AlertType.VERY_LOW,
+        AlertType.HIGH,
+        AlertType.VERY_HIGH,
+        AlertType.LOSS,
+    )
+
+    /** Saved the same way as switching each alert on in the alert settings, in mg/dL. */
+    private fun turnOnAlerts() {
+        for (type in FIRST_INSTALL_ALERTS) {
+            runCatching {
+                AlertRepository.saveConfig(AlertDefaults.defaultConfig(type, isMmol = false).copy(enabled = true))
+            }.onFailure { Log.stack("FeejigDefaults", "turn on ${type.name} alert", it) }
+        }
     }
 
     /** Installed and never updated: the install and update times are the same. */

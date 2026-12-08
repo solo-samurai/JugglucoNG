@@ -351,6 +351,7 @@ public class MainActivity extends AppCompatActivity implements NfcAdapter.Reader
     public static void launchLibreNfcScan() {
         if (thisone != null) {
             thisone.runOnUiThread(() -> {
+                askNFC = true;
                 thisone.setnfc();
                 Applic.argToaster(thisone, thisone.getString(R.string.libre_nfc_instruction), Toast.LENGTH_SHORT);
             });
@@ -713,7 +714,9 @@ public class MainActivity extends AppCompatActivity implements NfcAdapter.Reader
 
     public static boolean hasnfc = false;
 
-    private static boolean askNFC = true;
+    // Feejig: its sensors (Sibionics, Sinocare) do not use NFC, so opening the app never
+    // asks for NFC. Only starting a Libre NFC scan does (launchLibreNfcScan).
+    private static boolean askNFC = false;
 
     private static final int nfcflags = NfcAdapter.FLAG_READER_NFC_V | NfcAdapter.FLAG_READER_NFC_A
             | NfcAdapter.FLAG_READER_NFC_B | NfcAdapter.FLAG_READER_NFC_F | NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK
