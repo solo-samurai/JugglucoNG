@@ -3789,4 +3789,5 @@
     <string name="clarity_warning">非官方：Glucy 以 Dexcom 自家应用的方式登录和上传。Dexcom 可能随时更改或封锁此功能。</string>
     <string name="dashboard_glucose_chart_dots">以圆点显示葡萄糖读数</string>
     <string name="dashboard_glucose_chart_dot_size">葡萄糖图表的圆点大小</string>
+    <string name="sibionics_transmitter_first_seen">首次检测到发射器</string>
 </resources>

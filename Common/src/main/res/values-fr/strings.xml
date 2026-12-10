@@ -3634,4 +3634,5 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="clarity_warning">Non officiel : Glucy se connecte et envoie les données comme l\'application Dexcom elle-même. Dexcom peut modifier ou bloquer cela à tout moment.</string>
     <string name="dashboard_glucose_chart_dots">Afficher les mesures de glucose sous forme de points</string>
     <string name="dashboard_glucose_chart_dot_size">Taille des points du graphique de glucose</string>
+    <string name="sibionics_transmitter_first_seen">Transmetteur vu pour la première fois</string>
 </resources>

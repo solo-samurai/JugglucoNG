@@ -3726,4 +3726,5 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="clarity_warning">Албан бус: Glucy нь Dexcom-ийн өөрийн аппын адилаар нэвтэрч, байршуулдаг. Dexcom үүнийг хэзээ ч өөрчлөх эсвэл хааж болно.</string>
     <string name="dashboard_glucose_chart_dots">Глюкозын хэмжилтийг цэгээр харуулах</string>
     <string name="dashboard_glucose_chart_dot_size">Глюкозын график дахь цэгийн хэмжээ</string>
+    <string name="sibionics_transmitter_first_seen">Дамжуулагчийг анх илрүүлсэн</string>
 </resources>

@@ -3694,4 +3694,5 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="clarity_warning">Nem hivatalos: a Glucy úgy jelentkezik be és tölt fel, mint a Dexcom saját alkalmazása. A Dexcom ezt bármikor megváltoztathatja vagy letilthatja.</string>
     <string name="dashboard_glucose_chart_dots">Glükózértékek megjelenítése pontokként</string>
     <string name="dashboard_glucose_chart_dot_size">Pontméret a glükózgrafikonon</string>
+    <string name="sibionics_transmitter_first_seen">Jeladó első észlelése</string>
 </resources>

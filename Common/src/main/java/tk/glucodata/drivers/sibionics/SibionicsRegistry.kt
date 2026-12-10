@@ -24,6 +24,7 @@ object SibionicsRegistry {
     private const val PREF_SENSORS = "sibionics_managed_sensors"
     private const val PREF_LAST_INDEX_PREFIX = "sibionics_managed_last_index_"
     private const val PREF_START_TIME_PREFIX = "sibionics_managed_start_time_"
+    private const val PREF_TRANSMITTER_FIRST_SEEN_PREFIX = "sibionics_transmitter_first_seen_"
     private const val PREF_PROTOCOL_PREFIX = "sibionics_managed_protocol_"
     private const val PREF_VARIANT_PREFIX = "sibionics_managed_variant_"
     private const val PREF_AUTH_KEY_HINT_PREFIX = "sibionics_managed_auth_key_hint_"
@@ -800,6 +801,40 @@ object SibionicsRegistry {
     fun saveStartTimeMs(context: Context, sensorId: String, startTimeMs: Long) {
         if (startTimeMs <= 0L) return
         prefs(context).edit().putLong(PREF_START_TIME_PREFIX + sensorId, startTimeMs).apply()
+    }
+
+    /**
+     * Feejig: the earliest day this app has evidence a reusable Sibionics 2 transmitter was in
+     * use, keyed by its Bluetooth address because the transmitter outlives every sensor (and
+     * every sensor record) it runs. Shown on the sensor card only; nothing treats it as expiry.
+     * Kept when a sensor is removed. 0 when the transmitter has not been seen.
+     */
+    @JvmStatic
+    fun transmitterFirstSeenMs(context: Context, address: String?): Long {
+        val key = SibionicsConstants.normalizeBleAddress(address) ?: return 0L
+        return prefs(context).getLong(PREF_TRANSMITTER_FIRST_SEEN_PREFIX + key, 0L)
+    }
+
+    /** Records a connection to [address], lowering the date when [sessionStartMs] is earlier. */
+    @JvmStatic
+    fun noteTransmitterSeen(context: Context, address: String?, sessionStartMs: Long, nowMs: Long) {
+        val key = SibionicsConstants.normalizeBleAddress(address) ?: return
+        val pref = PREF_TRANSMITTER_FIRST_SEEN_PREFIX + key
+        val stored = prefs(context).getLong(pref, 0L)
+        val merged = mergeTransmitterFirstSeen(stored, sessionStartMs, nowMs)
+        if (merged != stored) prefs(context).edit().putLong(pref, merged).apply()
+    }
+
+    /** Before Sibionics 2 shipped: an earlier date can only come from a wrong phone clock. */
+    internal const val TRANSMITTER_FIRST_SEEN_FLOOR_MS = 1_672_531_200_000L // 2023-01-01 UTC
+
+    /**
+     * The earliest of what is stored, the current session start and now. A start or a stored
+     * value outside [floor, now] is a clock error and is not believed.
+     */
+    internal fun mergeTransmitterFirstSeen(storedMs: Long, sessionStartMs: Long, nowMs: Long): Long {
+        fun plausible(ms: Long) = ms in TRANSMITTER_FIRST_SEEN_FLOOR_MS..nowMs
+        return listOf(storedMs, sessionStartMs, nowMs).filter(::plausible).minOrNull() ?: storedMs
     }
 
     fun clearStartTimeMs(context: Context, sensorId: String) {

@@ -3618,4 +3618,5 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="clarity_warning">Non ufficiale: Glucy accede e carica i dati come l\'app di Dexcom stessa. Dexcom può modificarlo o bloccarlo in qualsiasi momento.</string>
     <string name="dashboard_glucose_chart_dots">Mostra le letture del glucosio come punti</string>
     <string name="dashboard_glucose_chart_dot_size">Dimensione dei punti nel grafico del glucosio</string>
+    <string name="sibionics_transmitter_first_seen">Trasmettitore rilevato per la prima volta</string>
 </resources>

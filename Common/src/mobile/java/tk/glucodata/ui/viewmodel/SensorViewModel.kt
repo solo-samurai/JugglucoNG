@@ -102,6 +102,7 @@ data class SensorInfo(
     val vendorHardware: String = "",  // AiDex: hardware version from GET_DEVICE_INFO
     val vendorModel: String = "",  // AiDex: model name from GET_DEVICE_INFO (e.g. "GX-01S")
     val vendorBrand: String = "",  // AiDex: advertised rebrand for the badge (e.g. "LUMI"), blank = family
+    val transmitterFirstSeenMs: Long = 0L,  // Sibionics 2: earliest day this app saw the transmitter, 0 = unknown
     val isIcan: Boolean = false,
     val isAnytime: Boolean = false,  // Anytime/Yuwell: vendor reports battery as percent + voltage
     val isMedtrum: Boolean = false,  // Medtrum EasySense: manual calibration via the patch's 0x40 command
@@ -540,6 +541,7 @@ class SensorViewModel : ViewModel() {
             vendorHardware = snapshot.vendorHardware,
             vendorModel = snapshot.vendorModel,
             vendorBrand = snapshot.vendorBrand,
+            transmitterFirstSeenMs = snapshot.transmitterFirstSeenMs,
             resetCompensationActive = snapshot.resetCompensationActive,
             resetCompensationStatus = snapshot.resetCompensationStatus,
             handoffUiState = handoffUiState,

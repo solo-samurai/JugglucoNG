@@ -946,6 +946,7 @@ class SibionicsBleManager(
             scheduleReconnect("missing FF30 service")
             return
         }
+        noteTransmitterSeen()
         notifyChar = svc.getCharacteristic(SibionicsConstants.CHAR_NOTIFY_FF31)
         writeChar = svc.getCharacteristic(SibionicsConstants.CHAR_WRITE_FF32)
         resetBatterySession()
@@ -1775,6 +1776,7 @@ class SibionicsBleManager(
         if (startTimeMs <= 0L && index >= 0) {
             startTimeMs = eventMs - index * SibionicsConstants.READING_INTERVAL_MS
             Applic.app?.let { SibionicsRegistry.saveStartTimeMs(it, SerialNumber, startTimeMs) }
+            noteTransmitterSeen()
             scheduleResetMaintenanceCheck()
             if (shouldRebaseNativeWindow) {
                 SerialNumber?.let { nativeName ->
@@ -2078,6 +2080,7 @@ class SibionicsBleManager(
                 if (startTimeMs <= 0L) {
                     startTimeMs = last.sampleMs - last.index * SibionicsConstants.READING_INTERVAL_MS
                     Applic.app?.let { SibionicsRegistry.saveStartTimeMs(it, SerialNumber, startTimeMs) }
+                    noteTransmitterSeen()
                     scheduleResetMaintenanceCheck()
                 }
                 lastIndexDirty = false
@@ -3019,6 +3022,7 @@ class SibionicsBleManager(
             sensorAgeHours = ageHours(),
             batteryPercent = if (variant == SibionicsConstants.Variant.SIBIONICS2) lastBatteryPercent else -1,
             vendorModel = variant.displayLabel,
+            transmitterFirstSeenMs = transmitterFirstSeenMs(),
 //            vendorFirmware = SibionicsConstants.initialProtocolMode(variant, protocolMode).name,
         )
 
@@ -3121,6 +3125,23 @@ class SibionicsBleManager(
             }
         }
         return true
+    }
+
+    /** Feejig: only Sibionics 2 has a transmitter that moves between sensors. */
+    private fun transmitterAddress(): String? =
+        if (variant == SibionicsConstants.Variant.SIBIONICS2) mActiveDeviceAddress ?: record?.address else null
+
+    private fun noteTransmitterSeen() {
+        val context = Applic.app ?: return
+        val address = transmitterAddress() ?: return
+        runCatching {
+            SibionicsRegistry.noteTransmitterSeen(context, address, startTimeMs, System.currentTimeMillis())
+        }.onFailure { Log.stack(SibionicsConstants.TAG, "noteTransmitterSeen", it) }
+    }
+
+    private fun transmitterFirstSeenMs(): Long {
+        val context = Applic.app ?: return 0L
+        return SibionicsRegistry.transmitterFirstSeenMs(context, transmitterAddress() ?: return 0L)
     }
 
     private fun detailTelemetry(): String =

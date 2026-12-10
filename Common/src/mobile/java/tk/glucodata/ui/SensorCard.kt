@@ -2884,6 +2884,13 @@ fun SensorCard(
                         if (sensor.vendorModel.isNotEmpty()) {
                             DataRow(stringResource(R.string.model), sensor.vendorModel)
                         }
+                        if (sensor.isSibionics2 && sensor.transmitterFirstSeenMs > 0L) {
+                            val firstSeen = remember(sensor.transmitterFirstSeenMs) {
+                                java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+                                    .format(java.util.Date(sensor.transmitterFirstSeenMs))
+                            }
+                            DataRow(stringResource(R.string.sibionics_transmitter_first_seen), firstSeen)
+                        }
                         if (sensor.sensorDetailTelemetry.isNotBlank()) {
                             DataRow(
                                 stringResource(if (sensor.isIcan) R.string.ican_calibration_marker else R.string.anytime_sensor_telemetry),

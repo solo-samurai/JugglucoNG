@@ -102,6 +102,8 @@ data class ManagedSensorUiSnapshot(
     val vendorFirmware: String = "",
     val vendorHardware: String = "",
     val vendorModel: String = "",
+    /** Sibionics 2: earliest day this app saw the reusable transmitter; 0 = unknown. Not an expiry. */
+    val transmitterFirstSeenMs: Long = 0L,
     /** Badge brand when it differs from the family's own ("LUMI" for a Lumiflex AiDex). */
     val vendorBrand: String = "",
     val resetCompensationActive: Boolean = false,

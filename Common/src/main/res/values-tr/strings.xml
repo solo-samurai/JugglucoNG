@@ -3654,4 +3654,5 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="clarity_warning">Resmi değil: Glucy, Dexcom\'un kendi uygulaması gibi oturum açar ve yükleme yapar. Dexcom bunu istediği zaman değiştirebilir veya engelleyebilir.</string>
     <string name="dashboard_glucose_chart_dots">Glikoz ölçümlerini nokta olarak göster</string>
     <string name="dashboard_glucose_chart_dot_size">Glikoz grafiğindeki noktaların boyutu</string>
+    <string name="sibionics_transmitter_first_seen">Verici ilk görülme</string>
 </resources>

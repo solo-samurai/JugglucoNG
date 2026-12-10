@@ -3738,4 +3738,5 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="clarity_warning">Inoffiziell: Glucy meldet sich an und lädt hoch wie die Dexcom-App selbst. Dexcom kann dies jederzeit ändern oder sperren.</string>
     <string name="dashboard_glucose_chart_dots">Glukosewerte als Punkte anzeigen</string>
     <string name="dashboard_glucose_chart_dot_size">Punktgröße im Glukosediagramm</string>
+    <string name="sibionics_transmitter_first_seen">Transmitter zuerst erkannt</string>
 </resources>

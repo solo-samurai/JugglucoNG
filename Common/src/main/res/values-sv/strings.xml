@@ -3627,4 +3627,5 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="clarity_warning">Inofficiellt: Glucy loggar in och laddar upp på samma sätt som Dexcoms egen app. Dexcom kan ändra eller blockera detta när som helst.</string>
     <string name="dashboard_glucose_chart_dots">Visa glukosvärden som punkter</string>
     <string name="dashboard_glucose_chart_dot_size">Punktstorlek i glukosdiagrammet</string>
+    <string name="sibionics_transmitter_first_seen">Sändaren först sedd</string>
 </resources>

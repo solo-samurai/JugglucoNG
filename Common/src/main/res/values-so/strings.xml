@@ -3826,4 +3826,5 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="sibionics_new_sensor_no">Maya</string>
     <string name="dashboard_glucose_chart_dots">U muuji cabbirrada gulukoosta sida dhibco</string>
     <string name="dashboard_glucose_chart_dot_size">Cabbirka dhibcaha garaafka gulukoosta</string>
+    <string name="sibionics_transmitter_first_seen">Gudbiyaha markii ugu horreysay la arkay</string>
 </resources>

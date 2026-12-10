@@ -3756,4 +3756,5 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="clarity_warning">Неофициально: Glucy входит и загружает данные так же, как приложение Dexcom. Dexcom может изменить или заблокировать это в любой момент.</string>
     <string name="dashboard_glucose_chart_dots">Показывать показания глюкозы точками</string>
     <string name="dashboard_glucose_chart_dot_size">Размер точек на графике глюкозы</string>
+    <string name="sibionics_transmitter_first_seen">Трансмиттер впервые обнаружен</string>
 </resources>

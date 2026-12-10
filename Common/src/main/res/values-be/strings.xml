@@ -3717,4 +3717,5 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="clarity_warning">Неафіцыйна: Glucy уваходзіць і запампоўвае даныя гэтак жа, як праграма Dexcom. Dexcom можа змяніць або заблакаваць гэта ў любы момант.</string>
     <string name="dashboard_glucose_chart_dots">Паказваць паказанні глюкозы кропкамі</string>
     <string name="dashboard_glucose_chart_dot_size">Памер кропак на графіку глюкозы</string>
+    <string name="sibionics_transmitter_first_seen">Трансмітар упершыню заўважаны</string>
 </resources>
