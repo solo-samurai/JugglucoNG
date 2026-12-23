@@ -83,6 +83,32 @@ internal object SibionicsSessionPolicy {
     fun shouldDownloadRestartedSessionFromStart(samples: List<SessionSample>): Boolean =
         samples.isNotEmpty() && samples.none { it.index <= 1 }
 
+    enum class NewSensorAnswer { NEW_SESSION, RESET_AGAIN, GIVE_UP }
+
+    /** Resets sent for one "yes, new sensor" before the transmitter's session is taken as it is. */
+    const val NEW_SENSOR_MAX_RESETS = 3
+
+    /**
+     * What a page says about the reset setup asked for when the user said the sensor is
+     * new. An accepted GATT write is not a restarted transmitter: only a session that
+     * began around or after the user's answer is the new sensor's. Null for an empty page.
+     */
+    fun newSensorAnswer(
+        samples: List<SessionSample>,
+        requestedAtMs: Long,
+        resetsSent: Int,
+        nowMs: Long,
+    ): NewSensorAnswer? {
+        val startMs = samples.maxOfOrNull { impliedStartMs(it.index, it.eventMs) } ?: return null
+        // A request stamped while the clock ran ahead must not make every session look old.
+        val askedMs = minOf(requestedAtMs, nowMs)
+        return when {
+            startMs >= askedMs - MIN_SESSION_SHIFT_MS -> NewSensorAnswer.NEW_SESSION
+            resetsSent < NEW_SENSOR_MAX_RESETS -> NewSensorAnswer.RESET_AGAIN
+            else -> NewSensorAnswer.GIVE_UP
+        }
+    }
+
     fun shouldRebaseNativeWindow(hadStartTime: Boolean, index: Int): Boolean =
         !hadStartTime && index >= 0
 

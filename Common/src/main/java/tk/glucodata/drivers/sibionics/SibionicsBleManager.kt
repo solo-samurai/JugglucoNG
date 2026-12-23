@@ -435,9 +435,11 @@ class SibionicsBleManager(
         }
         // Feejig does not resume a reset queued in an earlier run (such as an upstream
         // auto-reset), except the one setup asks for when the user says the sensor is new:
-        // it is sent on the first link, before any data is requested.
+        // it is sent on the first link, before any data is requested. One already sent is
+        // repeated only if the transmitter answers from its old session (checkNewSensorAnswer).
         pendingResetCommand = manualResetAllowed() &&
-            SibionicsRegistry.isNewSensorResetRequested(context, SerialNumber)
+            SibionicsRegistry.isNewSensorResetRequested(context, SerialNumber) &&
+            SibionicsRegistry.newSensorResetsSent(context, SerialNumber) == 0
         algorithmSelection = SibionicsRegistry.loadAlgorithmSelection(context, SerialNumber)
         // The diagnostics trace is a debug preference, so it has to be restored
         // here too: a toggle that silently resets on restart is worse than no
@@ -971,14 +973,6 @@ class SibionicsBleManager(
         if (!isCurrentGattCallback(gatt, "descriptor write")) return
         if (descriptor.characteristic?.uuid == SibionicsConstants.CHAR_NOTIFY_FF31) {
             handler.removeCallbacks(setupStageTimeoutRunnable)
-            if (pendingResetCommand) {
-                pendingResetCommand = false
-                if (!writeResetCommand("pending")) {
-                    pendingResetCommand = true
-                    scheduleReconnect("pending reset write failed")
-                }
-                return
-            }
             // One read here, before any notification is flowing, and it completes cleanly —
             // it was the stabilization retries fired into the history burst that collided, and
             // those now wait for a live sample. Without this the card shows 0% until backfill
@@ -1247,6 +1241,7 @@ class SibionicsBleManager(
                 phase = Phase.STREAMING
                 noteSessionProgress()
                 processChineseEntries(result.entries)
+                sendPendingReset()
                 scheduleChinesePoll()
                 scheduleStreamingTimeout()
             }
@@ -1287,6 +1282,8 @@ class SibionicsBleManager(
                 noteSessionProgress()
                 armHighPriorityCap()
                 processV120Entries(result.entries)
+                // Queued mid-handshake, on a sensor that streams without asking first.
+                sendPendingReset()
                 scheduleStreamingTimeout()
             }
             is SibionicsProtocol.ParseResult.V120AuthRequired -> switchToV120("auth marker")
@@ -1351,6 +1348,9 @@ class SibionicsBleManager(
                 }
                 clearV120StepTimeouts()
                 phase = Phase.REQUESTING_DATA
+                // Authenticated, activated and time-synced: a queued reset goes out here,
+                // in place of asking for the session it ends.
+                if (sendPendingReset()) return
                 writeCommand(
                     SibionicsProtocol.buildDataRequestPacket(nextDataRequestIndex()),
                     "data-request",
@@ -1607,6 +1607,7 @@ class SibionicsBleManager(
     private fun checkSessionRestart(samples: List<SibionicsSessionPolicy.SessionSample>): Boolean {
         if (samples.isEmpty()) return true
         if (restartDownloadPending) return false
+        if (!checkNewSensorAnswer(samples)) return false
         val knownCursor = if (algorithmRehydrating) maxOf(lastIndex, rehydrationTargetIndex) else lastIndex
         val restartedAtMs = SibionicsSessionPolicy.restartedSessionStartMs(
             samples = samples,
@@ -1626,6 +1627,39 @@ class SibionicsBleManager(
         restartDownloadPending = true
         scheduleReconnect("new sensor session; downloading it from idx=0", BACKLOG_RECONNECT_DELAY_MS)
         return false
+    }
+
+    /**
+     * After setup's "yes, new sensor": a page from a session older than that answer is the
+     * previous sensor's, so the reset did not take. The page is set aside and the reset sent
+     * again on this streaming link, up to [SibionicsSessionPolicy.NEW_SENSOR_MAX_RESETS] in
+     * all; after that the transmitter's session is used as it is, so readings are not withheld.
+     *
+     * @return false when the batch was set aside.
+     */
+    private fun checkNewSensorAnswer(samples: List<SibionicsSessionPolicy.SessionSample>): Boolean {
+        val context = Applic.app ?: return true
+        if (!manualResetAllowed() || !SibionicsRegistry.isNewSensorResetRequested(context, SerialNumber)) return true
+        val sent = SibionicsRegistry.newSensorResetsSent(context, SerialNumber)
+        val answer = SibionicsSessionPolicy.newSensorAnswer(
+            samples = samples.map { it.copy(eventMs = sanitizeSampleTime(it.eventMs)) },
+            requestedAtMs = SibionicsRegistry.newSensorRequestedAtMs(context, SerialNumber),
+            resetsSent = sent,
+            nowMs = System.currentTimeMillis(),
+        ) ?: return true
+        Log.i(
+            SibionicsConstants.TAG,
+            "new sensor: $answer after $sent resets, page idx=${samples.first().index}..${samples.last().index}",
+        )
+        if (answer == SibionicsSessionPolicy.NewSensorAnswer.RESET_AGAIN) {
+            // A refused write stays queued; the next page or link sends it.
+            pendingResetCommand = true
+            sendPendingReset()
+            return false
+        }
+        pendingResetCommand = false
+        SibionicsRegistry.clearNewSensorReset(context, SerialNumber)
+        return true
     }
 
     private fun markUnrequestedPage(index: Int) {
@@ -2680,15 +2714,22 @@ class SibionicsBleManager(
     }
 
     private fun upstreamResetSensor(): Boolean {
+        // One is already out and the link is on its way down; a second would only repeat it.
+        if (discardNotificationsUntilResetDisconnect) return true
         Applic.app?.let { SibionicsRegistry.requestReset(it, SerialNumber) }
-        pendingResetCommand = false
-        val ok = writeResetCommand("user")
-        if (ok) {
-            return true
-        }
         pendingResetCommand = true
+        // Mid-handshake it stays queued: a transmitter ignores a reset it gets before auth.
+        if ((phase == Phase.REQUESTING_DATA || phase == Phase.STREAMING) && sendPendingReset()) return true
         noteLink(SibionicsLinkNotice.RESET_QUEUED)
         connectDevice(0)
+        return true
+    }
+
+    /** Only for an authenticated link: call it once the sensor asks for, or sends, data. */
+    private fun sendPendingReset(): Boolean {
+        if (!pendingResetCommand || discardNotificationsUntilResetDisconnect) return false
+        if (!writeResetCommand("pending")) return false
+        pendingResetCommand = false
         return true
     }
 
@@ -2718,6 +2759,7 @@ class SibionicsBleManager(
         sessionProbeNext = true
         Applic.app?.let {
             SibionicsRegistry.clearResetMaintenanceState(it, SerialNumber)
+            SibionicsRegistry.noteNewSensorResetSent(it, SerialNumber)
             SibionicsRegistry.saveAutoResetNotBeforeMs(it, SerialNumber, autoResetNotBeforeMs)
             SibionicsResetReminder.cancel(it, SerialNumber)
         }

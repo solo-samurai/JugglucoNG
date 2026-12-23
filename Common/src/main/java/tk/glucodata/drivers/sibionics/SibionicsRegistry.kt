@@ -39,6 +39,8 @@ object SibionicsRegistry {
     private const val PREF_RESET_REMINDER_AT_PREFIX = "sibionics_managed_reset_reminder_at_"
     private const val PREF_RESET_REQUESTED_PREFIX = "sibionics_managed_reset_requested_"
     private const val PREF_NEW_SENSOR_RESET_PREFIX = "sibionics_managed_new_sensor_reset_"
+    private const val PREF_NEW_SENSOR_REQUESTED_AT_PREFIX = "sibionics_managed_new_sensor_requested_at_"
+    private const val PREF_NEW_SENSOR_RESETS_SENT_PREFIX = "sibionics_managed_new_sensor_resets_sent_"
     private const val PREF_AUTO_RESET_USER_CHOICE_PREFIX = "sibionics_managed_auto_reset_user_choice_"
     private const val PREF_AUTO_RESET_NOT_BEFORE_PREFIX = "sibionics_managed_auto_reset_not_before_"
     private const val PREF_CUSTOM_ALGORITHM_PREFIX = "sibionics_managed_custom_algorithm_"
@@ -410,6 +412,9 @@ object SibionicsRegistry {
             remove(PREF_RESET_POSTPONED_UNTIL_PREFIX + id)
             remove(PREF_RESET_REMINDER_AT_PREFIX + id)
             remove(PREF_RESET_REQUESTED_PREFIX + id)
+            remove(PREF_NEW_SENSOR_RESET_PREFIX + id)
+            remove(PREF_NEW_SENSOR_REQUESTED_AT_PREFIX + id)
+            remove(PREF_NEW_SENSOR_RESETS_SENT_PREFIX + id)
         }.commit()
         if (!committed) {
             Log.e(SibionicsConstants.TAG, "Failed to persist removal of $id")
@@ -642,11 +647,39 @@ object SibionicsRegistry {
     /**
      * Setup's "is this a new sensor?" answered yes: the transmitter gets a reset on its first
      * link. Kept apart from [requestReset], which Feejig does not resume after a restart, and
-     * committed, so a process killed before the first link still sends it. Cleared once the
-     * reset is sent ([clearResetMaintenanceState]).
+     * committed, so a process killed before the first link still sends it. Kept after the
+     * reset is sent, until the transmitter shows a new session ([clearNewSensorReset]): a
+     * reset it ignored would otherwise leave the new sensor with the old session's end date.
      */
-    fun requestNewSensorReset(context: Context, sensorId: String) {
-        prefs(context).edit().putBoolean(PREF_NEW_SENSOR_RESET_PREFIX + sensorId, true).commit()
+    fun requestNewSensorReset(context: Context, sensorId: String, nowMs: Long = System.currentTimeMillis()) {
+        prefs(context).edit()
+            .putBoolean(PREF_NEW_SENSOR_RESET_PREFIX + sensorId, true)
+            .putLong(PREF_NEW_SENSOR_REQUESTED_AT_PREFIX + sensorId, nowMs)
+            .putInt(PREF_NEW_SENSOR_RESETS_SENT_PREFIX + sensorId, 0)
+            .commit()
+    }
+
+    /** When setup asked; a request saved by a version that kept no time counts as asked now. */
+    fun newSensorRequestedAtMs(context: Context, sensorId: String): Long =
+        prefs(context).getLong(PREF_NEW_SENSOR_REQUESTED_AT_PREFIX + sensorId, Long.MAX_VALUE)
+
+    fun newSensorResetsSent(context: Context, sensorId: String): Int =
+        prefs(context).getInt(PREF_NEW_SENSOR_RESETS_SENT_PREFIX + sensorId, 0)
+
+    /** Committed, so a process that keeps dying cannot send more than the limit. */
+    fun noteNewSensorResetSent(context: Context, sensorId: String) {
+        if (!isNewSensorResetRequested(context, sensorId)) return
+        prefs(context).edit()
+            .putInt(PREF_NEW_SENSOR_RESETS_SENT_PREFIX + sensorId, newSensorResetsSent(context, sensorId) + 1)
+            .commit()
+    }
+
+    fun clearNewSensorReset(context: Context, sensorId: String) {
+        prefs(context).edit()
+            .remove(PREF_NEW_SENSOR_RESET_PREFIX + sensorId)
+            .remove(PREF_NEW_SENSOR_REQUESTED_AT_PREFIX + sensorId)
+            .remove(PREF_NEW_SENSOR_RESETS_SENT_PREFIX + sensorId)
+            .commit()
     }
 
     fun isNewSensorResetRequested(context: Context, sensorId: String): Boolean =
@@ -672,7 +705,6 @@ object SibionicsRegistry {
             remove(PREF_RESET_POSTPONED_UNTIL_PREFIX + sensorId)
             remove(PREF_RESET_REMINDER_AT_PREFIX + sensorId)
             remove(PREF_RESET_REQUESTED_PREFIX + sensorId)
-            remove(PREF_NEW_SENSOR_RESET_PREFIX + sensorId)
         }.apply()
     }
 

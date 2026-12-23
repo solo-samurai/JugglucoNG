@@ -55,6 +55,26 @@ class SibionicsSessionRestartPersistenceTest {
         assertEquals(0L, SibionicsRegistry.loadAutoResetNotBeforeMs(context, sensor))
     }
 
+    @Test
+    fun aNewSensorRequestOutlivesTheResetUntilTheTransmitterAnswers() {
+        val context = PrefsContext(FakePreferences())
+        // Nothing to count for a sensor nobody called new.
+        SibionicsRegistry.noteNewSensorResetSent(context, sensor)
+        assertEquals(0, SibionicsRegistry.newSensorResetsSent(context, sensor))
+
+        SibionicsRegistry.requestNewSensorReset(context, sensor, 1_790_221_980_000L)
+        SibionicsRegistry.noteNewSensorResetSent(context, sensor)
+        SibionicsRegistry.clearResetMaintenanceState(context, sensor)
+
+        assertTrue(SibionicsRegistry.isNewSensorResetRequested(context, sensor))
+        assertEquals(1, SibionicsRegistry.newSensorResetsSent(context, sensor))
+        assertEquals(1_790_221_980_000L, SibionicsRegistry.newSensorRequestedAtMs(context, sensor))
+
+        SibionicsRegistry.clearNewSensorReset(context, sensor)
+        assertFalse(SibionicsRegistry.isNewSensorResetRequested(context, sensor))
+        assertEquals(0, SibionicsRegistry.newSensorResetsSent(context, sensor))
+    }
+
     private class PrefsContext(private val prefs: SharedPreferences) : ContextWrapper(null) {
         override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
     }

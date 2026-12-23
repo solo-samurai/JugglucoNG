@@ -478,4 +478,26 @@ class SibionicsSessionPolicyTest {
         // A live idx=1 still proves a restart on its own, even without a time.
         assertEquals(now, restartedAt(listOf(sample(1, 0L, live = true))))
     }
+
+    @Test
+    fun answersAreJudgedByWhenTheSessionStarted() {
+        val minute = 60_000L
+        val day = 24L * 60L * minute
+        val now = 1_790_000_000_000L
+        fun answer(startMs: Long, sent: Int = 1, askedMs: Long = now - 5 * minute): SibionicsSessionPolicy.NewSensorAnswer? {
+            val index = ((now - startMs) / minute).toInt()
+            return SibionicsSessionPolicy.newSensorAnswer(
+                listOf(SibionicsSessionPolicy.SessionSample(index, now, true)), askedMs, sent, now,
+            )
+        }
+        assertEquals(SibionicsSessionPolicy.NewSensorAnswer.NEW_SESSION, answer(now - minute))
+        assertEquals(SibionicsSessionPolicy.NewSensorAnswer.RESET_AGAIN, answer(now - 14 * day))
+        assertEquals(SibionicsSessionPolicy.NewSensorAnswer.RESET_AGAIN, answer(now - 14 * day, sent = 2))
+        assertEquals(SibionicsSessionPolicy.NewSensorAnswer.GIVE_UP, answer(now - 14 * day, sent = 3))
+        // First link two days after setup: the session may have begun in between.
+        assertEquals(SibionicsSessionPolicy.NewSensorAnswer.NEW_SESSION, answer(now - day, askedMs = now - 2 * day))
+        // Asked while the clock ran a year ahead.
+        assertEquals(SibionicsSessionPolicy.NewSensorAnswer.NEW_SESSION, answer(now - minute, askedMs = now + 365 * day))
+        assertNull(SibionicsSessionPolicy.newSensorAnswer(emptyList(), now, 1, now))
+    }
 }
