@@ -47,6 +47,18 @@ if [ -z "$SDK" ]; then
   exit 1
 fi
 
+# Git for Windows: Gradle passes C:\ paths; MSYS must not rewrite passwords.
+if command -v cygpath >/dev/null 2>&1; then
+  export MSYS2_ARG_CONV_EXCL="pass:"
+  SDK="$(cygpath -u "$SDK")"
+  for name in OUTPUT_APK TOKEN_OUTPUT TOKEN_XML_OUTPUT KEYSTORE_FILE BUILD_JAVA_HOME; do
+    if [ -n "${!name:-}" ]; then printf -v "$name" '%s' "$(cygpath -u "${!name}")"; fi
+  done
+fi
+if ! command -v java >/dev/null 2>&1 && [ -n "${BUILD_JAVA_HOME:-}" ]; then
+  export PATH="$BUILD_JAVA_HOME/bin:$PATH"
+fi
+
 APP_PACKAGE="${APP_PACKAGE:-tk.glucodata.ng}"
 FACE_PACKAGE="$APP_PACKAGE.watchfacepush.glucose"
 OUTPUT_APK="${OUTPUT_APK:-$PWD/build/default_watchface.apk}"
@@ -57,6 +69,15 @@ echo "build-tools: $BUILD_TOOLS"
 echo "platform:    $PLATFORM"
 echo "app package: $APP_PACKAGE"
 echo "face package: $FACE_PACKAGE"
+
+# Windows ships apksigner as a .bat, and cmd would reinterpret characters in passwords.
+apksigner() {
+  if [ -f "$BUILD_TOOLS/apksigner" ]; then
+    "$BUILD_TOOLS/apksigner" "$@"
+  else
+    java -jar "$BUILD_TOOLS/lib/apksigner.jar" "$@"
+  fi
+}
 
 mkdir -p "$(dirname "$OUTPUT_APK")"
 rm -f "$OUTPUT_APK"
@@ -92,7 +113,7 @@ sed "s|package=\"tk.glucodata.ng.watchfacepush.glucose\"|package=\"$FACE_PACKAGE
 "$BUILD_TOOLS/zipalign" -f -p 4 "$STAGE/unsigned.apk" "$STAGE/aligned.apk"
 
 if [ -n "${KEYSTORE_FILE:-}" ]; then
-  "$BUILD_TOOLS/apksigner" sign \
+  apksigner sign \
     --ks "$KEYSTORE_FILE" \
     --ks-pass "pass:${KEYSTORE_PASSWORD:-}" \
     --ks-key-alias "${KEY_ALIAS:-}" \
@@ -107,7 +128,7 @@ else
     -alias androiddebugkey \
     -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=JugglucoNG Watch Face,O=JugglucoNG,C=SK" >/dev/null
-  "$BUILD_TOOLS/apksigner" sign \
+  apksigner sign \
     --ks "$STAGE/debug.keystore" \
     --ks-pass pass:android \
     --key-pass pass:android \
@@ -115,7 +136,7 @@ else
     "$STAGE/aligned.apk"
 fi
 
-"$BUILD_TOOLS/apksigner" verify --verbose "$STAGE/signed.apk"
+apksigner verify --verbose "$STAGE/signed.apk"
 
 if [ -n "${VALIDATOR_JAR:-}" ]; then
   # Watch Face Push rejects a face without a token from the official
@@ -126,6 +147,7 @@ if [ -n "${VALIDATOR_JAR:-}" ]; then
     --apk_path="$STAGE/signed.apk" \
     --package_name="$APP_PACKAGE" 2>&1)"
   VALIDATOR_STATUS=$?
+  VALIDATOR_OUTPUT="${VALIDATOR_OUTPUT//$'\r'/}"
   set -e
   echo "$VALIDATOR_OUTPUT"
   if [ "$VALIDATOR_STATUS" -ne 0 ]; then

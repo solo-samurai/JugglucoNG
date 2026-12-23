@@ -527,14 +527,31 @@ abstract class BuildWatchFaceTask extends DefaultTask {
     @javax.inject.Inject
     abstract org.gradle.process.ExecOperations getExecOperations()
 
+    // Windows looks in System32 before PATH, where bash.exe is WSL's launcher and cannot
+    // run this build's Windows tools. Git for Windows' bash can.
+    private static String bashCommand() {
+        if (!System.getProperty('os.name').startsWith('Windows')) return 'bash'
+        def gitBash = [System.getenv('ProgramFiles'), System.getenv('LOCALAPPDATA') + '/Programs']
+                .collect { new File(it, 'Git/bin/bash.exe') }
+                .find { it.exists() }
+        if (gitBash == null) {
+            throw new GradleException('Building the watch face on Windows needs Git for Windows (Git/bin/bash.exe).')
+        }
+        return gitBash.absolutePath
+    }
+
     @org.gradle.api.tasks.TaskAction
     void buildFace() {
         def assets = assetsDir.get().asFile
         def res = resDir.get().asFile
         assets.mkdirs()
         res.mkdirs()
+        // Resolved outside the closure, which cannot see this class's private methods.
+        def bash = bashCommand()
         execOperations.exec { spec ->
-            spec.commandLine('bash', buildScript.get().asFile.absolutePath)
+            spec.commandLine(bash, buildScript.get().asFile.absolutePath)
+            // The script's Java tools run on Gradle's own JDK when none is on PATH.
+            spec.environment('BUILD_JAVA_HOME', System.getProperty('java.home'))
             spec.environment('APP_PACKAGE', appPackage.get())
             spec.environment('OUTPUT_APK',
                     new File(assets, 'default_watchface.apk').absolutePath)
