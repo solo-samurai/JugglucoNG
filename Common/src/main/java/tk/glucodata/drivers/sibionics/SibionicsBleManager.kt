@@ -1653,6 +1653,7 @@ class SibionicsBleManager(
         }
         pendingResetCommand = false
         SibionicsRegistry.clearNewSensorReset(context, SerialNumber)
+        publishStatus()
         return true
     }
 
@@ -3029,7 +3030,7 @@ class SibionicsBleManager(
             // wrong. It used to repeat whatever text the shared scanner left behind.
             connectionStatus = linkNoticeText(),
             detailedStatus = currentStatusText(),
-            subtitleStatus = currentStatusText(),
+            subtitleStatus = cardStatusText(),
             showConnectionStatusInDetails = true,
             startTimeMs = startTimeMs,
             officialEndMs = officialEndMs(),
@@ -3084,7 +3085,35 @@ class SibionicsBleManager(
         hasAnyReading = latestReadingTimeMs > 0L,
     )
 
-    private fun currentStatusText(): String = when (currentLinkView()) {
+    private fun newSensorResetShowing(): Boolean {
+        val context = Applic.app ?: return false
+        return manualResetAllowed() && SibionicsLinkPolicy.showsNewSensorReset(
+            requested = SibionicsRegistry.isNewSensorResetRequested(context, SerialNumber),
+            resetsSent = SibionicsRegistry.newSensorResetsSent(context, SerialNumber),
+            view = currentLinkView(),
+            notice = linkNotice,
+        )
+    }
+
+    /** The sensor card has room to say how long a reset takes; the dashboard and notification do not. */
+    private fun cardStatusText(): String =
+        if (newSensorResetShowing()) {
+            appString(
+                R.string.sibionics_resetting_transmitter_desc,
+                "Resetting transmitter. This can take a minute or two.",
+            )
+        } else {
+            currentStatusText()
+        }
+
+    private fun currentStatusText(): String =
+        if (newSensorResetShowing()) {
+            appString(R.string.sibionics_resetting_transmitter, "Resetting transmitter…")
+        } else {
+            linkStatusText()
+        }
+
+    private fun linkStatusText(): String = when (currentLinkView()) {
         SibionicsLinkView.DISCONNECTED -> disconnectedStatus()
         SibionicsLinkView.BLUETOOTH_OFF -> appString(R.string.status_bluetooth_off, "Bluetooth off")
         SibionicsLinkView.CONNECTING -> connectingStatus()

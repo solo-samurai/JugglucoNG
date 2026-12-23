@@ -4171,5 +4171,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sibionics_new_sensor_desc">Choose Yes if you just put a new sensor on this transmitter. The transmitter starts a new session: the sensor warms up again and its 15 days count from now. Choose No if this sensor is already being worn.</string>
     <string name="sibionics_new_sensor_yes">Yes, new sensor</string>
     <string name="sibionics_new_sensor_no">No</string>
+    <string name="sibionics_resetting_transmitter">Resetting transmitter…</string>
+    <string name="sibionics_resetting_transmitter_desc">Resetting transmitter. This can take a minute or two.</string>
     <string name="sibionics_transmitter_first_seen">Transmitter first seen</string>
 </resources>

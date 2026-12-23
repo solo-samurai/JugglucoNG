@@ -3871,6 +3871,8 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="sibionics_new_sensor_desc">Dooro Haa haddii aad hadda sensor cusub ku xidhay transmitter-kan. Transmitter-ku wuxuu bilaabayaa fadhi cusub: sensor-ku mar kale ayuu diirimaadayaa, 15-kiisa maalmood-na waxay ka bilaabanayaan hadda. Dooro Maya haddii sensor-kan horeba loo xidhan yahay.</string>
     <string name="sibionics_new_sensor_yes">Haa, sensor cusub</string>
     <string name="sibionics_new_sensor_no">Maya</string>
+    <string name="sibionics_resetting_transmitter">Transmitter-ka dib ayaa loo dejinayaa…</string>
+    <string name="sibionics_resetting_transmitter_desc">Transmitter-ka dib ayaa loo dejinayaa. Sug 1–2 daqiiqo.</string>
     <string name="dashboard_glucose_chart_dots">U muuji cabbirrada gulukoosta sida dhibco</string>
     <string name="dashboard_glucose_chart_dot_size">Cabbirka dhibcaha garaafka gulukoosta</string>
     <!-- FreeStyle Libre 2 reader on a USB cable -->

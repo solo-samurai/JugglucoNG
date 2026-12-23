@@ -190,6 +190,37 @@ internal object SibionicsLinkPolicy {
         }
     }
 
+    /**
+     * Whether the status line says the transmitter is being reset for the new sensor the
+     * user announced in setup, until it answers from its new session. A link that is off or
+     * failing says so instead, and so does the first search, before there is anything to reset.
+     */
+    fun showsNewSensorReset(
+        requested: Boolean,
+        resetsSent: Int,
+        view: SibionicsLinkView,
+        notice: SibionicsLinkNotice,
+    ): Boolean {
+        if (!requested) return false
+        val linkFailing = notice != SibionicsLinkNotice.NONE &&
+            notice != SibionicsLinkNotice.RESET_QUEUED &&
+            notice != SibionicsLinkNotice.RESET_SENT
+        if (linkFailing) return false
+        return when (view) {
+            SibionicsLinkView.DISCONNECTED,
+            SibionicsLinkView.BLUETOOTH_OFF,
+            SibionicsLinkView.FAILED,
+            -> false
+            SibionicsLinkView.CONNECTING,
+            SibionicsLinkView.PHASE_STEP,
+            -> resetsSent > 0
+            SibionicsLinkView.WAITING_FOR_DATA,
+            SibionicsLinkView.HISTORY,
+            SibionicsLinkView.CONNECTED,
+            -> true
+        }
+    }
+
     /** Notices that a successful connection answers; the rest wait for a live reading. */
     fun isTransportNotice(notice: SibionicsLinkNotice): Boolean =
         notice == SibionicsLinkNotice.LINK_STATUS || notice == SibionicsLinkNotice.NOT_FOUND

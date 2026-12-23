@@ -185,6 +185,32 @@ class SibionicsLinkPolicyTest {
         )
     }
 
+    private fun resetShown(
+        view: SibionicsLinkView,
+        requested: Boolean = true,
+        resetsSent: Int = 1,
+        notice: SibionicsLinkNotice = SibionicsLinkNotice.RESET_SENT,
+    ) = SibionicsLinkPolicy.showsNewSensorReset(requested, resetsSent, view, notice)
+
+    @Test
+    fun aNewSensorResetShowsUntilTheTransmitterAnswers() {
+        assertTrue(resetShown(SibionicsLinkView.CONNECTING))
+        assertTrue(resetShown(SibionicsLinkView.PHASE_STEP, notice = SibionicsLinkNotice.NONE))
+        assertTrue(resetShown(SibionicsLinkView.WAITING_FOR_DATA))
+        assertTrue(resetShown(SibionicsLinkView.CONNECTED))
+        SibionicsLinkView.values().forEach { assertFalse(resetShown(it, requested = false)) }
+    }
+
+    @Test
+    fun aNewSensorResetDoesNotHideTheFirstSearchOrAFailingLink() {
+        assertFalse(resetShown(SibionicsLinkView.CONNECTING, resetsSent = 0, notice = SibionicsLinkNotice.NONE))
+        assertFalse(resetShown(SibionicsLinkView.BLUETOOTH_OFF))
+        assertFalse(resetShown(SibionicsLinkView.DISCONNECTED))
+        assertFalse(resetShown(SibionicsLinkView.FAILED))
+        assertFalse(resetShown(SibionicsLinkView.CONNECTING, notice = SibionicsLinkNotice.NOT_FOUND))
+        assertFalse(resetShown(SibionicsLinkView.PHASE_STEP, notice = SibionicsLinkNotice.NOT_RESPONDING))
+    }
+
     @Test
     fun onlyTransportNoticesClearOnConnect() {
         assertTrue(SibionicsLinkPolicy.isTransportNotice(SibionicsLinkNotice.LINK_STATUS))
