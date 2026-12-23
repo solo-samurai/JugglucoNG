@@ -1,6 +1,8 @@
 package tk.glucodata
 
 import kotlin.math.roundToInt
+import tk.glucodata.drivers.ManagedSensorIdentityRegistry
+import tk.glucodata.drivers.ManagedSensorUiFamily
 import tk.glucodata.ui.DisplayValueResolver
 import tk.glucodata.ui.DisplayValues
 
@@ -67,6 +69,16 @@ object CurrentDisplaySource {
         maxAgeMillis, preferredSensorId, historyWindowMs, localSmoothingMode()
     )
 
+    /** Dashboard-only: recovered history is not a new live sample for alerts or exchange. */
+    internal fun resolveDashboardCurrent(
+        maxAgeMillis: Long,
+        preferredSensorId: String?,
+        latestStored: tk.glucodata.ui.GlucosePoint?
+    ): Snapshot? = resolveCurrentInternal(
+        maxAgeMillis, preferredSensorId, DEFAULT_HISTORY_WINDOW_MS, localSmoothingMode(),
+        dashboardStoredPoint = latestStored
+    )?.snapshot
+
     @JvmStatic
     @JvmOverloads
     fun resolveCurrentForExchange(
@@ -126,7 +138,8 @@ object CurrentDisplaySource {
         preferredSensorId: String?,
         historyWindowMs: Long,
         smoothingMode: SmoothingMode,
-        preferIncomingSample: Boolean = false
+        preferIncomingSample: Boolean = false,
+        dashboardStoredPoint: tk.glucodata.ui.GlucosePoint? = null
     ): ResolvedReading? {
         val resolvedSensorId = preferredSensorId ?: SensorIdentity.resolveMainSensor()
         // History below would otherwise hand the removed sensor's last reading to every surface
@@ -165,7 +178,14 @@ object CurrentDisplaySource {
             smoothingMode = smoothingMode,
             sensorId = resolvedSensorId,
             preferIncomingSample = preferIncomingSample,
-            preserveSameMinuteRaw = preferIncomingSample
+            preserveSameMinuteRaw = preferIncomingSample,
+            dashboardStoredTimeMs = dashboardStoredPoint
+                ?.takeIf { point ->
+                    point.source == GlucoseReadingSource.SENSOR &&
+                        point.sensorSerial != null && SensorIdentity.matches(point.sensorSerial, resolvedSensorId) &&
+                        now - point.timestamp in 0L..maxAgeMillis &&
+                        ManagedSensorIdentityRegistry.resolvePersistedFamily(resolvedSensorId) == ManagedSensorUiFamily.ICAN
+                }?.timestamp
         )
     }
 
@@ -278,7 +298,8 @@ object CurrentDisplaySource {
         sensorId: String?,
         preferIncomingSample: Boolean = false,
         nowMillis: Long = System.currentTimeMillis(),
-        preserveSameMinuteRaw: Boolean = false
+        preserveSameMinuteRaw: Boolean = false,
+        dashboardStoredTimeMs: Long? = null
     ): ResolvedReading? {
         // Native current caches can omit Raw although that same measurement is already
         // in history under its minute-aligned timestamp. Enrich only that minute; an
@@ -291,7 +312,21 @@ object CurrentDisplaySource {
                 (it.sensorSerial == null || SensorIdentity.matches(it.sensorSerial, sensorId)) &&
                 GlucoseValuePlausibility.isPlausibleDisplayValue(it.rawValue, isMmol)
         } else null
-        val live = if (rawHistory != null) current?.copy(rawNumericValue = rawHistory.rawValue) else current
+        val latestStored = recentPoints.lastOrNull()
+        // The dashboard can show a clearly newer iCan measurement already in storage.
+        // Leave out the older live cache so its timestamp, lanes and rate can't leak
+        // into the recovered sample. Preserve intentional collapsed-bucket presentation.
+        val showStored = dashboardStoredTimeMs != null && !preferIncomingSample &&
+            !smoothingMode.collapseChunks && current != null && latestStored != null &&
+            latestStored.timestamp == dashboardStoredTimeMs &&
+            latestStored.timestamp - current.timeMillis > MATCH_WINDOW_MS &&
+            (latestStored.sensorSerial == null || SensorIdentity.matches(latestStored.sensorSerial, sensorId)) &&
+            GlucoseValuePlausibility.isPlausibleDisplayValue(latestStored.value, isMmol)
+        val live = when {
+            showStored -> null
+            rawHistory != null -> current?.copy(rawNumericValue = rawHistory.rawValue)
+            else -> current
+        }
         // The enriched live point replaces its minute-aligned source; counting both
         // would give one sensor measurement two votes in the fit.
         val history = if (rawHistory != null) recentPoints.filterNot { it === rawHistory } else recentPoints
@@ -416,7 +451,7 @@ object CurrentDisplaySource {
         }
     }
 
-    private fun localSmoothingMode(): SmoothingMode {
+    internal fun localSmoothingMode(): SmoothingMode {
         val context = Applic.app
         return localSmoothingMode(
             smoothingMinutes = DataSmoothing.getMinutes(context),
@@ -714,16 +749,18 @@ object CurrentDisplaySource {
         if (current == null || current.timeMillis < historyStart) {
             return points
         }
+        val liveAuto = current.numericValue.takeIf { it.isFinite() && it > 0.1f } ?: Float.NaN
+        val liveRawDirect = current.rawNumericValue.takeIf { it.isFinite() && it > 0.1f }
+        val isNativeSnapshot = current.source == "native"
         val latestHistory = points.lastOrNull()
         if (latestHistory != null &&
             kotlin.math.abs(latestHistory.timestamp - current.timeMillis) <= MATCH_WINDOW_MS &&
             (!preferIncomingSample || latestHistory.timestamp == current.timeMillis) &&
-            hasUsableDisplayLane(latestHistory, viewMode)
+            (hasUsableDisplayLane(latestHistory, viewMode) ||
+                (isNativeSnapshot && !liveAddsMissingLane(latestHistory, liveAuto, liveRawDirect)))
         ) {
             return points
         }
-        val liveAuto = current.numericValue.takeIf { it.isFinite() && it > 0.1f } ?: Float.NaN
-        val liveRawDirect = current.rawNumericValue.takeIf { it.isFinite() && it > 0.1f }
         // liveRawIsFallback signals to preferRicherLivePoint that, on an exact
         // timestamp merge, history's raw should win — the candidate has no real
         // raw to contribute. It is intentionally NOT baked into the candidate's
@@ -751,7 +788,7 @@ object CurrentDisplaySource {
         points.forEach { point ->
             if (!inserted && candidate.timestamp <= point.timestamp) {
                 if (candidate.timestamp == point.timestamp) {
-                    merged.add(preferRicherLivePoint(point, candidate, liveRawIsFallback))
+                    merged.add(preferRicherLivePoint(point, candidate, liveRawIsFallback, isNativeSnapshot))
                     inserted = true
                     return@forEach
                 }
@@ -769,10 +806,16 @@ object CurrentDisplaySource {
     private fun preferRicherLivePoint(
         historyPoint: GlucosePoint,
         livePoint: GlucosePoint,
-        liveRawIsFallback: Boolean
+        liveRawIsFallback: Boolean,
+        preferHistoryAuto: Boolean = false
     ): GlucosePoint {
-        val mergedValue = livePoint.value.takeIf { it.isFinite() && it > 0.1f }
-            ?: historyPoint.value
+        val historyAuto = historyPoint.value.takeIf { it.isFinite() && it > 0.1f }
+        val liveAuto = livePoint.value.takeIf { it.isFinite() && it > 0.1f }
+        val mergedValue = if (preferHistoryAuto && historyAuto != null) {
+            historyAuto
+        } else {
+            liveAuto ?: historyPoint.value
+        }
         val historyRawIsValid = historyPoint.rawValue.isFinite() && historyPoint.rawValue > 0.1f
         val mergedRawValue = if (liveRawIsFallback && historyRawIsValid) {
             historyPoint.rawValue
@@ -783,6 +826,18 @@ object CurrentDisplaySource {
         val merged = GlucosePoint(historyPoint.timestamp, mergedValue, mergedRawValue)
         merged.color = historyPoint.color
         return merged
+    }
+
+    private fun liveAddsMissingLane(
+        historyPoint: GlucosePoint,
+        liveAuto: Float,
+        liveRawDirect: Float?
+    ): Boolean {
+        val historyHasAuto = historyPoint.value.isFinite() && historyPoint.value > 0.1f
+        val historyHasRaw = historyPoint.rawValue.isFinite() && historyPoint.rawValue > 0.1f
+        val liveHasAuto = liveAuto.isFinite() && liveAuto > 0.1f
+        val liveHasRaw = liveRawDirect != null
+        return (!historyHasAuto && liveHasAuto) || (!historyHasRaw && liveHasRaw)
     }
 
     private fun hasUsableDisplayLane(point: GlucosePoint, viewMode: Int): Boolean {

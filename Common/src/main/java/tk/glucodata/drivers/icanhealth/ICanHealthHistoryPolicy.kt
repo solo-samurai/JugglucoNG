@@ -28,6 +28,15 @@ internal object ICanHealthHistoryPolicy {
     private const val MIN_TZ_REPAIR_BATCH_SPAN_MS = 60 * 60 * 1000L
     private const val NATIVE_REBUILD_RETRY_BASE_MS = 30_000L
     private const val NATIVE_REBUILD_RETRY_MAX_MS = 15 * 60_000L
+    private const val RECENT_HISTORY_MINUTES = 60
+    private const val RECENT_SLOT_BASE_MS = 60_000L
+    private const val RECENT_SLOT_MAX_MS = 5 * 60_000L
+    private const val OLD_SLOT_BASE_MS = 30 * 60_000L
+    private const val OLD_SLOT_MAX_MS = 24 * 60 * 60_000L
+
+    fun nativeSlotFits(originSec: Long, readingSec: Long, capacity: Int): Boolean =
+        originSec > 0L && readingSec >= originSec && capacity > 0 &&
+            (readingSec - originSec) / 60L < capacity
 
     /** Wait before rebuilding the native stream once more; doubles per failure in a row. */
     fun nativeRebuildRetryDelayMs(consecutiveFailures: Int): Long =
@@ -35,6 +44,42 @@ internal object ICanHealthHistoryPolicy {
             .coerceAtMost(NATIVE_REBUILD_RETRY_MAX_MS)
 
     fun persistRetryDelayMs(consecutiveFailures: Int): Long = nativeRebuildRetryDelayMs(consecutiveFailures)
+
+    private fun isRecentHistorySlot(sequence: Int, currentSequence: Int): Boolean =
+        sequence <= currentSequence && currentSequence - sequence <= RECENT_HISTORY_MINUTES
+
+    /** Sequences are elapsed sensor minutes, independent of wall-clock or timestamp anchors. */
+    fun slotRetryDelayMs(sequence: Int, currentSequence: Int, failures: Int, unanchored: Boolean): Long {
+        val recent = isRecentHistorySlot(sequence, currentSequence)
+        if (unanchored) {
+            // Give the clock/session anchor two short chances before ordinary slot backoff.
+            if (failures == 1) return RECENT_SLOT_BASE_MS
+            if (failures == 2 || recent && failures > 2) return RECENT_SLOT_MAX_MS
+        }
+        val base = if (recent) RECENT_SLOT_BASE_MS else OLD_SLOT_BASE_MS
+        val cap = if (recent) RECENT_SLOT_MAX_MS else OLD_SLOT_MAX_MS
+        return (base shl (failures - 1).coerceIn(0, 6)).coerceAtMost(cap)
+    }
+
+    /** Prefer the earliest due slot in the recent window, then the oldest due slot outside it. */
+    fun dueRecoveryStart(
+        candidates: Sequence<Int>,
+        readingIntervalMinutes: Int,
+        currentSequence: Int,
+        isDue: (Int) -> Boolean,
+    ): Int? {
+        var recent: Int? = null
+        var old: Int? = null
+        for (sequence in candidates) {
+            if (sequence !in readingIntervalMinutes..currentSequence || !isDue(sequence)) continue
+            if (isRecentHistorySlot(sequence, currentSequence)) {
+                if (recent == null || sequence < recent) recent = sequence
+            } else if (old == null || sequence < old) {
+                old = sequence
+            }
+        }
+        return recent ?: old
+    }
 
     fun liveGapBetween(
         previousSequence: Int,
@@ -80,6 +125,27 @@ internal object ICanHealthHistoryPolicy {
         (!ignoreCoveredSequence && sequenceNumber in 0..coveredSequence) ||
             (sampleTimeMs > 0L && sampleTimeMs <= coveredTimestampMs)
 
+    /**
+     * Keep the established sequence phase for sub-minute disagreements. The
+     * caller validates the covered edge against the counter before using this;
+     * a large discrepancy belongs to the existing timezone/anchor recovery.
+     */
+    fun preferCoveredTimeline(
+        sessionCandidateMs: Long,
+        sequence: Int,
+        coveredSequence: Int,
+        coveredTimestampMs: Long,
+        intervalMinutes: Int,
+    ): Long {
+        if (intervalMinutes < 3 || sequence < 0 || coveredSequence < 0 || coveredTimestampMs <= 0L) {
+            return sessionCandidateMs
+        }
+        val projected = coveredTimestampMs + (sequence.toLong() - coveredSequence) * 60_000L
+        return if (projected > 0L && kotlin.math.abs(projected - sessionCandidateMs) < 60_000L) {
+            projected
+        } else sessionCandidateMs
+    }
+
     fun storedSequencesOnCadence(
         timestamps: LongArray,
         anchorSequence: Int,
@@ -95,7 +161,8 @@ internal object ICanHealthHistoryPolicy {
             val sequence = anchorSequence - periods * intervalMinutes
             val expected = sessionStart + sequence * minuteMs
             sequence.takeIf {
-                it in intervalMinutes..throughSequence && kotlin.math.abs(timestamp - expected) <= 25_000L
+                it in intervalMinutes..throughSequence &&
+                    kotlin.math.abs(timestamp - expected) <= if (intervalMinutes >= 3) 59_999L else 25_000L
             }
         }.distinct().sorted().toList()
     }
@@ -113,11 +180,15 @@ internal object ICanHealthHistoryPolicy {
         val sessionStart = anchorTimeMs - anchorSequence * minuteMs
         val occupiedMinutes = (timestamps.asSequence() + deletedTimestamps.asSequence())
             .map { it / minuteMs }.toHashSet()
+        // A deletion on the old phase must not be re-imported on the new one.
+        val deletedSequences = if (intervalMinutes >= 3) storedSequencesOnCadence(
+            deletedTimestamps, anchorSequence, anchorTimeMs, intervalMinutes, storedSequences.maxOrNull() ?: anchorSequence,
+        ).toHashSet() else emptySet()
         val missing = mutableMapOf<Int, Long>()
         for ((left, right) in storedSequences.zipWithNext()) {
             for (sequence in (left + intervalMinutes) until right step intervalMinutes) {
                 val timestamp = sessionStart + sequence * minuteMs
-                if (timestamp / minuteMs !in occupiedMinutes) missing[sequence] = timestamp
+                if (timestamp / minuteMs !in occupiedMinutes && sequence !in deletedSequences) missing[sequence] = timestamp
             }
         }
         return missing

@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package tk.glucodata.ui.stats
 
@@ -62,11 +62,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.items
@@ -137,6 +137,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import tk.glucodata.ui.components.AdaptiveTrailingRow
+import tk.glucodata.ui.components.StatusBarScrollScrim
 import tk.glucodata.ui.components.TabScreenDefaults
 import tk.glucodata.ui.components.TabScreenHeader
 import tk.glucodata.R
@@ -145,12 +146,13 @@ import tk.glucodata.ui.components.StableModalBottomSheet
 import tk.glucodata.ui.util.ConnectedButtonGroup
 import tk.glucodata.ui.util.GlucoseFormatter
 import java.text.SimpleDateFormat
-import java.time.Instant
-import java.time.ZoneId
+import tk.glucodata.ui.util.rememberDisplayDateFormat
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
+import tk.glucodata.ui.util.formatUiPercent
+import tk.glucodata.ui.util.displayUiLocale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -206,7 +208,15 @@ fun StatsScreen(
     BackHandler(enabled = editingLayout) { StatsArrangeMode.close() }
     DisposableEffect(Unit) { onDispose { StatsArrangeMode.close() } }
     val listState = rememberLazyListState()
-    val visibleCards = layout.visibleCards.filter { card -> cardHasContent(card, uiState) }
+    val statsCacheWindow = remember { LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 1f) }
+    val visibleCards = remember(
+        layout.visibleCards,
+        uiState.temperaturePoints,
+        uiState.summary.days,
+        uiState.summary.insights
+    ) {
+        layout.visibleCards.filter { card -> cardHasContent(card, uiState) }
+    }
     val cardDrag = rememberStatsCardDragState(
         listState = listState,
         order = layout.cardOrder,
@@ -273,19 +283,20 @@ fun StatsScreen(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
         val request = pendingExportRequest ?: return@rememberLauncherForActivityResult
+        pendingExportRequest = null
         if (uri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
-            isExportingPdf = true
-            val reportState = resolveReportState(request)
-            val result = StatsReportExporter.exportComprehensivePdf(
-                context = context,
-                uri = uri,
-                uiState = reportState,
-                reportDays = request.reportDays,
-                patientInfo = request.patientInfo,
-                options = request.options
-            )
-            isExportingPdf = false
+            val result = runStatsExport({ isExportingPdf = it }) {
+                val reportState = resolveReportState(request)
+                StatsReportExporter.exportComprehensivePdf(
+                    context = context,
+                    uri = uri,
+                    uiState = reportState,
+                    reportDays = request.reportDays,
+                    patientInfo = request.patientInfo,
+                    options = request.options
+                )
+            }
             result.onSuccess {
                 showShareSheet = false
                 exportedReportUri = uri
@@ -308,11 +319,11 @@ fun StatsScreen(
         if (exportedReportUri == shownUri) exportedReportUri = null
     }
 
+    val topInset = TabScreenDefaults.statusBarTopInset()
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
             .clickable(
                 indication = null,
                 interactionSource = clearSelectionInteraction
@@ -332,8 +343,9 @@ fun StatsScreen(
 
         LazyColumn(
             state = listState,
+            cacheWindow = statsCacheWindow,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = TabScreenDefaults.contentPadding()
+            contentPadding = TabScreenDefaults.contentPadding(topInset = topInset)
         ) {
             item(key = "header") {
                 HeaderBlock(onExportClick = openExportSheet)
@@ -392,7 +404,8 @@ fun StatsScreen(
                 // drags it inline; the Arrange button opens the list editor instead.
                 itemsIndexed(
                     items = visibleCards,
-                    key = { _, card -> card.name }
+                    key = { _, card -> card.name },
+                    contentType = { _, card -> card }
                 ) { index, card ->
                     val isDragging = cardDrag.dragging == card
                     val lift by animateFloatAsState(
@@ -463,6 +476,12 @@ fun StatsScreen(
             }
         }
 
+        StatusBarScrollScrim(
+            scrollableState = listState,
+            topInset = topInset,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+
         if (editingLayout) {
             ArrangeSheet(
                 layout = layout,
@@ -506,16 +525,16 @@ fun StatsScreen(
                     if (isExportingPdf) return@StatsExportSheet
                     persistExportRequest(request)
                     coroutineScope.launch {
-                        isExportingPdf = true
-                        val reportState = resolveReportState(request)
-                        val result = StatsReportExporter.exportPdfToShareCache(
-                            context = context,
-                            uiState = reportState,
-                            reportDays = request.reportDays,
-                            patientInfo = request.patientInfo,
-                            options = request.options
-                        )
-                        isExportingPdf = false
+                        val result = runStatsExport({ isExportingPdf = it }) {
+                            val reportState = resolveReportState(request)
+                            StatsReportExporter.exportPdfToShareCache(
+                                context = context,
+                                uiState = reportState,
+                                reportDays = request.reportDays,
+                                patientInfo = request.patientInfo,
+                                options = request.options
+                            )
+                        }
                         result.onSuccess { shareUri ->
                             showShareSheet = false
                             sharePdfReport(context, shareUri)
@@ -748,10 +767,14 @@ private fun MetricsSection(
         onReordered = StatsLayoutStore::setMetricOrder
     )
     val rows = remember(metrics, wideMetrics) { packMetricRows(metrics, wideMetrics) }
-    val headMetrics = rows.take(StatsMetric.DEFAULT_VISIBLE_ROWS)
-        .flatMap { listOfNotNull(it.first, it.second) }
-    val tailMetrics = rows.drop(StatsMetric.DEFAULT_VISIBLE_ROWS)
-        .flatMap { listOfNotNull(it.first, it.second) }
+    val headMetrics = remember(rows) {
+        rows.take(StatsMetric.DEFAULT_VISIBLE_ROWS)
+            .flatMap { listOfNotNull(it.first, it.second) }
+    }
+    val tailMetrics = remember(rows) {
+        rows.drop(StatsMetric.DEFAULT_VISIBLE_ROWS)
+            .flatMap { listOfNotNull(it.first, it.second) }
+    }
 
     val toggleExpanded: (StatsMetric) -> Unit = { metric ->
         // A long press that turned into a drag must not also open the tile.
@@ -1138,8 +1161,8 @@ private fun PatternsCard(
     unit: GlucoseUnit,
     activeRange: StatsDateRange?
 ) {
-    val availableBins = agpByHour.count { it.sampleCount > 0 }
-    val availableTabs = remember(agpByHour, dailyStats, dayParts, weekdays) {
+    val availableBins = remember(agpByHour) { agpByHour.count { it.sampleCount > 0 } }
+    val availableTabs = remember(agpByHour, availableBins, hourlyStats, dailyStats, dayParts, weekdays) {
         buildList {
             if (availableBins > 0) add(PatternTab.AGP)
             if (dailyStats.size > 1) add(PatternTab.DAILY)
@@ -1156,8 +1179,9 @@ private fun PatternsCard(
         mutableIntStateOf(dailyStats.lastIndex.coerceAtLeast(0))
     }
     val allValuesLabel = stringResource(R.string.allvalues)
-    val windowLabel = remember(activeRange, allValuesLabel) {
-        formatStatsDateRange(activeRange) ?: allValuesLabel
+    val displayLocale = displayUiLocale()
+    val windowLabel = remember(activeRange, allValuesLabel, displayLocale) {
+        formatStatsDateRange(activeRange, displayLocale) ?: allValuesLabel
     }
     val contextLabel = if (selectedTab == PatternTab.AGP && availableBins < 24) {
         "$windowLabel · ${stringResource(R.string.stats_coverage, availableBins)}"
@@ -1166,9 +1190,11 @@ private fun PatternsCard(
     }
     val selectedAgpBin = agpByHour.getOrNull(selectedAgpHour.coerceIn(0, 23))
     val selectedDaily = dailyStats.getOrNull(selectedDailyIndex.coerceIn(0, dailyStats.lastIndex.coerceAtLeast(0)))
-    val dayFormatter = remember { DateTimeFormatter.ofPattern("MMM d") }
+    val dayFormatter = remember(displayLocale) { localizedStatsDateFormatter("MMMd", displayLocale) }
     val selectedHourly = hourlyStats.getOrNull(selectedAgpHour.coerceIn(0, 23))
-    val bestWeekday = weekdays.filter { it.readingCount > 0 }.maxByOrNull { it.tir.inRangePercent }
+    val bestWeekday = remember(weekdays) {
+        weekdays.filter { it.readingCount > 0 }.maxByOrNull { it.tir.inRangePercent }
+    }
     val headerPrimary = when (selectedTab) {
         PatternTab.AGP -> {
             val hour = selectedAgpHour.coerceIn(0, 23)
@@ -1220,21 +1246,22 @@ private fun PatternsCard(
         }
 
         PatternTab.DAILY -> selectedDaily?.let { day ->
-            String.format(Locale.getDefault(), "%.0f%% TIR", day.inRangePercent)
+            "${formatUiPercent(day.inRangePercent)} ${stringResource(R.string.tir)}"
         } ?: contextLabel
 
         PatternTab.TIME_OF_DAY -> selectedHourly?.takeIf { it.sampleCount > 0 }?.let { hourly ->
             String.format(
                 Locale.getDefault(),
-                "%.0f%% TIR · %.0f%% %s",
-                hourly.tir.inRangePercent,
-                hourly.tir.belowRangePercent,
+                "%s %s · %s %s",
+                formatUiPercent(hourly.tir.inRangePercent),
+                stringResource(R.string.tir),
+                formatUiPercent(hourly.tir.belowRangePercent),
                 stringResource(R.string.low_range)
             )
         } ?: contextLabel
 
         PatternTab.WEEKDAY -> bestWeekday?.let { weekday ->
-            String.format(Locale.getDefault(), "%.0f%% TIR", weekday.tir.inRangePercent)
+            "${formatUiPercent(weekday.tir.inRangePercent)} ${stringResource(R.string.tir)}"
         } ?: contextLabel
     }
 
@@ -1777,7 +1804,8 @@ private fun DailyTrendSparkline(
         if (dailyStats.size <= 1) listOf(0)
         else listOf(0, dailyStats.lastIndex / 2, dailyStats.lastIndex).distinct()
     }
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("MMM d") }
+    val displayLocale = displayUiLocale()
+    val dateFormatter = remember(displayLocale) { localizedStatsDateFormatter("MMMd", displayLocale) }
 
     val indexFromX = { x: Float ->
         if (chartSize.width <= 0 || dailyStats.size <= 1) 0
@@ -1951,9 +1979,9 @@ private fun DailyTrendSparkline(
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            LegendDot(color = tirHeatColor(85f), label = "≥${formatLocalePercent(70f)}")
-            LegendDot(color = tirHeatColor(60f), label = "${formatLocalePercent(50f)}–${formatLocalePercent(69f)}")
-            LegendDot(color = tirHeatColor(30f), label = "<${formatLocalePercent(50f)}")
+            LegendDot(color = tirHeatColor(85f), label = "≥${formatUiPercent(70f)}")
+            LegendDot(color = tirHeatColor(60f), label = "${formatUiPercent(50f)}–${formatUiPercent(69f)}")
+            LegendDot(color = tirHeatColor(30f), label = "<${formatUiPercent(50f)}")
         }
 
         Spacer(modifier = Modifier.height(2.dp))
@@ -1977,9 +2005,9 @@ private fun TemperatureOverviewCard(temperaturePoints: List<TemperaturePoint>) {
         targetValue = if (selectedIndex == null) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
         label = "tempSelectedTone"
     )
-    val timeLabel = remember(selected.timestamp) {
-        val formatter = DateTimeFormatter.ofPattern("MMM d, HH:mm")
-        Instant.ofEpochMilli(selected.timestamp).atZone(ZoneId.systemDefault()).format(formatter)
+    val timeFormatter = rememberDisplayDateFormat()
+    val timeLabel = remember(selected.timestamp, timeFormatter) {
+        timeFormatter.format(Date(selected.timestamp))
     }
 
     Card(

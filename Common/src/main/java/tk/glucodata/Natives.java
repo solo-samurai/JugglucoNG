@@ -38,6 +38,16 @@ public class Natives {
                         System.loadLibrary("g");
                         android.util.Log.d(LOG_ID, "after LoadLibrary");
                         Applic.Nativesloaded = true;
+                        // Register the callback while running on a Java thread with the app
+                        // class loader. Native HTTP workers must not FindClass app classes.
+                        if (BuildConfig.isWear != 1) {
+                                try {
+                                        if (!registerJournalTreatmentServer(JournalSnapshotAccess.class))
+                                                android.util.Log.e(LOG_ID, "Journal treatment server registration failed");
+                                } catch (Throwable error) {
+                                        android.util.Log.e(LOG_ID, "Journal treatment server unavailable", error);
+                                }
+                        }
                 }
 
                 catch (Throwable error) {
@@ -87,6 +97,8 @@ public class Natives {
 
         // public static native void calccurvegegs();
         public static native void startthreads();
+
+        private static native boolean registerJournalTreatmentServer(Class<?> provider);
 
         public static native void startmeals();
 
@@ -226,6 +238,8 @@ public class Natives {
         public static native int getfirstNum(long ptr);
 
         public static native int getlastNum(long ptr);
+        public static native boolean validNumRange(long ptr, int start, int end, int firstTime);
+        public static native boolean validNumReference(int label, int meal);
 
         public static native int getlastpolledNum(long ptr);
 
@@ -740,7 +754,9 @@ public class Natives {
         /**
          * Multi-sensor variant: get glucose history for a specific sensor by its short name.
          * Returns same format as getGlucoseHistory: [time_sec, auto_mgdl*10, raw_mgdl*10, ...]
-         * Returns null if sensor not found or has no data.
+         * Returns an empty array when the record was opened but holds no samples
+         * in the window; null only when the sensor is not found or its files
+         * cannot be opened/mapped.
          */
         public static native long[] getGlucoseHistoryForSensor(String sensorName, long starttime);
 
@@ -1623,6 +1639,7 @@ public class Natives {
 
         // CareSens Air (cpp/air/java.cpp)
         public static native byte[] airGetPin(long dataptr);
+        public static native byte[] airGetQrSerial(long dataptr);
 
         public static native long airManagedExistingStart(long dataptr);
         public static native int airManagedExistingTail(long dataptr);

@@ -1,5 +1,10 @@
 package tk.glucodata.data
 
+import tk.glucodata.HistoryLiveRate
+import tk.glucodata.NotificationChartDrawer
+import tk.glucodata.NotificationMultiSensorSource
+import tk.glucodata.ui.util.inDisplayUnit
+import tk.glucodata.ui.util.toSharedGlucosePoint
 import tk.glucodata.GlucosePoint
 import tk.glucodata.HistoryReplaceOutcome
 import tk.glucodata.HistoryRepositoryBridge
@@ -56,7 +61,8 @@ object MobileHistoryRepositoryBridge : HistoryRepositoryBridge {
         timestamps: LongArray,
         valuesMgdl: FloatArray,
         rawValuesMgdl: FloatArray,
-    ): Boolean = HistoryRepository.storeHistoryBatchBlocking(sensorSerial, timestamps, valuesMgdl, rawValuesMgdl)
+        liveRate: HistoryLiveRate?,
+    ): Boolean = HistoryRepository.storeHistoryBatchBlocking(sensorSerial, timestamps, valuesMgdl, rawValuesMgdl, liveRate)
 
     override fun storeMissingHistoryBatchBlocking(
         sensorSerial: String,
@@ -109,6 +115,14 @@ object MobileHistoryRepositoryBridge : HistoryRepositoryBridge {
         HistoryRepository().getDeletedHistoryTimestampsForSensor(sensorSerial, startTime, endTime)
     }
 
+    override fun getDeletedPastHistoryTimestampsForSensorBlocking(
+        sensorSerial: String,
+        startTime: Long,
+        endTime: Long,
+    ): LongArray = kotlinx.coroutines.runBlocking {
+        HistoryRepository().getDeletedPastHistoryTimestampsForSensor(sensorSerial, startTime, endTime)
+    }
+
     override fun isMinuteDeletedByUserBlocking(sensorSerial: String, timestamp: Long): Boolean? =
         HistoryRepository.isMinuteDeletedByUserBlocking(sensorSerial, timestamp)
 
@@ -120,9 +134,29 @@ object MobileHistoryRepositoryBridge : HistoryRepositoryBridge {
     override fun getMainSensorOwnershipForNotification(startTimeMs: Long): MainSensorOwnership =
         HistoryRepository.getMainSensorOwnershipForNotification(startTimeMs)
 
+    override fun previousChartSeries(startTimeMs: Long, isMmol: Boolean, excluded: List<String>):
+        List<NotificationChartDrawer.PeerSeries> {
+        // A registered but deselected sensor must not reappear as an archive.
+        val skip = excluded.toSet() + PreviousSensors.currentIds() + PreviousSensors.hidden.value
+        val rows = HistoryRepository.withoutReleasedSeals(PreviousSensors.notificationHistory.read(startTimeMs, skip))
+        return previousSeries(rows.inDisplayUnit(isMmol), excluded).map { series ->
+            NotificationChartDrawer.PeerSeries(
+                series.sensorId, series.viewMode, series.colorArgb,
+                series.points.map { it.toSharedGlucosePoint() },
+                NotificationMultiSensorSource.peerHasCalibration(series.sensorId, series.viewMode),
+            )
+        }
+    }
+
     override fun getHistoryForNotificationForSensor(
         sensorSerial: String,
         startTimeMs: Long,
         isMmol: Boolean,
     ): List<GlucosePoint> = HistoryRepository.getHistoryForNotificationForSensor(sensorSerial, startTimeMs, isMmol)
+
+    override fun getHistoryForSensorBlocking(
+        sensorSerial: String,
+        startTimeMs: Long,
+        isMmol: Boolean,
+    ): List<GlucosePoint>? = HistoryRepository.getHistoryForSensorBlocking(sensorSerial, startTimeMs, isMmol)
 }

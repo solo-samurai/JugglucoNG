@@ -28,7 +28,11 @@ from 2026-11-29 on `main` + that change. Regenerate them before relying on a num
   titles translated.
 - `ui-guardrails.py` `text_property_literal`: English literals passed as `title =`,
   `subtitle =`, `summary =`, `description =`, `supportingText =`, `error =` or `message =`
-  in `ui/`. Product names are allowed by marker; the three hits left are listed below.
+  in `ui/`. Product names are allowed by marker; the three Anytime wizard hits have been localized.
+
+The Spanish native text (`esjugglucotext.cpp`) is guarded by `SpanishNativeTextTests`: no
+literal left identical to English, default labels and shortcuts within their 11-byte buffer.
+That buffer is overrun today by default labels in be, iw, pt, uk and zh (`mklabels()` `strcpy`).
 
 Still not guarded: text built outside `ui/` (drivers, data, `src/main` Java), English assigned
 to `constatstatusstr`, and a key reused with a different meaning anywhere but font weight.
@@ -42,9 +46,8 @@ to `constatstatusstr`, and a key reused with a different meaning anywhere but fo
 | `drivers/aidex/native/ble/AiDexBleManager.kt` | ~26 status literals ("Connected", "Disconnected", "Connecting...", "Scanning for broadcasts...", "Fetching history... n/m", "Waiting for first valid reading") | The driver compares its own status text (`constatstatusstr == "Connected"`, `== CONNECTED_BROADCAST_FALLBACK_STATUS`). Labels need separating from state before translating, or the comparisons break. |
 | `drivers/sibionics/SibionicsBleManager.kt:3011-3039` | Phase labels "Discovering", "Subscribing", "Probing", "Authenticating", "Activating", "Syncing time", "Requesting data", "Reset queued/sent" | Sibionics step texts are owner sign-off territory (#993). |
 | `drivers/mq/` | "Searching", "Idle", "Connecting", "Connected", "Waiting for first packet", follower "Waiting for share approval" | MQ is out of scope. |
-| `drivers/anytime/AnytimeBleManager.kt:5575,5734` | "End cycle failed", "Ending cycle" | `constatstatusstr` assignments; outside `getDetailedBleStatus()`. Small, safe next step. |
 | `drivers/icanhealth/ICanHealthBleManager.kt:5107-5108` | "Missed n reading windows — brute-forcing reconnect", "Still acquiring first stable cadence" | Diagnostic wording; decide whether it is user-facing before translating. |
-| `SensorBluetooth.java:794`, `:2163` | "Searching for sensors", "Bluetooth off" | `ManagedSensorStatusPolicy` and Sibionics match "Searching for sensors" in English; `status_bluetooth_off` already exists for the second. |
+| `SensorBluetooth.java:794` | "Searching for sensors" | `ManagedSensorStatusPolicy` and Sibionics match it in English. ("Bluetooth off" here and in AiDex now uses `status_bluetooth_off`; Anytime's end-cycle lines are translated.) |
 | `SuperGattCallback.java:289,440` | "Loss of signal", "Status=<n>" | Compared in logic (`"Loss of signal".equals(…)`, `startsWith("Status=")`); Ottai shows a translated `lossOfSignalText()` instead. |
 | `share/DexcomShareUploader.kt:374` | `Result(true, "Connected")` | Check where the result text is shown. |
 
@@ -54,7 +57,7 @@ to `constatstatusstr`, and a key reused with a different meaning anywhere but fo
 |---|---:|---:|
 | be | 109 | 209 |
 | de | 75 | 163 |
-| es | 66 | 128 |
+| es | 56† | 202 |
 | fr | 170 | 323 |
 | hu | 83 | 114 |
 | it | 180 | 352 |
@@ -71,13 +74,12 @@ to `constatstatusstr`, and a key reused with a different meaning anywhere but fo
 
 \* Upper bound: includes product names, units and words that are the same in that language.
 zh is being completed in #1048.
+† es, recounted 2026-12-20: the 56 are the help-page title keys (`about`, `alarmhelp`, …), left out on
+purpose because an es value in `src/main/res` would hide the translated HTML help page of the same key.
 
 Known mistranslations and untranslated values seen while doing this:
 
-- `theme_light` / `theme_system` are still the English "Light" / "System Default" in be, fr,
-  it, nl, pl, pt, sv, tr, uk and zh.
-- `calibration_algorithm` ("Calibration Algorithm") is English in be, fr, it, nl, pl, pt, so,
-  sv, tr, uk and zh.
+- Fixed in #1127: theme labels and calibration algorithm names no longer fall back to English in the affected locales.
 - `regular` / `medium` are now unused (the font weights have their own keys). Several of their
   translations meant "regular as in periodic" (be "Рэгулярны", nl "Regelmatig", tr "Düzenli",
   pl "Regularne"). Left in place so #1048 does not conflict; delete them after it merges.
@@ -96,19 +98,18 @@ Known mistranslations and untranslated values seen while doing this:
   chip borrowed "Disabled"; it now says "Paused" (`sensor_status_paused`), like the button. The Sensors tab read `sensor`, which several languages keep singular because
   the NFC scan message says "Sensor <name> ready in …", so it said "Sensor" over a screen titled
   "Sensory"; it now reads `sensors_title` like the screen.
-- The rest of that block of sensor strings is still English in the same ten locales:
-  `wipe_data`'s neighbours `keep_data`, `forget_sensor_*`, `unified_reset_desc`,
-  `keep_auto_calibration`, `last_ble_status`,
-  `sensor_address`, `no_sensor_description`, plus `theme_title` and `advanced_title`.
+- Fixed in #1127: the remaining sensor-management labels and descriptions in this block, including reset, forgetting a sensor, keeping calibration data, and the empty sensor screen, are translated across all shipped locales.
 
 ## Phone (`Common/src/mobile`)
 
 - `res/`: 57 translatable strings; ru, so, sv and mn have none of them (`values-ru` etc. do not
-  exist under `src/mobile/res`), es and hu are missing 56.
+  exist under `src/mobile/res`), hu is missing 56. es has the help pages translated
+  (`values-es/html.xml`, phone and Wear); `tools/check-es-help.py` lists pages whose English
+  changed since, `--update` records them after re-translating.
 - `res/values-pl/html.xml` is not valid UTF-8 (byte 0xB9 at offset 83574, probably a
   Windows-1250 "ą"). Android reads it, but tools that parse resources as UTF-8 choke on it.
-- `ui/setup/AnytimeSetupWizard.kt:683,690,697`: QR validation `error =` / `summary =` text in
-  English (the `text_property_literal` baseline of 3).
+- Fixed: `ui/setup/AnytimeSetupWizard.kt` QR validation errors and success summary use resources
+  in all shipped locales; the `text_property_literal` baseline is now zero.
 - `ui/calibration/CalibrationListScreen.kt:994` shows `CalibrationDiagnostics.note`, which
   `CalibrationManager` fills with English ("Waiting for the next calibrated reading" and the
   computation notes).

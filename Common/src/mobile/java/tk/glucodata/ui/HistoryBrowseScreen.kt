@@ -301,7 +301,7 @@ internal fun journalRowsAfterReadings(
 ): List<JournalOnlyRow> {
     val onReadingRows = readingEntries.values.flatten().mapTo(HashSet()) { it.id }
     return entries.asSequence()
-        .filter { it.type in JournalEntryType.journalRowTypes && it.id !in onReadingRows }
+        .filter { it.type in JournalEntryType.displayRowTypes && it.id !in onReadingRows }
         .filter { newestReadingMillis == null || it.timestamp > newestReadingMillis }
         .groupBy { it.timestamp / 60_000L }
         .map { (_, minuteEntries) ->
@@ -414,6 +414,7 @@ private fun JournalEntryType.historyFilterIcon(): ImageVector = when (this) {
     JournalEntryType.CARBS -> Symbols.RestaurantFilled
     JournalEntryType.FINGERSTICK -> Symbols.BloodtypeFilled
     JournalEntryType.ACTIVITY -> Symbols.DirectionsRunFilled
+    JournalEntryType.BLOOD_PRESSURE -> Symbols.SpeedFilled
     JournalEntryType.NOTE -> Symbols.LabelFilled
     JournalEntryType.TEMP_BASAL -> Symbols.VaccinesFilled
 }
@@ -426,6 +427,7 @@ private fun HistoryFilterOption.historyFilterIcon(): ImageVector = when (this) {
 @Composable
 fun HistoryBrowseScreen(
     glucoseHistory: List<GlucosePoint>,
+    selectionRevision: Long,
     unit: String,
     viewMode: Int,
     sensorId: String,
@@ -442,6 +444,7 @@ fun HistoryBrowseScreen(
     title: String,
     browseMode: TimelineBrowseMode = TimelineBrowseMode.HISTORY,
     journalEnabled: Boolean = false,
+    bloodPressureEnabled: Boolean = false,
     chartRangeColors: Boolean = false,
     journalEntries: List<JournalEntry> = emptyList(),
     journalInsulinPresets: List<JournalInsulinPreset> = emptyList(),
@@ -452,6 +455,7 @@ fun HistoryBrowseScreen(
     onJournalEntryClick: ((JournalEntry) -> Unit)? = null,
     onAddJournalEntry: ((Long, JournalEntryType?, Float?) -> Unit)? = null,
     showTransferActions: Boolean = true,
+    previousSensor: Boolean = false,
     quickAddAlwaysNow: Boolean = false,
     showRowDelta: Boolean = false,
     deltaIntervalMinutes: Int = tk.glucodata.GlucoseDelta.DEFAULT_INTERVAL_MINUTES,
@@ -483,7 +487,11 @@ fun HistoryBrowseScreen(
 
     var selectedHistoryRange by rememberSaveable(browseMode) {
         mutableStateOf<StatsTimeRange?>(
-            if (browseMode == TimelineBrowseMode.JOURNAL) StatsTimeRange.DAY_7 else StatsTimeRange.DAY_30
+            when {
+                previousSensor -> StatsTimeRange.DAY_ALL
+                browseMode == TimelineBrowseMode.JOURNAL -> StatsTimeRange.DAY_7
+                else -> StatsTimeRange.DAY_30
+            }
         )
     }
     var customRangeStartMillis by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -494,12 +502,18 @@ fun HistoryBrowseScreen(
     var viewportSnapshot by remember { mutableStateOf<ChartViewportSnapshot?>(null) }
     var showReadingRows by rememberSaveable { mutableStateOf(true) }
     var selectedJournalTypeFilters by rememberSaveable {
-        mutableStateOf(JournalEntryType.journalRowTypes.map { it.name })
+        mutableStateOf(JournalEntryType.displayRowTypes.map { it.name })
     }
-    val selectedJournalTypes = remember(selectedJournalTypeFilters) {
+    val rawSelectedJournalTypes = remember(selectedJournalTypeFilters) {
         selectedJournalTypeFilters.mapNotNull { name ->
             runCatching { JournalEntryType.valueOf(name) }.getOrNull()
         }
+    }
+    val visibleJournalTypes = remember(bloodPressureEnabled) {
+        if (bloodPressureEnabled) JournalEntryType.displayRowTypes else JournalEntryType.journalRowTypes
+    }
+    val selectedJournalTypes = remember(rawSelectedJournalTypes, visibleJournalTypes) {
+        rawSelectedJournalTypes.filter { it in visibleJournalTypes }
     }
 
     val customRange = remember(customRangeStartMillis, customRangeEndMillis) {
@@ -661,7 +675,7 @@ fun HistoryBrowseScreen(
                                                 System.currentTimeMillis(),
                                                 quickAddAlwaysNow
                                             ),
-                                            selectedJournalTypes.singleOrNull(),
+                                            selectedJournalTypes.singleOrNull()?.takeIf { it in JournalEntryType.journalRowTypes },
                                             viewportSnapshot?.selectedPoint?.value
                                                 ?.takeIf { !quickAddAlwaysNow }
                                         )
@@ -756,6 +770,8 @@ fun HistoryBrowseScreen(
                                     .height(420.dp),
                                 appChartRangeColors = chartRangeColors,
                                 glucoseHistory = activeHistory,
+                                previousSensor = previousSensor,
+                                selectionRevision = selectionRevision,
                                 // The chart may pan over the whole active range, of
                                 // which it holds a window; "latest" is the range's
                                 // last reading, as it was when the list was the range.
@@ -791,9 +807,9 @@ fun HistoryBrowseScreen(
             }
             if (journalEnabled) {
                 item(key = "history-journal-filter") {
-                    val filterOptions = remember {
+                    val filterOptions = remember(visibleJournalTypes) {
                         listOf(HistoryFilterOption.Readings) +
-                            JournalEntryType.journalRowTypes.map { HistoryFilterOption.Journal(it) }
+                            visibleJournalTypes.map { HistoryFilterOption.Journal(it) }
                     }
                     val selectedFilterOptions = remember(showReadingRows, selectedJournalTypes) {
                         buildList {
@@ -817,10 +833,10 @@ fun HistoryBrowseScreen(
                                 }
                                 is HistoryFilterOption.Journal -> {
                                     val filterType = filterOption.type
-                                    selectedJournalTypeFilters = if (filterType in selectedJournalTypes) {
-                                        selectedJournalTypes.filterNot { it == filterType }.map { it.name }
+                                    selectedJournalTypeFilters = if (filterType in rawSelectedJournalTypes) {
+                                        rawSelectedJournalTypes.filterNot { it == filterType }.map { it.name }
                                     } else {
-                                        (selectedJournalTypes + filterType).map { it.name }
+                                        (rawSelectedJournalTypes + filterType).map { it.name }
                                     }
                                 }
                             }
@@ -923,7 +939,7 @@ fun HistoryBrowseScreen(
                                     {
                                         onAddJournalEntry(
                                             readingPoint.timestamp,
-                                            selectedJournalTypes.singleOrNull(),
+                                            selectedJournalTypes.singleOrNull()?.takeIf { it in JournalEntryType.journalRowTypes },
                                             readingPoint.value
                                         )
                                     }
@@ -933,7 +949,7 @@ fun HistoryBrowseScreen(
                                 isGroupStart = index == 0,
                                 isGroupEnd = index == section.items.lastIndex,
                                 dividerHorizontalInset = 0.dp,
-                                onValueClick = { onPointClick?.invoke(readingPoint) },
+                                onValueClick = onPointClick?.let { click -> { click(readingPoint) } },
                                 onDeleteReading = onDeleteReading,
                                 modifier = Modifier
                                     .padding(horizontal = 16.dp)
@@ -951,7 +967,7 @@ fun HistoryBrowseScreen(
                                     {
                                         onAddJournalEntry(
                                             item.timestamp,
-                                            selectedJournalTypes.singleOrNull(),
+                                            selectedJournalTypes.singleOrNull()?.takeIf { it in JournalEntryType.journalRowTypes },
                                             null
                                         )
                                     }

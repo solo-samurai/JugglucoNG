@@ -44,13 +44,13 @@ class SettingsSearchCoverageTests {
         )
         because(
             "a status line or a list entry, not a setting",
-            "app_updates_installed_title", "app_updates_latest_title", "config", "status", "watch_none_found",
+            "app_updates_installed_title", "app_updates_latest_title",
             "garmin_sdk_ready", "garmin_registered", "garmin_last_send", "garmin_last_received",
             "garmin_queued_messages", "glucose_meters_other", "insulin_pens_none", "insulin_pen_name",
         )
         because(
             "an action or a way into a sub-list, found through the screen that holds it",
-            "api_source_settings_title", "lumiflex_manage_followers",
+            "api_source_settings_title", "lumiflex_manage_followers", "advanced_title",
             "mq_follower_settings_title", "sensor_handover_old_action_title", "sendnow",
         )
         because(
@@ -137,9 +137,15 @@ class SettingsSearchCoverageTests {
 
     @Test
     fun everyAnchorAResultUsesIsWornByARow() {
-        val screens = uiSources.filter { it.name != "SettingsSearchIndex.kt" }.map { it.readText() }
-        val wornByRow = screens.flatMap { text -> rowAnchor.findAll(text).map { it.groupValues[1] }.toList() }.toSet()
-        val wornByName = screens.flatMap { text -> namedAnchor.findAll(text).map { it.groupValues[1] }.toList() }.toSet()
+        val wornByRow = mutableSetOf<String>()
+        val wornByName = mutableSetOf<String>()
+        // Keep only matched IDs, not every UI source file at once, in the shared test worker.
+        for (file in uiSources) {
+            if (file.name == "SettingsSearchIndex.kt") continue
+            val text = file.readText()
+            rowAnchor.findAll(text).forEach { wornByRow += it.groupValues[1] }
+            namedAnchor.findAll(text).forEach { wornByName += it.groupValues[1] }
+        }
         val named = SettingsSearchAnchors::class.java.declaredFields
             .filter { it.type == String::class.java }
             .associate { it.isAccessible = true; it.get(null) as String to it.name }
@@ -157,6 +163,15 @@ class SettingsSearchCoverageTests {
         }
         assertTrue("Results whose row does not wear their anchor (they would open at the top):\n" +
             unworn.joinToString("\n"), unworn.isEmpty())
+    }
+
+    @Test
+    fun webServerTreatmentSearchCanRevealAnUncomposedRow() {
+        val screen = uiSources.single { it.name == "ExchangeSettingsScreens.kt" }.readText()
+            .substringAfter("fun WebServerSettingsScreen(")
+        val reveal = screen.substringBefore("LazyColumn(").substringAfter("RevealSettingsSearchAnchor(")
+        assertTrue("The web server must scroll to the treatment-sharing row before it composes",
+            reveal.contains("SettingsSearchAnchors.forRow(R.string.webserver_share_treatments)"))
     }
 
     @Test

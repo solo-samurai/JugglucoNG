@@ -1,5 +1,6 @@
 package tk.glucodata
 
+import android.content.Context
 import android.content.SharedPreferences
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.changes.DeletionChange
@@ -7,6 +8,7 @@ import androidx.health.connect.client.changes.UpsertionChange
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -19,6 +21,7 @@ import kotlinx.coroutines.ensureActive
 import tk.glucodata.data.journal.JournalEntryInput
 import tk.glucodata.data.journal.JournalEntrySource
 import tk.glucodata.data.journal.JournalEntryType
+import tk.glucodata.data.journal.JournalHumanProfile
 import tk.glucodata.data.journal.JournalIntensity
 import tk.glucodata.data.journal.JournalRepository.ActivityWrite
 
@@ -33,6 +36,7 @@ internal data class ActivityImportCounts(
 )
 
 internal class HealthConnectActivityImporter(
+    private val context: Context,
     private val client: HealthConnectClient,
     private val preferences: SharedPreferences,
 ) {
@@ -56,7 +60,7 @@ internal class HealthConnectActivityImporter(
             val entry = when (record) {
                 is ExerciseSessionRecord -> {
                     counts.exercise++
-                    record.toJournalActivity()
+                    record.toJournalActivity(context)
                 }
                 is StepsRecord -> {
                     counts.steps++
@@ -80,15 +84,7 @@ internal class HealthConnectActivityImporter(
         suspend fun <T : Record> backfill(type: KClass<T>): String {
             // Capture the cursor first so changes during the paginated backfill are replayed.
             val token = client.getChangesToken(ChangesTokenRequest(setOf(type)))
-            var pageToken: String? = null
-            do {
-                checkEnabled()
-                val page = client.readRecords(ReadRecordsRequest(type, timeRange, pageToken = pageToken))
-                page.records.forEach { save(it, backfill = true) }
-                val nextPage = page.pageToken?.takeIf { it.isNotEmpty() }
-                check(nextPage == null || nextPage != pageToken) { "Health Connect read cursor did not advance" }
-                pageToken = nextPage
-            } while (pageToken != null)
+            forEachRecord(type, timeRange, ::checkEnabled) { save(it, backfill = true) }
             return token
         }
 
@@ -130,24 +126,110 @@ internal class HealthConnectActivityImporter(
         if (permissions.steps) syncType(StepsRecord::class, "health_connect_steps_changes_token")
         return counts
     }
+
+    /**
+     * Copies the newest Health Connect weight into the journal body weight. Only a record
+     * newer than the last imported one is applied, so a manual edit is never overwritten by
+     * re-reading the same weigh-in; the next weigh-in takes over again.
+     */
+    suspend fun syncLatestWeight(
+        isEnabled: () -> Boolean,
+        write: (Float) -> Unit,
+        now: Instant = Instant.now(),
+    ): Boolean {
+        suspend fun checkEnabled() {
+            currentCoroutineContext().ensureActive()
+            if (!isEnabled()) throw CancellationException("Health Connect weight import disabled")
+        }
+        checkEnabled()
+        val page = client.readRecords(
+            ReadRecordsRequest(
+                WeightRecord::class,
+                TimeRangeFilter.before(now),
+                ascendingOrder = false,
+                pageSize = 1,
+            )
+        )
+        val record = page.records.firstOrNull() ?: return false
+        val kg = record.weight.inKilograms.toFloat()
+        if (!kg.isFinite() ||
+            kg !in JournalHumanProfile.MIN_BODY_WEIGHT_KG..JournalHumanProfile.MAX_BODY_WEIGHT_KG
+        ) return false
+        val recordTime = record.time.toEpochMilli()
+        val lastImported = preferences.getLong(LAST_WEIGHT_RECORD_TIME, 0L)
+        if (recordTime <= lastImported) return false
+        // A stale newest record must not overwrite a current manual weight, on first
+        // enable or after a disable/re-enable gap. The next weigh-in will be fresh.
+        if (record.time.isBefore(now.minus(Duration.ofDays(WEIGHT_IMPORT_MAX_AGE_DAYS)))) return false
+        checkEnabled()
+        write(kg)
+        preferences.edit().putLong(LAST_WEIGHT_RECORD_TIME, recordTime).apply()
+        return true
+    }
+
+    suspend fun repairLegacyExerciseTitles(
+        isEnabled: () -> Boolean,
+        hasLegacyTitles: suspend (since: Long) -> Boolean,
+        rename: suspend (recordId: String, title: String) -> Unit,
+        now: Instant = Instant.now(),
+    ) {
+        val key = "health_connect_exercise_titles_repaired"
+        if (preferences.getBoolean(key, false)) return
+        val start = now.minus(Duration.ofDays(14))
+        suspend fun checkEnabled() {
+            currentCoroutineContext().ensureActive()
+            if (!isEnabled()) throw CancellationException("Health Connect activity import disabled")
+        }
+        if (hasLegacyTitles(start.toEpochMilli())) {
+            forEachRecord(ExerciseSessionRecord::class, TimeRangeFilter.between(start, now), ::checkEnabled) { session ->
+                checkEnabled()
+                val title = session.healthConnectExerciseTitle(context)
+                if (title != LEGACY_HEALTH_CONNECT_EXERCISE_TITLE) {
+                    rename(session.stableId("exercise", session.startTime, session.endTime), title)
+                }
+            }
+        }
+        checkEnabled()
+        preferences.edit().putBoolean(key, true).apply()
+    }
+
+    private suspend fun <T : Record> forEachRecord(
+        type: KClass<T>,
+        range: TimeRangeFilter,
+        checkEnabled: suspend () -> Unit,
+        action: suspend (T) -> Unit,
+    ) {
+        var pageToken: String? = null
+        do {
+            checkEnabled()
+            val page = client.readRecords(ReadRecordsRequest(type, range, pageToken = pageToken))
+            page.records.forEach { action(it) }
+            val nextPage = page.pageToken?.takeIf(String::isNotEmpty)
+            check(nextPage == null || nextPage != pageToken) { "Health Connect read cursor did not advance" }
+            pageToken = nextPage
+        } while (pageToken != null)
+    }
 }
 
-private fun ExerciseSessionRecord.toJournalActivity(): JournalEntryInput {
+private fun ExerciseSessionRecord.toJournalActivity(context: Context): JournalEntryInput {
     val duration = activityMinutes(startTime, endTime)
     return JournalEntryInput(
         timestamp = startTime.toEpochMilli(),
         type = JournalEntryType.ACTIVITY,
-        title = title?.takeIf { it.isNotBlank() } ?: "Health activity",
+        title = healthConnectExerciseTitle(context),
         note = notes,
         durationMinutes = duration,
-        intensity = when {
-            duration >= 75 -> JournalIntensity.INTENSE
-            duration >= 25 -> JournalIntensity.MODERATE
-            else -> JournalIntensity.LIGHT
-        },
+        intensity = inferredHealthConnectWorkoutIntensity(duration),
         source = JournalEntrySource.HEALTH_CONNECT,
         sourceRecordId = stableId("exercise", startTime, endTime),
     )
+}
+
+/** Used by the forecast's imported entry, not evidence that the user chose an effort. */
+internal fun inferredHealthConnectWorkoutIntensity(durationMinutes: Int): JournalIntensity = when {
+    durationMinutes >= 75 -> JournalIntensity.INTENSE
+    durationMinutes >= 25 -> JournalIntensity.MODERATE
+    else -> JournalIntensity.LIGHT
 }
 
 private fun StepsRecord.toJournalActivity(): JournalEntryInput {
@@ -177,3 +259,6 @@ private fun Record.stableId(type: String, start: Instant, end: Instant): String 
     val id = metadata.id.takeIf { it.isNotBlank() } ?: "${start.toEpochMilli()}:${end.toEpochMilli()}"
     return "health_connect:$type:$id"
 }
+
+private const val LAST_WEIGHT_RECORD_TIME = "health_connect_weight_last_record_time"
+private const val WEIGHT_IMPORT_MAX_AGE_DAYS = 30L

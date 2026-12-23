@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 import tk.glucodata.drivers.aidex.AiDexManagedSensorIdentityAdapter
 import tk.glucodata.drivers.libre3.Libre3Persistence
+import tk.glucodata.drivers.icanhealth.ICanHealthDriver
 import tk.glucodata.Log.doLog
 import tk.glucodata.wear.WearHistoryRepair
 
@@ -26,7 +27,7 @@ import tk.glucodata.wear.WearHistoryRepair
  * Wire format (big-endian), version 1:
  *  request  (receiver→owner, SYNC2_REQ_PATH):  [u8 ver][i64 fromSec]
  *  chunk    (owner→receiver, SYNC2_CHUNK_PATH):
- *   [u8 ver][u8 flags bit0=final][u16 count][u8 serialLen][serial utf8]
+ *   [u8 ver][u8 flags bit0=final, bit4=live watch tail end][u16 count][u8 serialLen][serial utf8]
  *   [count × (i64 timeSec, i32 auto10, i32 raw10)]
  *  calibration (phone→watch, SYNC2_CAL_PATH): see [WearCalibrationPayload].
  *
@@ -40,6 +41,9 @@ object WearSync2 {
     /** Bounds the message volume when several sensors are running at once. */
     private const val MAX_SERVED_SENSORS = WearHistoryRepair.MAX_SENSORS
     private const val VERSION = 1
+    // Older v1 receivers ignore this previously unused bit. It annotates
+    // the final accepted watch reading, not the overlapping history before it.
+    private const val FLAG_WATCH_LIVE_END = 16
     private const val MAX_TRIPLES_PER_CHUNK = 360 // ~8.6KB; smaller messages survive better
     // After the triples: "L3GZ" and the Libre 3 grid the readings are dated on (Libre3LifeCount).
     // Earlier builds read exactly the triples and ignore it.
@@ -51,6 +55,7 @@ object WearSync2 {
     private const val SEALED_ENTRY_BYTES = 7 // u16 indexInChunk + i32 sealedMgdl10 + i8 viewMode
     private const val SOURCE_ORIGIN_TRAILER = 0x4F524731 // ORG1
     private const val REPAIR_TICKET_TRAILER = 0x48525431 // HRT1
+    private const val ICAN_LIFECYCLE_TRAILER = 0x49434C31 // ICL1
     private const val TAIL_TRIPLES = 8
     private const val PUSH_THROTTLE_MS = 45_000L
     // A sensor runs for weeks; a 24h horizon meant the watch could never show
@@ -74,10 +79,18 @@ object WearSync2 {
     private val lastServedMs = AtomicLong(0L)
     private val lastServedChunkCount = AtomicLong(0L)
     private val calibrationWireRevision = AtomicLong(0L)
-    private val lastDeepServeMs = AtomicLong(0L)
+    // Only the sync executor touches these.
+    private var lastDeepServeMs = 0L
+    private var lastDeepAttemptMs = 0L
     private val pendingSealSyncFromSec = AtomicLong(Long.MAX_VALUE)
     private val sealSyncScheduled = AtomicBoolean(false)
     private val liveTailPending = AtomicBoolean(false)
+    private val watchLiveReceipts = WearLiveReadingReceipts { serial ->
+        (SensorIdentity.canonicalSensorId(serial) ?: serial).lowercase(java.util.Locale.ROOT)
+    }
+
+    internal fun watchReadingArrivalMs(serial: String?, sampleMs: Long): Long? =
+        watchLiveReceipts.arrivalFor(serial, sampleMs)
     private val removalTombstones = ConcurrentHashMap<String, Long>()
     // Accessed only by the sync executor.
     private var pendingRepair: Pair<String, WearHistoryRepair.Exchange>? = null
@@ -94,18 +107,17 @@ object WearSync2 {
     /** Called from the reading dispatch path; throttled tail push. */
     @JvmStatic
     fun pushTail() {
-        // Discovery owns peer reachability. With a known empty node set there is no one
-        // to send to, so avoid reading history and assembling calibration/chunk payloads.
-        val sender = MessageSender.getMessageSender() ?: return
-        if (sender.nodes?.isEmpty() == true) return
+        // Use the same routing test as chunk delivery: a verified requester
+        // can still receive live readings when capability discovery is empty.
+        if (MessageSender.getMessageSender() == null || MessageSender.historyPeerUnreachable()) return
         val now = System.currentTimeMillis()
         val last = lastPushMs.get()
         if (now - last < PUSH_THROTTLE_MS || !lastPushMs.compareAndSet(last, now)) return
         liveTailPending.set(true)
         executor.execute {
             if (!liveTailPending.compareAndSet(true, false)) return@execute
-            if (MessageSender.peerUnreachable()) return@execute
-            runCatching { serveSince(tailStartSec()) }.onFailure { Log.stack(LOG_ID, "pushTail", it) }
+            if (MessageSender.historyPeerUnreachable()) return@execute
+            runCatching { serveSince(tailStartSec(), liveTail = true) }.onFailure { Log.stack(LOG_ID, "pushTail", it) }
         }
     }
 
@@ -171,6 +183,7 @@ object WearSync2 {
                 val removedWasCurrent = SensorIdentity.matches(SensorIdentity.resolveMainSensor(), serial)
                 removalTombstones[removalKey(serial)] = System.currentTimeMillis()
                 WearSealedDisplayStore.clearSensor(serial)
+                WearICanLifecycleStore.clear(Applic.app, serial)
                 tk.glucodata.drivers.ManagedSensorIdentityRegistry.removePersistedSensor(Applic.app, serial)
                 // removePersistedSensor finishes the managed driver's native
                 // mirror. Remove any live callback as well, then reconcile so
@@ -196,8 +209,7 @@ object WearSync2 {
         executor.execute {
             runCatching {
                 if (!wearCompanionEnabled()) return@execute
-                allowDeepServe(force = true)
-                serveSince(sanitizeFrom(0L))
+                serveDeep(force = true, fromSec = sanitizeFrom(0L))
             }.onFailure { Log.stack(LOG_ID, "serveAll", it) }
         }
     }
@@ -211,8 +223,7 @@ object WearSync2 {
                 if (!wearCompanionEnabled()) return@execute
                 // Calibration changes every stored value, so the horizon does
                 // have to go again — but not once per keystroke of an edit.
-                if (allowDeepServe(force = false)) serveSince(sanitizeFrom(0L))
-                else serveSince(tailStartSec())
+                if (!serveDeep(force = false, fromSec = sanitizeFrom(0L))) serveSince(tailStartSec())
             }.onFailure { Log.stack(LOG_ID, "onCalibrationChanged", it) }
         }
     }
@@ -292,13 +303,17 @@ object WearSync2 {
             val forced = buf.hasRemaining() && buf.get().toInt() != 0
             if (buf.hasRemaining()) {
                 val request = WearHistoryRepair.decode(buf) ?: return true
-                if (nodeId != null) executor.execute {
-                    runCatching { serveRepair(nodeId, request) }.onFailure { Log.stack(LOG_ID, "serveRepair", it) }
+                if (nodeId != null) {
+                    MessageSender.noteWearHistoryRequester(nodeId)
+                    executor.execute {
+                        runCatching { serveRepair(nodeId, request) }.onFailure { Log.stack(LOG_ID, "serveRepair", it) }
+                    }
                 }
                 return true
             }
             from to forced
         }.getOrNull() ?: return false
+        nodeId?.let(MessageSender::noteWearHistoryRequester)
         executor.execute {
             runCatching {
                 val pendingSeal = pendingSealSyncFromSec.getAndSet(Long.MAX_VALUE)
@@ -312,11 +327,9 @@ object WearSync2 {
                     return@runCatching
                 }
                 val requestedHorizon = fromSec <= System.currentTimeMillis() / 1000L - BACKFILL_HORIZON_SEC + 60L
-                if (!requestedHorizon || allowDeepServe(force = force)) {
-                    serveSince(sanitizeFrom(fromSec))
-                } else {
-                    serveSince(tailStartSec())
-                }
+                val from = sanitizeFrom(fromSec)
+                if (!requestedHorizon) serveSince(from)
+                else if (!serveDeep(force, from)) serveSince(tailStartSec())
             }.onFailure { Log.stack(LOG_ID, "onRequest", it) }
         }
         return false
@@ -329,17 +342,29 @@ object WearSync2 {
         return fromSec.coerceAtLeast(floor)
     }
 
-    /** True when a full-horizon serve is worth the traffic right now. */
-    private fun allowDeepServe(force: Boolean): Boolean {
-        val now = System.currentTimeMillis()
-        val last = lastDeepServeMs.get()
-        if (!force && now - last < DEEP_SERVE_MIN_INTERVAL_MS) {
-            if (doLog) Log.i(LOG_ID, "skipping deep serve, last one ${(now - last) / 1000}s ago")
-            return false
+    /** Returns true if a deep transfer was attempted, whether or not it completed. */
+    private fun serveDeep(force: Boolean, fromSec: Long): Boolean {
+        if (!allowDeepServe(force)) return false
+        lastDeepAttemptMs = System.currentTimeMillis()
+        if (serveSince(fromSec, allowTailInterleave = true)) {
+            lastDeepServeMs = System.currentTimeMillis()
         }
-        lastDeepServeMs.set(now)
         return true
     }
+
+    private fun allowDeepServe(force: Boolean): Boolean {
+        val allowed = deepServeAllowed(
+            System.currentTimeMillis(), lastDeepAttemptMs, lastDeepServeMs, force,
+        )
+        if (!allowed && doLog) Log.i(LOG_ID, "deep serve cooling down")
+        return allowed
+    }
+
+    internal fun deepServeAllowed(nowMs: Long, lastAttemptMs: Long, lastCompleteMs: Long, force: Boolean): Boolean =
+        force || (
+            (lastCompleteMs == 0L || nowMs - lastCompleteMs >= DEEP_SERVE_MIN_INTERVAL_MS) &&
+                (lastAttemptMs == 0L || nowMs - lastAttemptMs >= 60_000L)
+            )
 
     /**
      * Whether there is a companion to serve at all.
@@ -362,7 +387,7 @@ object WearSync2 {
      * one happened to be the stale one, the watch sat on an hour-old reading
      * while the live sensor was never mentioned.
      */
-    private fun serveSerials(): List<String> {
+    private fun serveSerials(includeWarmupICan: Boolean = false): List<String> {
         val seen = HashSet<String>()
         val out = ArrayList<String>()
         fun add(candidate: String?) {
@@ -373,6 +398,11 @@ object WearSync2 {
         runCatching { SensorIdentity.resolveMainSensor() }.getOrNull()?.let(::add)
         runCatching { Natives.activeSensors() }.getOrNull()?.forEach(::add)
         runCatching { Natives.lastsensorname() }.getOrNull()?.let(::add)
+        if (includeWarmupICan && !Applic.isWearable) {
+            // An activated iCan may not have produced a native poll yet. It still
+            // has lifecycle metadata to share, without making up a reading.
+            SensorBluetooth.mygatts().filter { it is ICanHealthDriver }.forEach { add(it.SerialNumber) }
+        }
         return out.take(MAX_SERVED_SENSORS)
     }
 
@@ -409,13 +439,15 @@ object WearSync2 {
         )
     }
 
-    private fun serveSince(fromSec: Long, allowTailInterleave: Boolean = false): Boolean {
+    private fun serveSince(
+        fromSec: Long, allowTailInterleave: Boolean = false, liveTail: Boolean = false,
+    ): Boolean {
         if (!wearCompanionEnabled()) return false
-        val serials = serveSerials()
+        val serials = serveSerials(includeWarmupICan = true)
         if (serials.isEmpty()) return true
         var allCompleted = true
         serials.forEach { serial ->
-            if (!serveSensorSince(serial, fromSec, allowTailInterleave)) {
+            if (!serveSensorSince(serial, fromSec, allowTailInterleave, liveTail = liveTail)) {
                 allCompleted = false
             }
         }
@@ -428,6 +460,7 @@ object WearSync2 {
         fromSec: Long,
         allowTailInterleave: Boolean = false,
         repair: RepairReply? = null,
+        liveTail: Boolean = false,
     ): Boolean {
         // Calibrations live on the phone; the watch must not echo back the
         // anchors it was given or the two would fight over the revision.
@@ -465,7 +498,15 @@ object WearSync2 {
                     .takeLast(1)
             }
         }
-        if (points.isEmpty()) return true
+        val iCanLifecycle = if (repair == null) runCatching { WearICanLifecycleStore.phoneSnapshot(serial) }.getOrNull() else null
+        if (points.isEmpty()) {
+            // Warm-up, or an active sensor with no samples in the bounded history
+            // window. The optional lifecycle trailer does not need a glucose row.
+            if (iCanLifecycle == null) return true
+            return MessageSender.sendSyncMessageAwait(
+                WearMessagePath.SYNC2_CHUNK, encodeICanLifecycleOnlyChunk(serial, iCanLifecycle), timeoutSeconds = 5L,
+            )
+        }
         // Preserve the source precision on the wire. The earlier display-unit
         // snap was not a measured fix: native storage still stores whole mg/dL,
         // so snapping to 1.80182 mg/dL steps changed the calibration input
@@ -506,6 +547,11 @@ object WearSync2 {
             if (!sendChunk(
                     serial, triples, index, count, final, libre3Grid, includeSealedTrailer,
                     freezeEnabled, sealedMgdl10, sealedViewModes, sourceOrigin, repair,
+                    iCanLifecycle = iCanLifecycle,
+                    watchLiveEnd = Applic.isWearable && liveTail && final &&
+                        SensorOwnershipRuntime.hasRecentLocalReadingAtWireTime(
+                            serial, triples[(index + count - 1) * 3], 2 * PUSH_THROTTLE_MS,
+                        ),
                 )
             ) {
                 Log.w(LOG_ID, "history send stopped for $serial at $index/$total")
@@ -515,9 +561,9 @@ object WearSync2 {
             chunks++
             index += count
             if (allowTailInterleave && !final && liveTailPending.compareAndSet(true, false) &&
-                !MessageSender.peerUnreachable()
+                !MessageSender.historyPeerUnreachable()
             ) {
-                serveSince(tailStartSec(), allowTailInterleave = false)
+                serveSince(tailStartSec(), liveTail = true)
             }
         }
         if (repair == null) {
@@ -546,6 +592,7 @@ object WearSync2 {
         val sealedEntries: List<SealedWireEntry>,
         val sourceOrigin: Long = 0L,
         val repairTicket: Long = 0L,
+        val iCanLifecycle: WearICanLifecycle? = null,
     )
 
     private fun sendChunk(
@@ -561,16 +608,27 @@ object WearSync2 {
         sealedViewModes: ByteArray?,
         sourceOrigin: Long,
         repair: RepairReply?,
+        watchLiveEnd: Boolean = false,
+        iCanLifecycle: WearICanLifecycle? = null,
     ): Boolean {
         val data = encodeChunk(
             serial, triples, offset, count, final, libre3Grid, includeSealedTrailer, freezeEnabled,
             sealedMgdl10, sealedViewModes, sourceOrigin, repair?.request?.ticket ?: 0L,
             advertiseRepair = !Applic.isWearable && repair == null,
+            watchLiveEnd = watchLiveEnd,
+            iCanLifecycle = iCanLifecycle,
         )
         return if (repair == null) MessageSender.sendSyncMessageAwait(
             WearMessagePath.SYNC2_CHUNK, data, timeoutSeconds = 5L,
         ) else MessageSender.sendHistoryRepairTo(repair.nodeId, WearMessagePath.SYNC2_CHUNK, data)
     }
+
+    /** Version 1 peers already ignore ordinary zero-count chunks. */
+    internal fun encodeICanLifecycleOnlyChunk(serial: String, lifecycle: WearICanLifecycle): ByteArray = encodeChunk(
+        serial = serial, triples = LongArray(0), offset = 0, count = 0, final = true,
+        libre3Grid = 0L, includeSealedTrailer = false, freezeEnabled = false,
+        sealedMgdl10 = null, sealedViewModes = null, iCanLifecycle = lifecycle,
+    )
 
     internal fun encodeChunk(
         serial: String,
@@ -606,6 +664,8 @@ object WearSync2 {
         sourceOrigin: Long = 0L,
         repairTicket: Long = 0L,
         advertiseRepair: Boolean = false,
+        watchLiveEnd: Boolean = false,
+        iCanLifecycle: WearICanLifecycle? = null,
     ): ByteArray {
         val canonical = SensorIdentity.canonicalSensorId(serial) ?: serial
         val serialBytes = canonical.toByteArray(Charsets.UTF_8)
@@ -620,11 +680,13 @@ object WearSync2 {
         val sealedTrailerBytes = if (includeSealedTrailer) 4 + 1 + 2 + sealedCount * SEALED_ENTRY_BYTES else 0
         val originBytes = if (sourceOrigin > 0L) 12 else 0
         val ticketBytes = if (repairTicket != 0L) 12 else 0
-        val buf = ByteBuffer.allocate(5 + serialBytes.size + count * 16 + libre3TrailerBytes + sealedTrailerBytes + originBytes + ticketBytes)
+        val lifecycleBytes = if (iCanLifecycle != null) 20 else 0
+        val buf = ByteBuffer.allocate(5 + serialBytes.size + count * 16 + libre3TrailerBytes + sealedTrailerBytes + originBytes + ticketBytes + lifecycleBytes)
         buf.put(VERSION.toByte())
         val flags = (if (final) 1 else 0) or
             (if (repairTicket != 0L) WearHistoryRepair.FLAG_REPAIR else 0) or
-            (if (advertiseRepair) WearHistoryRepair.FLAG_REPAIR_CAPABLE else 0)
+            (if (advertiseRepair) WearHistoryRepair.FLAG_REPAIR_CAPABLE else 0) or
+            (if (watchLiveEnd && final && count > 0 && repairTicket == 0L) FLAG_WATCH_LIVE_END else 0)
         buf.put(flags.toByte())
         buf.putShort(count.toShort())
         buf.put(serialBytes.size.toByte())
@@ -662,6 +724,8 @@ object WearSync2 {
         }
         if (sourceOrigin > 0L) buf.putInt(SOURCE_ORIGIN_TRAILER).putLong(sourceOrigin)
         if (repairTicket != 0L) buf.putInt(REPAIR_TICKET_TRAILER).putLong(repairTicket)
+        // Last so existing peers still decode every earlier trailer.
+        if (iCanLifecycle != null) buf.putInt(ICAN_LIFECYCLE_TRAILER).putLong(iCanLifecycle.startMs).putLong(iCanLifecycle.expectedEndMs)
         return buf.array()
     }
 
@@ -673,6 +737,7 @@ object WearSync2 {
         var sealedEntries: List<SealedWireEntry> = emptyList()
         var sourceOrigin = 0L
         var repairTicket = 0L
+        var iCanLifecycle: WearICanLifecycle? = null
         while (pos + 4 <= buf.limit()) {
             when (buf.getInt(pos)) {
                 LIBRE3_GRID_TRAILER -> {
@@ -709,6 +774,11 @@ object WearSync2 {
                     else repairTicket = value
                     pos += 12
                 }
+                ICAN_LIFECYCLE_TRAILER -> {
+                    if (pos + 20 > buf.limit()) break
+                    iCanLifecycle = WearICanLifecycle.validated(buf.getLong(pos + 4), buf.getLong(pos + 12))
+                    pos += 20
+                }
                 else -> break
             }
         }
@@ -719,6 +789,7 @@ object WearSync2 {
             sealedEntries = sealedEntries,
             sourceOrigin = sourceOrigin,
             repairTicket = repairTicket,
+            iCanLifecycle = iCanLifecycle,
         )
     }
 
@@ -739,7 +810,7 @@ object WearSync2 {
             maxOf(System.currentTimeMillis(), previous + 1L)
         }
         val data = WearCalibrationPayload.encode(calibrationPayload(serial, revision))
-        return if (nodeId == null) MessageSender.sendSyncMessage(WearMessagePath.SYNC2_CAL, data)
+        return if (nodeId == null) MessageSender.sendHistoryCalibration(data)
         else MessageSender.sendHistoryRepairTo(nodeId, WearMessagePath.SYNC2_CAL, data)
     }
 
@@ -1027,7 +1098,7 @@ object WearSync2 {
             val serialLen = buf.get().toInt() and 0xFF
             val serialBytes = ByteArray(serialLen); buf.get(serialBytes)
             val wireSerial = String(serialBytes, Charsets.UTF_8)
-            if (wireSerial.isEmpty() || count <= 0) return
+            if (!SensorIdentity.isUsableSensorId(wireSerial)) return
             // One physical sensor is spelled several ways — the full serial
             // and a short native alias — and creating a store for whichever
             // spelling happened to arrive gave the watch a second, empty
@@ -1044,6 +1115,21 @@ object WearSync2 {
             val trailerAt = triplesStart + count * 16
             if (trailerAt > buf.limit()) return
             val trailers = decodeTrailers(buf, trailerAt, count)
+            if (count == 0) {
+                // Metadata-only ordinary chunks cannot create a native history shell,
+                // change current sensor selection, write samples, or start repair.
+                if (Applic.isWearable && final && !repair &&
+                    !(readsLocallyOverride ?: SensorOwnershipRuntime.readsLocally(serial))
+                ) {
+                    trailers.iCanLifecycle?.let { lifecycle ->
+                        val context = Applic.app
+                        if (WearICanLifecycleStore.update(context, wireSerial, lifecycle)) {
+                            UiRefreshBus.requestSyncedDataRefresh()
+                        }
+                    }
+                }
+                return
+            }
             if (repair) {
                 val pending = pendingRepair ?: return
                 if (nodeId != pending.first || trailers.repairTicket != pending.second.ticket || !canRepairWith(pending.first)) return
@@ -1135,14 +1221,24 @@ object WearSync2 {
             // The phone reads its history from Room and never looks at native,
             // so readings taken over by the watch landed somewhere the phone
             // does not display. Put them where the phone actually looks.
+            if (Applic.isWearable && nativeStored > 0 && nodeId != null) {
+                WearReceipts.history(nodeId, System.currentTimeMillis())
+            }
             if (written > 0 && !Applic.isWearable) {
+                val newest = written - 1
+                // Only the annotated final wire row is live. In particular,
+                // never animate a preceding row when the end row was rejected.
+                if (final && !repair && flags and FLAG_WATCH_LIVE_END != 0 &&
+                    stamps[newest] / 1000L == buf.getLong(triplesStart + (count - 1) * 16)
+                ) {
+                    watchLiveReceipts.note(serial, stamps[newest], System.currentTimeMillis())
+                }
                 HistorySyncAccess.storeSensorHistoryBatchAsync(
                     serial,
                     stamps.copyOf(written),
                     values.copyOf(written),
                     raws.copyOf(written),
                 )
-                val newest = written - 1
                 HistorySyncAccess.storeCurrentReadingAsync(
                     stamps[newest],
                     values[newest],
@@ -1160,6 +1256,10 @@ object WearSync2 {
                 if (nativeStored > 0) {
                     NightscoutUploadWake.afterLiveNativeWrite("wear-sync2", stamps[newest])
                 }
+            }
+            if (Applic.isWearable && written > 0 && !localOwner && !repair) {
+                // Store actual lifecycle independently of the bounded history shell origin.
+                trailers.iCanLifecycle?.let { WearICanLifecycleStore.update(context, wireSerial, it) }
             }
             if (written > 0) {
                 // The receiver follows the mirrored selection, not the

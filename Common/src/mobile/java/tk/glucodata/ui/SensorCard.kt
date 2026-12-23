@@ -2,9 +2,15 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.util.readableOn
+import tk.glucodata.ui.util.semanticReadableOn
+import tk.glucodata.ui.util.formatUiPercent
+
 import tk.glucodata.ui.components.IconButtonTooltip
 import android.text.format.DateUtils
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.catch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -48,6 +54,9 @@ import androidx.compose.ui.draw.clip
 import tk.glucodata.ui.util.ConnectedButtonGroup
 import tk.glucodata.ui.util.ExpressiveMotion
 import tk.glucodata.ui.util.inDisplayUnit
+import tk.glucodata.ui.util.rememberDisplayDateFormat
+import tk.glucodata.ui.util.rememberDisplayDurationHours
+import tk.glucodata.ui.util.rememberDisplayDurationDays
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -241,6 +250,8 @@ internal fun SensorIdentityControl(
     modifier: Modifier = Modifier,
     toggleEnabled: Boolean = true,
     animateSelection: Boolean = false,
+    selectionDescription: String? = null,
+    colorEnabled: Boolean = true,
     backdropColor: Color = Color.Unspecified,
 ) {
     val targetBackground = when {
@@ -256,10 +267,25 @@ internal fun SensorIdentityControl(
         animateColorAsState(color, tk.glucodata.ui.util.ExpressiveMotion.defaultEffects(), label = "SensorAccent").value
     } else color
     val nameFill = if (backdropColor.isSpecified) leadBackground.compositeOver(backdropColor) else leadBackground
+    // The dashboard selector may be on a light expiry container even in dark mode.
+    val inheritedForeground = LocalContentColor.current
+    val preferredNameColor = if (selectable && !selected) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    val nameForeground = when {
+        life != null -> preferredNameColor.readableOn(
+            nameFill, life.contentColor,
+            otherBackground = if (selectable) nameFill else life.fillColor.compositeOver(nameFill),
+        )
+        backdropColor.isSpecified -> preferredNameColor.readableOn(nameFill, inheritedForeground)
+        else -> preferredNameColor
+    }
+    fun selectionTint(checked: Boolean): Color {
+        val tint = if (checked) accent else accent.copy(alpha = 0.55f)
+        return if (backdropColor.isSpecified) tint.semanticReadableOn(nameFill, minRatio = 3f) else tint
+    }
     Row(modifier = modifier.height(SensorHeaderControlSize), verticalAlignment = Alignment.CenterVertically) {
         val leadShape = if (colorPickable) ConnectedButtonShapes.Leading else CircleShape
         val selectionLabel = if (selectable) {
-            stringResource(if (selected) R.string.sensor_display_selected else R.string.sensor_display_select)
+            selectionDescription ?: stringResource(if (selected) R.string.sensor_display_selected else R.string.sensor_display_select)
         } else null
         val namePadding = PaddingValues(start = 12.dp, end = if (life != null) 16.dp else 12.dp)
         val nameContent: @Composable RowScope.() -> Unit = {
@@ -274,14 +300,14 @@ internal fun SensorIdentityControl(
                         Icon(
                             if (checked) Symbols.CheckCircleFilled else Symbols.RadioButtonUncheckedFilled,
                             contentDescription = null,
-                            tint = if (checked) accent else accent.copy(alpha = 0.55f)
+                            tint = selectionTint(checked)
                         )
                     }
                 } else {
                     Icon(
                         if (selected) Symbols.CheckCircleFilled else Symbols.RadioButtonUncheckedFilled,
                         contentDescription = selectionLabel,
-                        tint = if (selected) accent else accent.copy(alpha = 0.55f),
+                        tint = selectionTint(selected),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -289,7 +315,7 @@ internal fun SensorIdentityControl(
             }
             SensorNameText(
                 name = name,
-                muted = selectable && !selected,
+                color = nameForeground,
                 modifier = Modifier.weight(1f, fill = life != null),
             )
             if (life != null) {
@@ -350,6 +376,7 @@ internal fun SensorIdentityControl(
             IconButtonTooltip(colorLabel) {
                 FilledIconButton(
                     onClick = onPickColor,
+                    enabled = colorEnabled,
                     modifier = Modifier.width(40.dp).fillMaxHeight(),
                     shapes = IconButtonDefaults.shapes(
                         shape = ConnectedButtonShapes.Trailing,
@@ -357,7 +384,7 @@ internal fun SensorIdentityControl(
                     ),
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = colorFill,
-                        contentColor = accent,
+                        contentColor = if (backdropColor.isSpecified) accent.semanticReadableOn(colorFill, minRatio = 3f) else accent,
                     ),
                 ) {
                     Icon(Symbols.ShowChartFilled, colorLabel, Modifier.size(18.dp))
@@ -374,7 +401,7 @@ internal fun SensorIdentityControl(
 @Composable
 private fun SensorNameText(
     name: String,
-    muted: Boolean,
+    color: Color,
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
@@ -392,11 +419,7 @@ private fun SensorNameText(
         Text(
             text = name,
             style = style,
-            color = if (muted) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
+            color = color,
             maxLines = 1,
             softWrap = false,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -2172,9 +2195,12 @@ fun SensorCard(
     val isLocallyEnabled = isSensorLocallyEnabled(sensor.streaming, sensor.paused)
     val isHandedOff = sensor.handoffUiState != SensorHandoffUiState.NONE
     val refreshRevision by UiRefreshBus.revision.collectAsStateWithLifecycle(initialValue = 0L)
-    val latestPersistedReading by remember(sensor.serial) {
+    val persistedReadingResult by remember(sensor.serial) {
         HistoryRepository().getLatestReadingFlowForSensor(sensor.serial)
+            .map { Result.success(it) }
+            .catch { emit(Result.failure(it)) }
     }.collectAsStateWithLifecycle(initialValue = null)
+    val latestPersistedReading = persistedReadingResult?.getOrNull()
     val currentSnapshot = remember(
         refreshRevision,
         sensor.serial,
@@ -2204,6 +2230,16 @@ fun SensorCard(
         }
         listOfNotNull(freshSnapshot, persistedSnapshot).maxByOrNull { it.timeMillis }
     }
+    // Keep the last known timestamp across tab recreation. A pending Room query
+    // and a completed query with no reading must not select the same reach state.
+    var savedReadingMillis by rememberSaveable(sensor.serial) { mutableStateOf<Long?>(null) }
+    val reachReadingMillis = currentSnapshot?.timeMillis
+        ?: when {
+            persistedReadingResult?.isFailure == true -> savedReadingMillis ?: 0L
+            persistedReadingResult != null -> 0L
+            else -> savedReadingMillis
+        }
+    SideEffect { savedReadingMillis = reachReadingMillis }
     var cloneHealthNowMillis by remember(sensor.serial) {
         mutableStateOf(System.currentTimeMillis())
     }
@@ -2448,19 +2484,19 @@ fun SensorCard(
                     // A sensor the phone has not reached for a while turns the whole line into
                     // what to do about it; one that is linked but silent swaps its stale value
                     // for how long it has been waiting.
-                    val reachState = rememberSensorReach(sensor.serial, currentSnapshot?.timeMillis ?: 0L)
+                    val reachState = rememberSensorReach(sensor.serial, reachReadingMillis ?: 0L)
                     val outOfReach = !sensor.isCloneSource && reachState.reach == tk.glucodata.drivers.SensorReach.OUT_OF_REACH
                     val quiet = !sensor.isCloneSource && reachState.reach == tk.glucodata.drivers.SensorReach.QUIET
                     val reachFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-                    val reachFadeOut = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
                     val reachResize = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
-                    if (currentSnapshot != null || sensorStatusText != null || outOfReach) {
+                    val awaitingReachHistory = reachState.linkUp == false && reachReadingMillis == null
+                    if (outOfReach || !awaitingReachHistory && (currentSnapshot != null || sensorStatusText != null)) {
                         Spacer(modifier = Modifier.height(12.dp))
                         AnimatedContent(
                             targetState = outOfReach,
                             transitionSpec = {
-                                (fadeIn(reachFadeIn) togetherWith fadeOut(reachFadeOut))
-                                    .using(SizeTransform(clip = false) { _, _ -> reachResize })
+                                (fadeIn(reachFadeIn) togetherWith fadeOut(androidx.compose.animation.core.snap()))
+                                    .using(SizeTransform(clip = true) { _, _ -> reachResize })
                             },
                             label = "sensorReachLine",
                         ) { lost ->
@@ -2487,7 +2523,7 @@ fun SensorCard(
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
                                 )
                             }
-                        } else {
+                        } else if (!outOfReach) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -2497,7 +2533,7 @@ fun SensorCard(
                                 AnimatedContent(
                                     targetState = quiet,
                                     transitionSpec = {
-                                        (fadeIn(reachFadeIn) togetherWith fadeOut(reachFadeOut))
+                                        (fadeIn(reachFadeIn) togetherWith fadeOut(androidx.compose.animation.core.snap()))
                                             .using(SizeTransform(clip = false) { _, _ -> reachResize })
                                     },
                                     label = "sensorReadingChip",
@@ -2610,7 +2646,7 @@ fun SensorCard(
                     ).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { sensor.deviceAddress }
                     // The one figure worth seeing without opening: how much battery is left.
                     val batterySummary = when {
-                        sensor.batteryPercent >= 0 -> "${sensor.batteryPercent}%"
+                        sensor.batteryPercent >= 0 -> formatUiPercent(sensor.batteryPercent.toFloat())
                         sensor.batteryMillivolts > 0 -> String.format(java.util.Locale.getDefault(), "%.2f V", sensor.batteryMillivolts / 1000.0)
                         else -> null
                     }
@@ -2816,12 +2852,10 @@ fun SensorCard(
                                     sensor.isSensorExpired -> stringResource(R.string.expired)
                                     sensor.sensorRemainingHours <= 0 -> stringResource(R.string.expired)
                                     // The row is labelled "Remaining", so the value is just the duration.
-                                    sensor.sensorRemainingHours <= 24 -> stringResource(R.string.sensor_age_hours, sensor.sensorRemainingHours)
-                                    else -> {
-                                        val days = sensor.sensorRemainingHours / 24
-                                        val hours = sensor.sensorRemainingHours % 24
-                                        stringResource(R.string.days_hours_remaining, days, hours)
-                                    }
+                                    else -> rememberDisplayDurationHours(
+                                        sensor.sensorRemainingHours,
+                                        splitDays = sensor.sensorRemainingHours > 24,
+                                    )
                                 }
                                 val remainColor = when {
                                     sensor.isSensorExpired || sensor.sensorRemainingHours <= 0 -> MaterialTheme.colorScheme.error
@@ -2840,13 +2874,10 @@ fun SensorCard(
                             }
 
                             if (sensor.sensorAgeHours >= 0) {
-                                val ageText = if (sensor.sensorAgeHours < 24) {
-                                    stringResource(R.string.sensor_age_hours, sensor.sensorAgeHours)
-                                } else {
-                                    val days = sensor.sensorAgeHours / 24
-                                    val hours = sensor.sensorAgeHours % 24
-                                    stringResource(R.string.sensor_age_days_hours, days, hours)
-                                }
+                                val ageText = rememberDisplayDurationHours(
+                                    sensor.sensorAgeHours,
+                                    splitDays = sensor.sensorAgeHours >= 24,
+                                )
                                 DataRow(stringResource(R.string.sensor_age), ageText)
                             }
                         }
@@ -2856,7 +2887,7 @@ fun SensorCard(
                             // health-critical metric (low-battery cutoff is 4.05 V on CT3).
                             val voltsText = String.format(java.util.Locale.getDefault(), "%.2f V", sensor.batteryMillivolts / 1000.0)
                             val combined = if (sensor.batteryPercent >= 0) {
-                                "${sensor.batteryPercent}% · $voltsText"
+                                "${formatUiPercent(sensor.batteryPercent.toFloat())} · $voltsText"
                             } else {
                                 voltsText
                             }
@@ -2873,7 +2904,7 @@ fun SensorCard(
                             }
                             DataRow(
                                 label = stringResource(R.string.sensor_battery_voltage),
-                                value = "${sensor.batteryPercent}%",
+                                value = formatUiPercent(sensor.batteryPercent.toFloat()),
                                 onClick = refreshBattery,
                                 valueAnimationKey = if (sensor.isSibionics) batteryRefreshAnimation else null,
                             )
@@ -2946,7 +2977,7 @@ fun SensorCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Symbols.HistoryFilled,
+                            imageVector = Symbols.ListFilled,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp),
@@ -2986,7 +3017,7 @@ fun SensorCard(
             // Libre 1/2 export their two lanes as Stream (Auto) and the sensor's own
             // 15-minute History (Raw), so the same four modes switch between them.
             val isLibreStreamHistory = sensor.hasLibreHistoryLane
-            if (sensor.isSibionics || sensor.supportsDisplayModes || isLibreStreamHistory) {
+            if (sensor.supportsDisplayModes || isLibreStreamHistory) {
                 Text(
                     stringResource(R.string.data_mode),
                     style = MaterialTheme.typography.titleMedium,
@@ -3142,7 +3173,7 @@ fun SensorCard(
                 // Calibration history — show previous calibrations from the sensor
                 if (sensor.vendorCalibrations.isNotEmpty()) {
                     val isMmol = tk.glucodata.ui.util.GlucoseFormatter.isMmolApp()
-                    val calDateFormat = java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.getDefault())
+                    val calDateFormat = rememberDisplayDateFormat()
                     val calCount = sensor.vendorCalibrations.size
                     val collapsible = calCount > 3
                     var calExpanded by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -3189,7 +3220,7 @@ fun SensorCard(
                                         val timeText = if (cal.timestampMs > 0) {
                                             calDateFormat.format(java.util.Date(cal.timestampMs))
                                         } else {
-                                            "${cal.timeOffsetMinutes}m"
+                                            stringResource(R.string.minutes_short_format, cal.timeOffsetMinutes)
                                         }
                                         Text(
                                             text = timeText,
@@ -3320,10 +3351,10 @@ fun SensorCard(
             }
 
             // Row 1: Unified Reset Button (Sibionics only - full width, styled like "Previous calibrations").
-            // A managed sensor (no native record) shows it only when its driver can reset;
+            // Shown only when the driver can reset (GS1 Pro and GS3 CN cannot);
             // otherwise the button would do nothing.
             if (sensor.isSibionics) {
-                if (sensor.dataptr != 0L || sensor.supportsHardwareReset) FilledTonalButton(
+                if (sensor.supportsHardwareReset) FilledTonalButton(
                     onClick = { showUnifiedResetDialog = true },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
@@ -3417,7 +3448,7 @@ fun SensorCard(
                                             color = MaterialTheme.colorScheme.primaryContainer,
                                         ) {
                                             Text(
-                                                text = stringResource(R.string.auto_reset_days, daysValue),
+                                                text = rememberDisplayDurationDays(daysValue),
                                                 style = MaterialTheme.typography.labelLargeEmphasized,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -3568,7 +3599,7 @@ fun SensorCard(
 
                 if (sensor.vendorCalibrations.any { it.source == ManagedSensorCalibrationSource.ANYTIME }) {
                     val isMmol = tk.glucodata.ui.util.GlucoseFormatter.isMmolApp()
-                    val calDateFormat = java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.getDefault())
+                    val calDateFormat = rememberDisplayDateFormat()
                     val anytimeCals = sensor.vendorCalibrations
                         .filter { it.source == ManagedSensorCalibrationSource.ANYTIME }
                     val calCount = anytimeCals.size

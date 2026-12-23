@@ -52,7 +52,9 @@ internal object SettingsSearchAnchors {
     const val XDRIP_FOLLOWER = "phone-apps/xdrip-follower"
     const val PATCHED_LIBRE = "phone-apps/patched-libre"
     const val GLUCODATA = "phone-apps/glucodata"
-    const val HEALTH_CONNECT = "phone-apps/health-connect"
+    const val HEALTH_CONNECT_GLUCOSE_EXPORT = "health-connect/glucose-export"
+    const val HEALTH_CONNECT_HEART_RATE = "health-connect/heart-rate"
+    const val HEALTH_CONNECT_RESTING_HEART_RATE = "health-connect/resting-heart-rate"
     const val LIBRE2_IDENTITY = "phone-apps/libre2-identity"
     const val APP_TREND = "phone-apps/app-trend"
     const val HANDOVER = "connection/handover"
@@ -66,6 +68,9 @@ internal object SettingsSearchAnchors {
     const val JOURNAL_INSULIN_CHART = "journal/insulin-chart"
     const val JOURNAL_DOSE_CALCULATOR = "journal/dose-calculator"
     const val JOURNAL_HEALTH_ACTIVITY = "journal/health-activity"
+    const val JOURNAL_HEALTH_WEIGHT = "journal/health-weight"
+    const val JOURNAL_HEALTH_BLOOD_PRESSURE = "journal/health-blood-pressure"
+    const val JOURNAL_HEART_RATE = "journal/heart-rate"
     const val JOURNAL_AAPS_IMPORT = "journal/aaps-import"
     const val PREDICTION_MOMENTUM = "prediction/momentum"
     const val PREDICTION_NOTIFICATION_CHART = "prediction/notification-chart"
@@ -92,7 +97,7 @@ internal enum class SettingsSearchTone { PRIMARY, SECONDARY, TERTIARY, NEUTRAL, 
  * a result never opens a screen that lacks it.
  */
 internal enum class SettingsSearchCondition {
-    LIBRE3, LIBREVIEW, DEXCOM_SHARE, CLARITY, CLARITY_JOURNAL, MQ_ACCOUNT, OTTAI, HEALTH_CONNECT, LIBRE2_IDENTITY, APP_TREND,
+    LIBRE3, LIBREVIEW, DEXCOM_SHARE, CLARITY, CLARITY_JOURNAL, MQ_ACCOUNT, OTTAI, HEALTH_CONNECT, HEALTH_CONNECT_HEART_RATE, LIBRE2_IDENTITY, APP_TREND,
 
     /** Nightscout's upload options: its Follow mode has no such rows. */
     NIGHTSCOUT_UPLOAD,
@@ -114,6 +119,7 @@ internal enum class SettingsSearchCondition {
 
     /** Lumiflex cloud is offered in Russian only, as its Settings row is. */
     LUMIFLEX,
+    SYAI,
 
     GLUCOSE_CHART_DOTS,
 
@@ -149,6 +155,12 @@ internal enum class SettingsSearchCondition {
 
     /** The update options; a store or debug build has none. */
     APP_UPDATES_SUPPORTED,
+
+    /**
+     * Auto-calibrate from a connected meter: once a meter is set up, and
+     * while the mode stays enabled after the last meter is removed.
+     */
+    CONNECTED_METER,
 }
 
 /**
@@ -285,6 +297,7 @@ internal object SettingsSearchIndex {
     private val LOCK_SCREEN = DISPLAY + R.string.settings_lock_screen_title
     private val SHARING = listOf(R.string.settings_section_sharing)
     private val PHONE_APPS = SHARING + R.string.settings_phone_apps_title
+    private val HEALTH_CONNECT = SHARING + R.string.health_connect_title
     private val NIGHTSCOUT = SHARING + R.string.nightscout_settings_title
     private val CLARITY = SHARING + R.string.clarity_title
     private val LIBREVIEW = SHARING + R.string.libreview_config
@@ -383,6 +396,9 @@ internal object SettingsSearchIndex {
         // The calibration switches are toggle rows in one card that a result cannot scroll to.
         SettingsSearchEntry(R.string.calibration_from_journal_title, CALIBRATION, Symbols.WaterDropFilled, P,
             route("settings/calibrations"), terms = listOf("fingerstick"), inner = true),
+        SettingsSearchEntry(R.string.calibration_auto_meter_title, CALIBRATION, Symbols.WaterDropFilled, P,
+            route("settings/calibrations"), terms = listOf("fingerstick", "meter"),
+            condition = SettingsSearchCondition.CONNECTED_METER, inner = true),
         SettingsSearchEntry(R.string.calibratepast, CALIBRATION, Symbols.WaterDropFilled, P,
             route("settings/calibrations"), inner = true),
         SettingsSearchEntry(R.string.calibrate_a, CALIBRATION, Symbols.WaterDropFilled, P,
@@ -446,9 +462,6 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.state_dose_hint_horizon, CALCULATIONS + R.string.journal_calculations_suggestions_section,
             Symbols.TipsAndUpdatesFilled, P, route("settings/journal/calculations"), condition = SettingsSearchCondition.DOSE_HINTS,
             anchor = row(R.string.state_dose_hint_horizon), otherwise = row(R.string.state_dose_hint_title)),
-        SettingsSearchEntry(R.string.journal_import_health_activity, JOURNAL_IMPORT, Symbols.DirectionsRunFilled, P,
-            route("settings/journal"), keywords = listOf(R.string.journal_import_health_activity_desc),
-            terms = listOf("Health Connect"), anchor = SettingsSearchAnchors.JOURNAL_HEALTH_ACTIVITY),
         SettingsSearchEntry(R.string.journal_aaps_import_title, JOURNAL_IMPORT, Symbols.RestoreFilled, P,
             route("settings/journal"), terms = listOf("AAPS", "AndroidAPS"),
             anchor = SettingsSearchAnchors.JOURNAL_AAPS_IMPORT),
@@ -456,6 +469,12 @@ internal object SettingsSearchIndex {
         // Display
         SettingsSearchEntry(R.string.settings_dashboard_charts_title, DISPLAY, Symbols.PaletteFilled, S, route("settings/display-colors"),
             keywords = listOf(R.string.settings_dashboard_charts_desc)),
+        SettingsSearchEntry(R.string.heart_rate_chart_title,
+            DISPLAY + R.string.settings_dashboard_charts_title,
+            Symbols.FavoriteFilled, S, route("settings/display-colors"),
+            condition = SettingsSearchCondition.HEALTH_CONNECT_HEART_RATE,
+            keywords = listOf(R.string.heart_rate_chart_desc), terms = listOf("Health Connect", "bpm"),
+            anchor = SettingsSearchAnchors.JOURNAL_HEART_RATE),
         SettingsSearchEntry(R.string.target_range_title,
             DISPLAY + R.string.settings_dashboard_charts_title + R.string.glucose_range_title,
             Symbols.TrackChangesFilled, S, route("settings/display-colors"),
@@ -465,6 +484,8 @@ internal object SettingsSearchIndex {
             keywords = listOf(R.string.glucose_palette_edit_title, R.string.glucose_arrow_forecast_title,
                 R.string.glucose_chart_range_colors_title, R.string.glucose_app_chart_range_colors_title),
             anchor = SettingsSearchAnchors.RANGE_COLORS),
+        SettingsSearchEntry(R.string.sensor_line_labels, DISPLAY + R.string.settings_dashboard_charts_title,
+            Symbols.ShowChartFilled, S, route("settings/display-colors"), anchor = row(R.string.sensor_line_labels)),
         SettingsSearchEntry(R.string.dashboard_glucose_chart_dots, DISPLAY + R.string.settings_dashboard_charts_title,
             Symbols.ShowChartFilled, S, route("settings/display-colors"), anchor = row(R.string.dashboard_glucose_chart_dots)),
         SettingsSearchEntry(R.string.dashboard_glucose_chart_dot_size, DISPLAY + R.string.settings_dashboard_charts_title,
@@ -525,8 +546,6 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.notification_show_delta_title, DISPLAY + R.string.notification_settings_title,
             Symbols.ClearAllFilled, S, route("settings/notification-display"),
             anchor = SettingsSearchAnchors.NOTIFICATION_DELTA),
-        SettingsSearchEntry(R.string.widget_show_delta_title, NOTIFICATION, Symbols.ClearAllFilled, S,
-            route("settings/notification-display"), anchor = row(R.string.widget_show_delta_title)),
         SettingsSearchEntry(R.string.notification_show_iob_title, DISPLAY + R.string.notification_settings_title,
             Symbols.ClearAllFilled, S, route("settings/notification-display"),
             terms = listOf("IOB"), anchor = SettingsSearchAnchors.NOTIFICATION_IOB),
@@ -596,15 +615,39 @@ internal object SettingsSearchIndex {
             anchor = SettingsSearchAnchors.XDRIP_FOLLOWER),
         SettingsSearchEntry(R.string.settings_glucodata_title, PHONE_APPS, Symbols.SendFilled, T,
             route("settings/phone-apps"), terms = listOf("GlucoDataHandler", "GDH"), anchor = SettingsSearchAnchors.GLUCODATA),
-        SettingsSearchEntry(R.string.health_connect_title, PHONE_APPS, Symbols.HealthAndSafetyFilled, T,
-            route("settings/phone-apps"), condition = SettingsSearchCondition.HEALTH_CONNECT,
-            anchor = SettingsSearchAnchors.HEALTH_CONNECT),
         SettingsSearchEntry(R.string.xdrip_report_as_libre2_title, PHONE_APPS, Symbols.BadgeFilled, T,
             route("settings/phone-apps"), terms = listOf("SMB", "AAPS"),
             condition = SettingsSearchCondition.LIBRE2_IDENTITY, anchor = SettingsSearchAnchors.LIBRE2_IDENTITY),
         SettingsSearchEntry(R.string.settings_app_trend_title, PHONE_APPS, Symbols.TrendingUpFilled, T,
             route("settings/phone-apps"), keywords = listOf(R.string.settings_app_trend_desc),
             condition = SettingsSearchCondition.APP_TREND, anchor = SettingsSearchAnchors.APP_TREND),
+        SettingsSearchEntry(R.string.health_connect_title, SHARING, Symbols.HealthAndSafetyFilled, T,
+            route("settings/health-connect"), condition = SettingsSearchCondition.HEALTH_CONNECT,
+            keywords = listOf(R.string.settings_health_connect_desc)),
+        SettingsSearchEntry(R.string.health_connect_export_glucose_title, HEALTH_CONNECT, Symbols.WaterDropFilled, T,
+            route("settings/health-connect"), condition = SettingsSearchCondition.HEALTH_CONNECT,
+            keywords = listOf(R.string.health_connect_export_glucose_desc), terms = listOf("Health Connect", "export"),
+            anchor = SettingsSearchAnchors.HEALTH_CONNECT_GLUCOSE_EXPORT),
+        SettingsSearchEntry(R.string.health_connect_import_activity_title, HEALTH_CONNECT, Symbols.DirectionsRunFilled, T,
+            route("settings/health-connect"), condition = SettingsSearchCondition.HEALTH_CONNECT,
+            keywords = listOf(R.string.journal_import_health_activity_desc), terms = listOf("Health Connect", "steps", "workouts", "exercise", "activity"),
+            anchor = SettingsSearchAnchors.JOURNAL_HEALTH_ACTIVITY),
+        SettingsSearchEntry(R.string.health_connect_import_weight_title, HEALTH_CONNECT, Symbols.MonitorWeightFilled, T,
+            route("settings/health-connect"), condition = SettingsSearchCondition.HEALTH_CONNECT,
+            keywords = listOf(R.string.journal_import_health_weight_desc), terms = listOf("Health Connect", "weight", "scale", "kg"),
+            anchor = SettingsSearchAnchors.JOURNAL_HEALTH_WEIGHT),
+        SettingsSearchEntry(R.string.health_connect_import_blood_pressure_title, HEALTH_CONNECT, Symbols.SpeedFilled, T,
+            route("settings/health-connect"), condition = SettingsSearchCondition.HEALTH_CONNECT,
+            keywords = listOf(R.string.health_connect_import_blood_pressure_desc), terms = listOf("Health Connect", "blood pressure", "mmHg", "BP"),
+            anchor = SettingsSearchAnchors.JOURNAL_HEALTH_BLOOD_PRESSURE),
+        SettingsSearchEntry(R.string.health_connect_import_heart_rate_title, HEALTH_CONNECT, Symbols.FavoriteFilled, T,
+            route("settings/health-connect"), condition = SettingsSearchCondition.HEALTH_CONNECT,
+            keywords = listOf(R.string.heart_rate_chart_desc), terms = listOf("Health Connect", "bpm", "heart rate"),
+            anchor = SettingsSearchAnchors.HEALTH_CONNECT_HEART_RATE),
+        SettingsSearchEntry(R.string.health_connect_import_resting_heart_rate_title, HEALTH_CONNECT, Symbols.FavoriteFilled, T,
+            route("settings/health-connect"), condition = SettingsSearchCondition.HEALTH_CONNECT,
+            keywords = listOf(R.string.health_connect_import_resting_heart_rate_desc), terms = listOf("Health Connect", "bpm", "pulse", "resting"),
+            anchor = SettingsSearchAnchors.HEALTH_CONNECT_RESTING_HEART_RATE),
         SettingsSearchEntry(R.string.nightscout_settings_title, SHARING, Symbols.CloudUploadFilled, T, route("settings/nightscout"),
             keywords = listOf(R.string.nightscout_desc)),
         SettingsSearchEntry(R.string.nightscout_send_treatments, NIGHTSCOUT, Symbols.MedicationFilled, T,
@@ -647,6 +690,9 @@ internal object SettingsSearchIndex {
             anchor = SettingsSearchAnchors.LIBREVIEW_OFFICIAL_END),
         SettingsSearchEntry(R.string.dexcom_share_title, SHARING, Symbols.CloudUploadFilled, T, route("settings/dexcom-share"),
             keywords = listOf(R.string.dexcom_share_desc), condition = SettingsSearchCondition.DEXCOM_SHARE),
+        SettingsSearchEntry(R.string.syai_cloud, SHARING, Symbols.CloudFilled, T, route("settings/syai"),
+            keywords = listOf(R.string.syai_invitations, R.string.syai_reports, R.string.syai_history, R.string.syai_upload_glucose),
+            condition = SettingsSearchCondition.SYAI),
         SettingsSearchEntry(R.string.lumiflex_cloud_title, SHARING, Symbols.CloudUploadFilled, T, route("settings/lumiflex"),
             keywords = listOf(R.string.lumiflex_cloud_subtitle), condition = SettingsSearchCondition.LUMIFLEX),
         SettingsSearchEntry(R.string.clarity_title, SHARING, Symbols.CloudUploadFilled, T, route("settings/clarity"),
@@ -692,6 +738,9 @@ internal object SettingsSearchIndex {
             route("settings/turnserver"), terms = listOf("TURN"), anchor = row(R.string.use_custom_turn_server)),
         SettingsSearchEntry(R.string.webserver, SHARING, Symbols.DnsFilled, T, route("settings/webserver"),
             keywords = listOf(R.string.settings_webserver_desc), terms = listOf("HTTP", "HTTPS", "17580")),
+        SettingsSearchEntry(R.string.webserver_share_treatments, WEB_SERVER, Symbols.DnsFilled, T, route("settings/webserver"),
+            keywords = listOf(R.string.webserver_share_treatments_desc), terms = listOf("treatments", "bolus", "journal"),
+            anchor = row(R.string.webserver_share_treatments)),
         SettingsSearchEntry(R.string.localonly, WEB_SERVER, Symbols.DevicesFilled, T, route("settings/webserver"),
             anchor = row(R.string.localonly)),
         SettingsSearchEntry(R.string.port, WEB_SERVER, Symbols.SettingsEthernetFilled, T, route("settings/webserver"),
@@ -709,13 +758,19 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.watch_forwarding_interval_title, WATCH, Symbols.TimerFilled, P,
             route("settings/watch"), condition = SettingsSearchCondition.WATCH_FORWARDING_INTERVAL,
             anchor = row(R.string.watch_forwarding_interval_title), otherwise = row(R.string.watch_forwarding_title)),
-        SettingsSearchEntry(R.string.wearos_config_title, WATCH, Symbols.WatchFilled, P,
-            route("settings/watch/wearos-config"), terms = listOf("Wear OS")),
-        SettingsSearchEntry(R.string.wear_auto_sensor_switch, WATCH + R.string.wearos_config_title, Symbols.SwapHorizFilled, P,
+        SettingsSearchEntry(R.string.wear_os_title, WATCH, Symbols.WatchFilled, P,
+            route("settings/watch"), terms = listOf("WearOS"), anchor = row(R.string.wear_os_title)),
+        SettingsSearchEntry(R.string.wear_open_status_title, WATCH + R.string.wear_os_title, Symbols.WatchFilled, P,
+            route("settings/watch/wearos-config"), keywords = listOf(R.string.wearos_config_title)),
+        SettingsSearchEntry(R.string.wear_updates_title, WATCH + R.string.wear_os_title, Symbols.DownloadFilled, P,
+            route("settings/watch/wearos-config"), keywords = listOf(R.string.wear_setup_watch), terms = listOf("APK", "Wear OS", "ADB"), anchor = row(R.string.wear_updates_title)),
+        SettingsSearchEntry(R.string.wear_alarms_title, WATCH + R.string.wear_os_title, Symbols.NotificationsFilled, P,
+            route("settings/alerts")),
+        SettingsSearchEntry(R.string.wear_auto_sensor_switch, WATCH + R.string.wear_os_title, Symbols.SwapHorizFilled, P,
             route("settings/watch/wearos-config"), anchor = row(R.string.wear_auto_sensor_switch)),
-        SettingsSearchEntry(R.string.wear_direct_sensor_on_watch, WATCH + R.string.wearos_config_title, Symbols.WatchFilled, P,
+        SettingsSearchEntry(R.string.wear_direct_sensor_on_watch, WATCH + R.string.wear_os_title, Symbols.WatchFilled, P,
             route("settings/watch/wearos-config"), anchor = row(R.string.wear_direct_sensor_on_watch)),
-        SettingsSearchEntry(R.string.watch_enter_amounts, WATCH + R.string.wearos_config_title, Symbols.EditFilled, P,
+        SettingsSearchEntry(R.string.watch_enter_amounts, WATCH + R.string.wear_os_title, Symbols.EditFilled, P,
             route("settings/watch/wearos-config"), anchor = row(R.string.watch_enter_amounts)),
         SettingsSearchEntry(R.string.garmin_status_title, WATCH, Symbols.WatchFilled, P,
             route("settings/watch/garmin-status"), terms = listOf("Kerfstok", "Connect IQ")),

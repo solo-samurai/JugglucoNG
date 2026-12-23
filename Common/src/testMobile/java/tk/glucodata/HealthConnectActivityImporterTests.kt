@@ -8,7 +8,9 @@ import androidx.health.connect.client.changes.UpsertionChange
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.response.ChangesResponse
@@ -60,6 +62,83 @@ class HealthConnectActivityImporterTests {
         val writeOnly = healthConnectActivityPermissions(setOf(write, background), true)
         assertFalse(writeOnly.canReadInBackground)
         assertEquals(setOf(steps, exercise), writeOnly.missing)
+
+        val weight = HealthPermission.getReadPermission(WeightRecord::class)
+        val weightOnly = healthConnectActivityPermissions(
+            setOf(weight, background), true, activityEnabled = false, weightEnabled = true,
+        )
+        assertTrue(weightOnly.weight)
+        assertFalse(weightOnly.exercise)
+        assertFalse(weightOnly.steps)
+        assertTrue(weightOnly.canReadInBackground)
+        assertEquals(emptySet<String>(), weightOnly.missing)
+
+        val weightMissing = healthConnectActivityPermissions(
+            emptySet(), false, activityEnabled = false, weightEnabled = true,
+        )
+        assertFalse(weightMissing.weight)
+        assertEquals(setOf(weight), weightMissing.missing)
+    }
+
+    @Test fun latestWeightIsImportedOnceAndNewerWeighInReplacesIt() = runBlocking {
+        var record = weight("first", now.minusSeconds(3600), 80.0)
+        val backend = client { method, arg ->
+            when (method) {
+                "readRecords" -> {
+                    val request = arg as ReadRecordsRequest<*>
+                    assertEquals(WeightRecord::class, request.recordType)
+                    assertFalse(request.ascendingOrder)
+                    assertEquals(1, request.pageSize)
+                    ReadRecordsResponse(listOf(record), null)
+                }
+                else -> error("Unexpected Health Connect operation $method")
+            }
+        }
+        val importer = HealthConnectActivityImporter(RuntimeEnvironment.getApplication(), backend, prefs)
+        val written = mutableListOf<Float>()
+
+        assertTrue(importer.syncLatestWeight({ true }, { written += it }, now))
+        assertEquals(listOf(80f), written)
+        // The same weigh-in must not overwrite a manual edit on the next run.
+        assertFalse(importer.syncLatestWeight({ true }, { written += it }, now))
+        assertEquals(listOf(80f), written)
+
+        record = weight("second", now.minusSeconds(60), 79.5)
+        assertTrue(importer.syncLatestWeight({ true }, { written += it }, now))
+        assertEquals(listOf(80f, 79.5f), written)
+
+        record = weight("implausible", now, 5.0)
+        assertFalse(importer.syncLatestWeight({ true }, { written += it }, now))
+        assertEquals(listOf(80f, 79.5f), written)
+    }
+
+    @Test fun weightImportSkipsStaleRecord() = runBlocking {
+        var record = weight("stale", now.minusSeconds(31L * 24 * 3600), 80.0)
+        val backend = client { method, _ ->
+            when (method) {
+                "readRecords" -> ReadRecordsResponse(listOf(record), null)
+                else -> error("Unexpected Health Connect operation $method")
+            }
+        }
+        val importer = HealthConnectActivityImporter(RuntimeEnvironment.getApplication(), backend, prefs)
+        val written = mutableListOf<Float>()
+
+        // First enable: a stale newest record must not overwrite a manual weight.
+        assertFalse(importer.syncLatestWeight({ true }, { written += it }, now))
+        assertEquals(emptyList<Float>(), written)
+
+        // Import a weigh-in while it is fresh, then disable/re-enable much later:
+        // a stale record newer than the watermark is still skipped.
+        val earlier = now.minusSeconds(40L * 24 * 3600)
+        record = weight("first", earlier, 80.0)
+        assertTrue(importer.syncLatestWeight({ true }, { written += it }, earlier.plusSeconds(3600)))
+        record = weight("stale-newer", now.minusSeconds(31L * 24 * 3600), 81.0)
+        assertFalse(importer.syncLatestWeight({ true }, { written += it }, now))
+        assertEquals(listOf(80f), written)
+
+        record = weight("fresh", now.minusSeconds(3600), 79.5)
+        assertTrue(importer.syncLatestWeight({ true }, { written += it }, now))
+        assertEquals(listOf(80f, 79.5f), written)
     }
 
     @Test fun firstImportPaginatesAndSubsequentImportUsesChangesWithoutGlucoseGrant() = runBlocking {
@@ -82,7 +161,7 @@ class HealthConnectActivityImporterTests {
                 else -> error("Unexpected Health Connect operation $method")
             }
         }
-        val importer = HealthConnectActivityImporter(backend, prefs)
+        val importer = HealthConnectActivityImporter(RuntimeEnvironment.getApplication(), backend, prefs)
         val grants = healthConnectActivityPermissions(
             setOf(HealthPermission.getReadPermission(StepsRecord::class)), supportsBackground = false,
         )
@@ -121,7 +200,7 @@ class HealthConnectActivityImporterTests {
                 else -> error("Unexpected Health Connect operation $method")
             }
         }
-        val importer = HealthConnectActivityImporter(backend, prefs)
+        val importer = HealthConnectActivityImporter(RuntimeEnvironment.getApplication(), backend, prefs)
         val grants = healthConnectActivityPermissions(
             setOf(HealthPermission.getReadPermission(StepsRecord::class)), supportsBackground = false,
         )
@@ -178,7 +257,7 @@ class HealthConnectActivityImporterTests {
                     else -> error("Unexpected Health Connect operation $method")
                 }
             }
-            val importer = HealthConnectActivityImporter(backend, prefs)
+            val importer = HealthConnectActivityImporter(RuntimeEnvironment.getApplication(), backend, prefs)
             val grants = healthConnectActivityPermissions(
                 setOf(HealthPermission.getReadPermission(StepsRecord::class)), supportsBackground = false,
             )
@@ -227,6 +306,91 @@ class HealthConnectActivityImporterTests {
         }
     }
 
+    @Test
+    @Config(application = JournalTestApplication::class, shadows = [JournalWakeNatives::class], qualifiers = "en")
+    fun exerciseNamesUseTheProviderTypeAndRepairOnlyUntouchedLegacyRows() = runBlocking {
+        val previousApp = Applic.app
+        Applic.app = RuntimeEnvironment.getApplication() as JournalTestApplication
+        val dao = HistoryDatabase.getInstance(Applic.app).journalDao()
+        val testRecords = listOf("walk", "edited", "named", "swim", "new", "deleted")
+            .map { "health_connect:exercise:$it" }
+        try {
+            val repository = JournalRepository()
+            suspend fun legacy(id: String, title: String = LEGACY_HEALTH_CONNECT_EXERCISE_TITLE) {
+                repository.upsertHealthConnectActivity(
+                    JournalEntryInput(
+                        timestamp = now.minusSeconds(600).toEpochMilli(),
+                        type = JournalEntryType.ACTIVITY, title = title, note = "Existing note",
+                        durationMinutes = 42, intensity = JournalIntensity.LIGHT,
+                        source = JournalEntrySource.HEALTH_CONNECT, sourceRecordId = "health_connect:exercise:$id",
+                    ),
+                    backfill = true,
+                )
+            }
+            legacy("walk")
+            legacy("edited")
+            legacy("named", "My ride")
+            val old = checkNotNull(dao.getEntryBySourceRecordId("health_connect:exercise:walk"))
+            val edited = checkNotNull(dao.getEntryBySourceRecordId("health_connect:exercise:edited"))
+            repository.upsertEntry(
+                JournalEntryInput(
+                    id = edited.id, timestamp = edited.timestamp, type = JournalEntryType.ACTIVITY,
+                    title = edited.title, note = "User-edited note", durationMinutes = 33,
+                )
+            )
+            val saved = dao.getEntryById(edited.id)
+            var pages = 0
+            val backend = client { method, _ ->
+                when (method) {
+                    "readRecords" -> {
+                        pages++
+                        ReadRecordsResponse(
+                            listOf(
+                                exercise("walk", ExerciseSessionRecord.EXERCISE_TYPE_WALKING),
+                                exercise("edited", ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL),
+                                exercise("named", ExerciseSessionRecord.EXERCISE_TYPE_BIKING),
+                                exercise("deleted", ExerciseSessionRecord.EXERCISE_TYPE_WALKING),
+                            ), null,
+                        )
+                    }
+                    "getChanges" -> ChangesResponse(
+                        listOf(
+                            UpsertionChange(exercise("swim", ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL)),
+                            UpsertionChange(exercise("new", ExerciseSessionRecord.EXERCISE_TYPE_WALKING, "Park loop")),
+                        ), "next", false, false,
+                    )
+                    else -> error("Unexpected Health Connect operation $method")
+                }
+            }
+            val importer = HealthConnectActivityImporter(Applic.app, backend, prefs)
+            val grants = healthConnectActivityPermissions(
+                setOf(HealthPermission.getReadPermission(ExerciseSessionRecord::class)), supportsBackground = false,
+            )
+            prefs.edit().putString("health_connect_exercise_changes_token", "existing").apply()
+            assertEquals(2, importer.sync(grants, { true }, repository::upsertHealthConnectActivity, now).inserted)
+            repeat(2) {
+                importer.repairLegacyExerciseTitles(
+                    { true }, repository::hasLegacyHealthConnectExerciseTitles, repository::renameLegacyHealthConnectExercise, now,
+                )
+            }
+            assertEquals(1, pages)
+            val renamed = checkNotNull(dao.getEntryById(old.id))
+            assertTrue(renamed.updatedAt > old.updatedAt)
+            assertEquals(old.copy(title = "Walking", updatedAt = renamed.updatedAt), renamed)
+            assertEquals("Swimming", dao.getEntryBySourceRecordId("health_connect:exercise:swim")?.title)
+            assertEquals("Park loop", dao.getEntryBySourceRecordId("health_connect:exercise:new")?.title)
+            assertEquals("My ride", dao.getEntryBySourceRecordId("health_connect:exercise:named")?.title)
+            assertEquals(saved, dao.getEntryById(edited.id))
+            assertEquals(null, dao.getEntryBySourceRecordId("health_connect:exercise:deleted"))
+        } finally {
+            try {
+                dao.getEntriesBySourceRecordIds(testRecords).forEach { dao.deleteEntryById(it.id) }
+            } finally {
+                Applic.app = previousApp
+            }
+        }
+    }
+
     class JournalTestApplication : Applic() {
         override fun onCreate() = Unit
     }
@@ -246,6 +410,23 @@ class HealthConnectActivityImporterTests {
         endTime = now.minusSeconds(300),
         endZoneOffset = null,
         count = count,
+        metadata = Metadata.unknownRecordingMethodWithId(id),
+    )
+
+    private fun weight(id: String, time: Instant, kg: Double) = WeightRecord(
+        time = time,
+        zoneOffset = null,
+        weight = Mass.kilograms(kg),
+        metadata = Metadata.unknownRecordingMethodWithId(id),
+    )
+
+    private fun exercise(id: String, type: Int, title: String? = null) = ExerciseSessionRecord(
+        startTime = now.minusSeconds(600),
+        startZoneOffset = null,
+        endTime = now.minusSeconds(300),
+        endZoneOffset = null,
+        exerciseType = type,
+        title = title,
         metadata = Metadata.unknownRecordingMethodWithId(id),
     )
 
