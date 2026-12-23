@@ -99,10 +99,17 @@ class SibionicsSetupPolicyTest {
     }
 
     @Test
-    fun `gs3 cn is offered and binds from the bluetooth list only`() {
+    fun `feejig offers only its own four types`() {
+        assertEquals(
+            listOf(SibionicsType.EU, SibionicsType.HEMATONIX, SibionicsType.CHINESE, SibionicsType.SIBIONICS2),
+            SibionicsType.entries.filter { it.setupVisible },
+        )
+    }
+
+    @Test
+    fun `gs3 cn binds from the bluetooth list only`() {
         val eu = "\u001D0106972831641803112412191725121810LT4F241247J\u001D21241247YEZ1450HAJ02"
         val v120P = "\u001D0106972831641476112507301726072910LT46250683C\u001D21P2250683013AQT98"
-        assertTrue(SibionicsType.GS3_CN.setupVisible)
         assertFalse(SibionicsType.GS3_CN.codeSetup)
         assertEquals(SibionicsConstants.Variant.GS3_CN, SibionicsType.GS3_CN.toManagedVariant())
         assertFalse(SibionicsType.GS3_CN.acceptsSetupQr(eu))

@@ -70,14 +70,17 @@ enum class SibionicsType(
     CHINESE(R.string.chsibionics, 2),
     SIBIONICS2(R.string.sibionics2, 3),
     GS3(R.string.gs3, 4, setupVisible = false),
+    // Feejig does not offer the two Chinese types below in setup; sensors already added keep working.
     GS1PRO_CN(
         R.string.gs1procn,
         subtype = -1,
+        setupVisible = false,
         managedVariant = SibionicsConstants.Variant.GS1PRO_CN,
     ),
     GS3_CN(
         R.string.gs3cn,
         subtype = -1,
+        setupVisible = false,
         codeSetup = false,
         managedVariant = SibionicsConstants.Variant.GS3_CN,
     );

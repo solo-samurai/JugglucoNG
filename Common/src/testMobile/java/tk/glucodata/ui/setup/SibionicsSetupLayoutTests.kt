@@ -62,7 +62,7 @@ class SibionicsSetupLayoutTests {
 
         compose.onNodeWithText("Choose sensor variant").assertDoesNotExist()
         compose.onNodeWithText(string(R.string.continue_action)).assertDoesNotExist()
-        // All 6 visible Sibionics variants fit cleanly in one segmented group without scrolling at 704dp.
+        // All visible Sibionics variants fit cleanly in one segmented group without scrolling at 704dp.
         for (type in SibionicsType.entries.filter { it.setupVisible }) {
             row(type).assertFullyVisible()
         }
@@ -86,8 +86,8 @@ class SibionicsSetupLayoutTests {
         capture("regular-light")
 
         // Single tap selects and advances immediately without any Continue button.
-        row(SibionicsType.GS3_CN).performClick()
-        compose.runOnIdle { assertEquals(SibionicsType.GS3_CN, picked) }
+        row(SibionicsType.CHINESE).performClick()
+        compose.runOnIdle { assertEquals(SibionicsType.CHINESE, picked) }
     }
 
     @Test
