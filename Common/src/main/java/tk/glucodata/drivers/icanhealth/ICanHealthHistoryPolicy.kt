@@ -34,6 +34,16 @@ internal object ICanHealthHistoryPolicy {
     private const val OLD_SLOT_BASE_MS = 30 * 60_000L
     private const val OLD_SLOT_MAX_MS = 24 * 60 * 60_000L
 
+    /** Sequences are elapsed sensor minutes, so live and recovered records get the same verdict. */
+    fun isWarmupSequence(sequence: Int, warmupMinutes: Int): Boolean = sequence in 0 until warmupMinutes
+
+    /** Whole minutes of warm-up left, or null when the session is unknown or already past it. */
+    fun warmupRemainingMinutes(startMs: Long, nowMs: Long, currentSequence: Int, warmupMinutes: Int): Int? {
+        if (startMs <= 0L || nowMs < startMs || currentSequence >= warmupMinutes) return null
+        val remainingMs = startMs + warmupMinutes * 60_000L - nowMs
+        return if (remainingMs > 0L) ((remainingMs + 59_999L) / 60_000L).toInt() else null
+    }
+
     fun nativeSlotFits(originSec: Long, readingSec: Long, capacity: Int): Boolean =
         originSec > 0L && readingSec >= originSec && capacity > 0 &&
             (readingSec - originSec) / 60L < capacity

@@ -232,4 +232,28 @@ class ICanHealthHistoryPolicyTests {
             sequences, stored, deleted, 300, anchor, 3,
         ))
     }
+
+    @Test
+    fun readingsAreHeldUntilTheWarmupMinuteIsReached() {
+        org.junit.Assert.assertTrue(ICanHealthHistoryPolicy.isWarmupSequence(0, 120))
+        org.junit.Assert.assertTrue(ICanHealthHistoryPolicy.isWarmupSequence(117, 120))
+        org.junit.Assert.assertFalse(ICanHealthHistoryPolicy.isWarmupSequence(120, 120))
+        org.junit.Assert.assertFalse(ICanHealthHistoryPolicy.isWarmupSequence(30, 30))
+        org.junit.Assert.assertFalse(ICanHealthHistoryPolicy.isWarmupSequence(-1, 120))
+    }
+
+    @Test
+    fun warmupCountdownRoundsUpAndEndsWithTheWarmup() {
+        val start = 1_800_000_000_000L
+        fun left(minutes: Long, sequence: Int = -1) =
+            ICanHealthHistoryPolicy.warmupRemainingMinutes(start, start + minutes * 60_000L, sequence, 120)
+        org.junit.Assert.assertEquals(120, left(0))
+        org.junit.Assert.assertEquals(1, left(119))
+        org.junit.Assert.assertEquals(
+            1, ICanHealthHistoryPolicy.warmupRemainingMinutes(start, start + 120 * 60_000L - 1L, 117, 120))
+        org.junit.Assert.assertNull(left(120))
+        org.junit.Assert.assertNull(left(119, sequence = 120))
+        org.junit.Assert.assertNull(left(-1))
+        org.junit.Assert.assertNull(ICanHealthHistoryPolicy.warmupRemainingMinutes(0L, start, -1, 120))
+    }
 }

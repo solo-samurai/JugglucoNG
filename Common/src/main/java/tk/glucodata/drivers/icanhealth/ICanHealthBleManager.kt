@@ -711,6 +711,13 @@ class ICanHealthBleManager(
 
     private fun warmupMinutes(): Int = resolvedProfile().warmupMinutes
 
+    private fun isWarmupSequence(sequence: Int): Boolean =
+        ICanHealthHistoryPolicy.isWarmupSequence(sequence, warmupMinutes())
+
+    private fun warmupRemainingMinutes(): Int? = ICanHealthHistoryPolicy.warmupRemainingMinutes(
+        getStartTimeMs(), System.currentTimeMillis(), currentSequenceNumber, warmupMinutes(),
+    )
+
     private fun resolvePersistedViewMode(): Int {
         return 0
     }
@@ -873,6 +880,9 @@ class ICanHealthBleManager(
     override fun getDetailedBleStatus(): String {
         if (uiPaused) {
             return ""
+        }
+        warmupRemainingMinutes()?.let { minutes ->
+            Applic.app?.let { return it.getString(R.string.anytime_status_warming_up_remaining, minutes) }
         }
         val status = constatstatusstr?.trim().orEmpty()
         return if (isPassiveUiStatus(uiStatusKind)) "" else status
@@ -2740,6 +2750,10 @@ class ICanHealthBleManager(
                 setUiStatus(UiStatusKind.CONNECTED)
                 return
             }
+            if (isWarmupSequence(reading.sequenceNumber)) {
+                holdWarmupReading(reading.sequenceNumber, sampleTimeMs, nowMs)
+                return
+            }
             latestCurrentRaw = reading.currentValue
             latestTemperatureC = reading.temperatureC
             if (glucoseTransfer) {
@@ -2939,6 +2953,29 @@ class ICanHealthBleManager(
                 Log.w(TAG, "Unsupported SN history subtype=${batch.subtype} len=${data.size}")
             }
         }
+    }
+
+    /**
+     * A warm-up frame proves the link and the sensor work, but its value has not settled. Nothing is
+     * stored, shown or alarmed on, while the watchdog and the history edge still move forward.
+     */
+    private fun holdWarmupReading(sequence: Int, sampleTimeMs: Long, nowMs: Long) {
+        phase = Phase.STREAMING
+        setUiStatus(UiStatusKind.CONNECTED)
+        noteLiveFrameWithoutReading(nowMs)
+        lastGlucoseReceiptRealtimeMs = nowMs
+        lastLiveGlucoseElapsedMs = SystemClock.elapsedRealtime()
+        noDataDeadlineElapsedMs = lastLiveGlucoseElapsedMs + NO_DATA_WATCHDOG_MS
+        scheduleNoDataWatchdogIfNeeded()
+        lastHandledLiveSequence = sequence
+        lastHandledLiveTimestampMs = sampleTimeMs
+        rememberCoveredEdge(sequence, sampleTimeMs)
+        if (!isAuthenticated) {
+            handler.removeCallbacks(postMeasurementDisconnectRunnable)
+            handler.postDelayed(postMeasurementDisconnectRunnable, POST_MEASUREMENT_DISCONNECT_DELAY_MS)
+        }
+        Log.i(TAG, "Warm-up: holding live seq=$sequence of ${warmupMinutes()} min")
+        UiRefreshBus.requestStatusRefresh()
     }
 
     /** Feejig: a Sinocare sensor ends 15 days after its session started. */
@@ -4218,6 +4255,10 @@ class ICanHealthBleManager(
                         }
                         attempt?.missing?.remove(sequence)
                     }
+                    // Held warm-up records also show that the transfer reached the session start.
+                    if (attempt != null && attempt.initial && attempt.terminal &&
+                        batch.records.any { isWarmupSequence(it.sequenceNumber) }
+                    ) initialHistoryPullPending = false
                     if (storedRecords.isNotEmpty()) {
                         val last = storedRecords.last()
                         updatePersistedHistoryTailTimestamp(last.timestampMs)
@@ -4512,7 +4553,9 @@ class ICanHealthBleManager(
             ) ?: return emptySet()
         val deletedMinutes = deleted.mapTo(HashSet()) { it / SEQUENCE_UNIT_MS }
         val eligible = ordered.filter {
-            it.timestampMs / SEQUENCE_UNIT_MS !in deletedMinutes && !pastFeejigLimit(it.timestampMs)
+            it.timestampMs / SEQUENCE_UNIT_MS !in deletedMinutes && !pastFeejigLimit(it.timestampMs) &&
+                // A timezone repair rewrites rows that are already stored; it must not drop any.
+                (repair || !isWarmupSequence(it.sequenceNumber))
         }
         val repairedIntervals = if (repair) {
             ICanHealthHistoryPolicy.timezoneRepairIntervals(
