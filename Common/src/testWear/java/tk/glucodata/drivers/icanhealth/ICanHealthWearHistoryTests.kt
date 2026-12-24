@@ -29,7 +29,7 @@ import tk.glucodata.SuperGattCallback
     shadows = [ICanWearHistoryNatives::class, ICanRebindGatt::class])
 class ICanHealthWearHistoryTests {
     private val sensor = "7BF00099C663AABB"
-    private val startMs = (System.currentTimeMillis() / 1000L - 3600L) * 1000L
+    private val startMs = (System.currentTimeMillis() / 1000L - 10_800L) * 1000L
     private lateinit var context: Applic
     private lateinit var manager: ICanHealthBleManager
     private lateinit var gatt: BluetoothGatt
@@ -58,7 +58,7 @@ class ICanHealthWearHistoryTests {
 
     @Test fun aBatchTheNativeStoreRefusesIsKeptAndRetried() {
         ICanWearHistoryNatives.refuses = { true }
-        transfer(3, 6, 9)
+        transfer(123, 126, 129)
         assertTrue(unsaved())
         assertEquals(0, get("glucoseHistoryImportedRecordCount"))
         assertEquals(-1, get("persistedCoveredSequence"))
@@ -67,52 +67,58 @@ class ICanHealthWearHistoryTests {
         ICanWearHistoryNatives.refuses = { false }
         shadowOf(handler.looper).idleFor(Duration.ofSeconds(31))
         assertFalse(unsaved())
-        assertEquals(listOf(3, 6, 9).map(::secondsOf), ICanWearHistoryNatives.rows.toList())
-        assertEquals(9, get("persistedCoveredSequence"))
+        assertEquals(listOf(123, 126, 129).map(::secondsOf), ICanWearHistoryNatives.rows.toList())
+        assertEquals(129, get("persistedCoveredSequence"))
     }
 
     @Test fun anAcceptedBatchIsWrittenOnceAndCounted() {
-        transfer(3, 6, 9)
+        transfer(123, 126, 129)
         assertFalse(unsaved())
         assertEquals(3, get("glucoseHistoryImportedRecordCount"))
         assertEquals(3, ICanWearHistoryNatives.calls)
     }
 
+    @Test fun warmupRecordsAreHeldWhileTheRestOfTheBatchIsStored() {
+        transfer(3, 60, 119, 120, 123)
+        assertFalse(unsaved())
+        assertEquals(listOf(120, 123).map(::secondsOf), ICanWearHistoryNatives.rows.toList())
+    }
+
     @Test fun recordsRefusedBeforeTheStoreRecoversAreNotLost() {
         ICanWearHistoryNatives.refuses = { ICanWearHistoryNatives.calls <= 2 }
-        transfer(3, 6, 9)
+        transfer(123, 126, 129)
         assertFalse(unsaved())
-        assertEquals(listOf(3, 6, 9).map(::secondsOf), ICanWearHistoryNatives.rows.sorted())
+        assertEquals(listOf(123, 126, 129).map(::secondsOf), ICanWearHistoryNatives.rows.sorted())
     }
 
     @Test fun aPartiallyRefusedNativeBatchKeepsTheMissingRecordForLocalRetry() {
-        ICanWearHistoryNatives.refuses = { it == secondsOf(6) }
-        transfer(3, 6, 9)
+        ICanWearHistoryNatives.refuses = { it == secondsOf(126) }
+        transfer(123, 126, 129)
         assertTrue(unsaved())
-        assertEquals(listOf(3, 9).map(::secondsOf), ICanWearHistoryNatives.rows.toList())
-        assertEquals(9, get("persistedCoveredSequence"))
+        assertEquals(listOf(123, 129).map(::secondsOf), ICanWearHistoryNatives.rows.toList())
+        assertEquals(129, get("persistedCoveredSequence"))
         ICanWearHistoryNatives.refuses = { false }
         shadowOf(handler.looper).idleFor(Duration.ofSeconds(31))
         assertFalse(unsaved())
-        assertEquals(listOf(3, 6, 9).map(::secondsOf), ICanWearHistoryNatives.rows.sorted())
+        assertEquals(listOf(123, 126, 129).map(::secondsOf), ICanWearHistoryNatives.rows.sorted())
     }
 
     @Test fun repeatedNativeRefusalStopsLocalRetriesAndLeavesLaterHistoryWritable() {
-        ICanWearHistoryNatives.refuses = { it == secondsOf(6) }
-        transfer(3, 6, 9)
+        ICanWearHistoryNatives.refuses = { it == secondsOf(126) }
+        transfer(123, 126, 129)
         assertTrue(unsaved())
         shadowOf(handler.looper).idleFor(Duration.ofSeconds(31))
         assertTrue(unsaved())
         shadowOf(handler.looper).idleFor(Duration.ofSeconds(61))
         assertFalse(unsaved())
-        assertTrue(6 in (get("missingHistory") as Map<*, *>))
-        assertEquals(listOf(3, 9).map(::secondsOf), ICanWearHistoryNatives.rows.toList())
+        assertTrue(126 in (get("missingHistory") as Map<*, *>))
+        assertEquals(listOf(123, 129).map(::secondsOf), ICanWearHistoryNatives.rows.toList())
         val calls = ICanWearHistoryNatives.calls
         shadowOf(handler.looper).idleFor(Duration.ofMinutes(10))
         assertEquals(calls, ICanWearHistoryNatives.calls)
-        transfer(12, 15)
+        transfer(132, 135)
         assertFalse(unsaved())
-        assertEquals(listOf(3, 9, 12, 15).map(::secondsOf), ICanWearHistoryNatives.rows.toList())
+        assertEquals(listOf(123, 129, 132, 135).map(::secondsOf), ICanWearHistoryNatives.rows.toList())
     }
 
     @Test fun storedNativeReadingsExposeAnInteriorGapAfterRestart() {
@@ -158,10 +164,10 @@ class ICanHealthWearHistoryTests {
     @Test fun aPendingTimezoneRepairLeavesTheReadingsAroundTheBatchAlone() {
         prefs().edit().remove(ICanHealthConstants.PREF_HISTORY_TZ_REPAIR_PREFIX + sensor).commit()
         set("historyTzRepairLoadedSensorId", null)
-        val older = secondsOf(-60)
-        val newer = secondsOf(100)
+        val older = secondsOf(60)
+        val newer = secondsOf(220)
         ICanWearHistoryNatives.rows += listOf(older, newer)
-        val sequences = (1..30).map { it * 3 }.toIntArray()
+        val sequences = (1..30).map { 120 + it * 3 }.toIntArray()
         transfer(*sequences)
         assertEquals(0, ICanWearHistoryNatives.rebases)
         assertEquals(listOf(older) + sequences.map(::secondsOf) + newer, ICanWearHistoryNatives.rows.sorted())
@@ -175,9 +181,9 @@ class ICanHealthWearHistoryTests {
         ICanWearHistoryNatives.startMs = startMs - Duration.ofDays(20).toMillis()
         val older = secondsOf(-600)
         ICanWearHistoryNatives.rows += older
-        transfer(3, 6, 9)
+        transfer(123, 126, 129)
         assertEquals(0, ICanWearHistoryNatives.rebases)
-        assertEquals(listOf(older) + listOf(3, 6, 9).map(::secondsOf), ICanWearHistoryNatives.rows.sorted())
+        assertEquals(listOf(older) + listOf(123, 126, 129).map(::secondsOf), ICanWearHistoryNatives.rows.sorted())
     }
 
     @Test fun liveWritePastDay15DoesNotClearHistoryThroughAShortAlias() {
