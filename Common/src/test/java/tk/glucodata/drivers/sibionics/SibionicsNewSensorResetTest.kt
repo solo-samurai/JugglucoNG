@@ -117,6 +117,34 @@ class SibionicsNewSensorResetTest {
         assertEquals(0, resets())
     }
 
+    @Test
+    fun aLeftoverCardFromAProbesBoxTakesNobodysTransmitter() {
+        SibionicsRegistry.removeSensor(app, sensor)
+        val card = SibionicsRegistry.ensureSensorRecord(
+            context = app,
+            rawInput = "\u001D0106972831641476112602081727080710LT46260201C\u001D21EU2VCZUQPSHD5Q",
+            address = null,
+            displayName = null,
+            variant = SibionicsConstants.Variant.SIBIONICS2,
+            variantIsUserChoice = true,
+        )
+        SibionicsRegistry.requestNewSensorReset(app, card.sensorId)
+        driver = SibionicsBleManager(card.sensorId, 0L)
+        driver.restoreFromPersistence(app)
+        assertFalse(driver.matchDeviceName("P225043JMV", "AA:BB:CC:DD:EE:FF"))
+    }
+
+    @Test
+    fun aCardWaitingForItsNamedTransmitterStillFindsIt() {
+        SibionicsRegistry.removeSensor(app, sensor)
+        val card = SibionicsRegistry.addSibionics2(app, "P225043JMV", null, "EU2VCZUQPSHD5Q", newSensor = true)
+        assertEquals("", card.address)
+        driver = SibionicsBleManager(card.sensorId, 0L)
+        driver.restoreFromPersistence(app)
+        assertFalse(driver.matchDeviceName("P225044KTX", "AA:BB:CC:DD:EE:00"))
+        assertTrue(driver.matchDeviceName("P225043JMV", "AA:BB:CC:DD:EE:FF"))
+    }
+
     private fun resets() = RecordingGatt.writes.count { it == reset }
 
     private fun link() {

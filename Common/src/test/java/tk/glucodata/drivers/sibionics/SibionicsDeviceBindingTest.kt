@@ -356,11 +356,36 @@ class SibionicsDeviceBindingTest {
     }
 
     @Test
-    fun soleUnboundSibionics2RecordCanClaimObservedTransmitter() {
+    fun aRecordWithoutATransmitterNameClaimsNone() {
+        for (bleName in listOf("", "LT46260201C", "P2250671014ATR89")) {
+            val card = sensor.copy(bleName = bleName)
+            assertFalse(
+                bleName,
+                SibionicsRegistry.canClaimUnboundSibionics2Device(
+                    record = card,
+                    records = listOf(card),
+                    deviceName = "P225043JMV",
+                    address = "D8:C7:F9:69:D8:35",
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun soleUnboundSibionics2RecordClaimsOnlyTheTransmitterNamedInSetup() {
+        val named = sensor.copy(bleName = "P225043JMV")
+        assertFalse(
+            SibionicsRegistry.canClaimUnboundSibionics2Device(
+                record = named,
+                records = listOf(named),
+                deviceName = "P225044KMV",
+                address = "D8:C7:F9:69:D8:36",
+            ),
+        )
         assertTrue(
             SibionicsRegistry.canClaimUnboundSibionics2Device(
-                record = sensor,
-                records = listOf(sensor),
+                record = named,
+                records = listOf(named),
                 deviceName = "P225043JMV",
                 address = "C7:C7:F9:69:D8:35",
             ),
@@ -370,10 +395,11 @@ class SibionicsDeviceBindingTest {
     @Test
     fun ambiguousUnboundRecordsCannotClaimTransmitter() {
         val other = sensor.copy(sensorId = "SIBI:OTHER", displayName = "OTHER")
+        val named = sensor.copy(bleName = "P225043JMV")
         assertFalse(
             SibionicsRegistry.canClaimUnboundSibionics2Device(
-                record = sensor,
-                records = listOf(sensor, other),
+                record = named,
+                records = listOf(named, other),
                 deviceName = "P225043JMV",
                 address = "C7:C7:F9:69:D8:35",
             ),
@@ -382,6 +408,7 @@ class SibionicsDeviceBindingTest {
 
     @Test
     fun addressAlreadyOwnedByAnotherRecordCannotBeClaimed() {
+        val named = sensor.copy(bleName = "P225043JMV")
         val bound = sensor.copy(
             sensorId = "SIBI:BOUND",
             displayName = "BOUND",
@@ -389,8 +416,8 @@ class SibionicsDeviceBindingTest {
         )
         assertFalse(
             SibionicsRegistry.canClaimUnboundSibionics2Device(
-                record = sensor,
-                records = listOf(sensor, bound),
+                record = named,
+                records = listOf(named, bound),
                 deviceName = "P225043JMV",
                 address = "C7:C7:F9:69:D8:35",
             ),

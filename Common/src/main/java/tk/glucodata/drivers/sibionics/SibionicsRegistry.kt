@@ -574,8 +574,9 @@ object SibionicsRegistry {
     ): Boolean {
         if (record.variant != SibionicsConstants.Variant.SIBIONICS2 || record.address.isNotBlank()) return false
         if (!SibionicsConstants.isSibionics2TransmitterName(deviceName)) return false
-        // Setup named the transmitter: another one nearby is not it.
-        if (SibionicsProbeLabel.isTransmitterName(record.bleName) &&
+        // Only the transmitter named in setup. A card made from a probe's box alone names none, and
+        // taking whichever is in range could reset the one on somebody else's running sensor.
+        if (!SibionicsProbeLabel.isTransmitterName(record.bleName) ||
             !record.bleName.equals(SibionicsConstants.normalizeBleName(deviceName), ignoreCase = true)
         ) return false
         val normalizedAddress = SibionicsConstants.normalizeBleAddress(address) ?: return false
