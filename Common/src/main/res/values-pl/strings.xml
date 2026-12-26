@@ -3391,7 +3391,8 @@
     <string name="restricted_handover_off">Automatyczne przejęcie czujnika jest wyłączone. Włącz je, aby nowy czujnik przejął pomiary, gdy stary się skończy.</string>
     <string name="restricted_turn_on_handover">Włącz przejęcie</string>
     <string name="restricted_allow_journal">Wpisy dziennika</string>
-    <string name="restricted_allow_journal_desc">Dodawanie i edycja insuliny, posiłków i notatek</string>
+    <string name="restricted_allow_journal_desc">Dodawanie, edycja i usuwanie insuliny, posiłków i notatek</string>
+    <string name="journal_delete_entry_title">Usunąć ten wpis?</string>
     <string name="restricted_allow_calibration_desc">Dodawanie i edycja kalibracji</string>
     <string name="restricted_allow_alarm_stop">Wyłączanie alarmów</string>
     <string name="restricted_allow_alarm_stop_desc">Gdy wyłączone, alarmy można tylko drzemać</string>

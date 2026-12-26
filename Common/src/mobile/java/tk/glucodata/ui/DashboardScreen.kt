@@ -1114,7 +1114,7 @@ fun DashboardScreen(
                 }
             },
             onDelete = { entryId ->
-                journalGuard.delete {
+                journalGuard.delete(request.existingEntry) {
                     viewModel.deleteJournalEntry(entryId)
                     journalEditorRequest = null
                     clearJournalAction()
@@ -1122,6 +1122,7 @@ fun DashboardScreen(
             },
             sensorSerialProvider = { sensorName.ifBlank { null } }
         )
+        journalGuard.DeleteQuestion()
     }
 
     // Undo snackbars are shown from the app root (UndoSnackbar), above the navigation bar.

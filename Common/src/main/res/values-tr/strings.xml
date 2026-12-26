@@ -3363,7 +3363,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="restricted_handover_off">Otomatik sensör devri kapalı. Eski sensör bitince yenisinin devralması için açın.</string>
     <string name="restricted_turn_on_handover">Devri aç</string>
     <string name="restricted_allow_journal">Günlük kayıtları</string>
-    <string name="restricted_allow_journal_desc">İnsülin, öğün ve not ekle ve düzenle</string>
+    <string name="restricted_allow_journal_desc">İnsülin, öğün ve not ekle, düzenle ve sil</string>
+    <string name="journal_delete_entry_title">Bu kayıt silinsin mi?</string>
     <string name="restricted_allow_calibration_desc">Kalibrasyon ekle ve düzenle</string>
     <string name="restricted_allow_alarm_stop">Alarmları durdurma</string>
     <string name="restricted_allow_alarm_stop_desc">Kapalıyken alarmlar yalnızca ertelenebilir</string>

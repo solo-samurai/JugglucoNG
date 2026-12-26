@@ -3427,7 +3427,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="restricted_handover_off">Автоматическая смена датчика выключена. Включите её, чтобы новый датчик заменил старый, когда тот закончится.</string>
     <string name="restricted_turn_on_handover">Включить смену</string>
     <string name="restricted_allow_journal">Записи дневника</string>
-    <string name="restricted_allow_journal_desc">Добавлять и изменять инсулин, еду и заметки</string>
+    <string name="restricted_allow_journal_desc">Добавлять, изменять и удалять инсулин, еду и заметки</string>
+    <string name="journal_delete_entry_title">Удалить эту запись?</string>
     <string name="restricted_allow_calibration_desc">Добавлять и изменять калибровки</string>
     <string name="restricted_allow_alarm_stop">Остановка сигналов</string>
     <string name="restricted_allow_alarm_stop_desc">Если выключено, сигналы можно только отложить</string>

@@ -3378,7 +3378,8 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="restricted_handover_off">Automatische sensoroverdracht staat uit. Zet hem aan zodat de nieuwe sensor het overneemt als de oude afloopt.</string>
     <string name="restricted_turn_on_handover">Overdracht aanzetten</string>
     <string name="restricted_allow_journal">Dagboekitems</string>
-    <string name="restricted_allow_journal_desc">Insuline, maaltijden en notities toevoegen en bewerken</string>
+    <string name="restricted_allow_journal_desc">Insuline, maaltijden en notities toevoegen, bewerken en verwijderen</string>
+    <string name="journal_delete_entry_title">Deze invoer verwijderen?</string>
     <string name="restricted_allow_calibration_desc">Kalibraties toevoegen en bewerken</string>
     <string name="restricted_allow_alarm_stop">Alarmen stoppen</string>
     <string name="restricted_allow_alarm_stop_desc">Indien uit, kunnen alarmen alleen worden gesluimerd</string>

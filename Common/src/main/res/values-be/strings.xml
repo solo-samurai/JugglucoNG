@@ -3423,7 +3423,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="restricted_handover_off">Аўтаматычная змена датчыка выключана. Уключыце яе, каб новы датчык замяніў стары, калі той скончыцца.</string>
     <string name="restricted_turn_on_handover">Уключыць змену</string>
     <string name="restricted_allow_journal">Запісы дзённіка</string>
-    <string name="restricted_allow_journal_desc">Дадаваць і змяняць інсулін, ежу і нататкі</string>
+    <string name="restricted_allow_journal_desc">Дадаваць, змяняць і выдаляць інсулін, ежу і нататкі</string>
+    <string name="journal_delete_entry_title">Выдаліць гэты запіс?</string>
     <string name="restricted_allow_calibration_desc">Дадаваць і змяняць каліброўкі</string>
     <string name="restricted_allow_alarm_stop">Спыненне сігналаў</string>
     <string name="restricted_allow_alarm_stop_desc">Калі выключана, сігналы можна толькі адкласці</string>

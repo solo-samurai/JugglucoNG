@@ -3428,7 +3428,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="restricted_handover_off">Автоматична зміна сенсора вимкнена. Увімкніть її, щоб новий сенсор замінив старий, коли той закінчиться.</string>
     <string name="restricted_turn_on_handover">Увімкнути зміну</string>
     <string name="restricted_allow_journal">Записи щоденника</string>
-    <string name="restricted_allow_journal_desc">Додавати й змінювати інсулін, їжу та нотатки</string>
+    <string name="restricted_allow_journal_desc">Додавати, змінювати й видаляти інсулін, їжу та нотатки</string>
+    <string name="journal_delete_entry_title">Видалити цей запис?</string>
     <string name="restricted_allow_calibration_desc">Додавати й змінювати калібрування</string>
     <string name="restricted_allow_alarm_stop">Зупинка сигналів</string>
     <string name="restricted_allow_alarm_stop_desc">Якщо вимкнено, сигнали можна лише відкласти</string>

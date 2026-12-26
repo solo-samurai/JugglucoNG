@@ -3344,7 +3344,8 @@
     <string name="restricted_handover_off">自动传感器切换已关闭。开启后，旧传感器结束时由新传感器接替。</string>
     <string name="restricted_turn_on_handover">开启交接</string>
     <string name="restricted_allow_journal">日志记录</string>
-    <string name="restricted_allow_journal_desc">添加和编辑胰岛素、餐食和备注</string>
+    <string name="restricted_allow_journal_desc">添加、编辑和删除胰岛素、餐食和备注</string>
+    <string name="journal_delete_entry_title">删除此条目？</string>
     <string name="restricted_allow_calibration_desc">添加和编辑校准</string>
     <string name="restricted_allow_alarm_stop">停止警报</string>
     <string name="restricted_allow_alarm_stop_desc">关闭时，警报只能稍后提醒</string>

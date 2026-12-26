@@ -170,4 +170,28 @@ class RestrictedModeRoutesTests {
             )
         )
     }
+
+    @Test fun deletingAnEntryFollowsTheJournalAndCalibrationSwitches() {
+        fun step(config: RestrictedModeConfig, touchesCalibration: Boolean, unlocked: Boolean = false) =
+            journalDeleteStep(RestrictedModeState(config, unlocked), touchesCalibration)
+        val everyday = RestrictedModeConfig(enabled = true)
+
+        assertEquals(JournalDeleteStep.ASK, step(everyday, touchesCalibration = false))
+        assertEquals(JournalDeleteStep.FULL_MODE, step(everyday, touchesCalibration = true))
+        assertEquals(JournalDeleteStep.ASK, step(open, touchesCalibration = true))
+        assertEquals(JournalDeleteStep.FULL_MODE, step(closed, touchesCalibration = false))
+        for (touches in listOf(false, true)) {
+            assertEquals(JournalDeleteStep.DELETE, step(closed, touches, unlocked = true))
+            assertEquals(JournalDeleteStep.DELETE, step(RestrictedModeConfig(enabled = false), touches))
+        }
+    }
+
+    @Test fun deletingAMeterCalibrationPointCountsAsTouchingCalibration() {
+        fun touches(source: JournalEntrySource) = journalSaveTouchesCalibration(
+            existingType = JournalEntryType.FINGERSTICK, existingSource = source, savedTypes = emptyList(),
+            calibrateFromJournal = false, autoMeterCalibration = true,
+        )
+        assertTrue(touches(JournalEntrySource.METER))
+        assertFalse(touches(JournalEntrySource.MANUAL))
+    }
 }

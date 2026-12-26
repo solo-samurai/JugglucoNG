@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * What a restricted phone may still do. Everything not listed here — other settings, data
  * clearing, sensor resets, advanced sensor controls — is closed while restricted.
  *
+ * [allowJournal] covers deleting a journal entry too; readings and history stay closed.
+ *
  * [allowAlarmSettings], [allowVoiceSettings] and [allowDisplaySettings] open those settings
  * screens. Opening the alarm settings includes turning alarms off, whatever
  * [allowAlarmStop] says about stopping one that is ringing.

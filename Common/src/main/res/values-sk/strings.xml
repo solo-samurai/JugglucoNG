@@ -3553,7 +3553,8 @@ Stlačením OK sa v tomto telefóne vytvorí pripojenie a zobrazí sa QR kód, k
     <string name="restricted_handover_off">Automatické odovzdanie senzora je vypnuté. Zapnite ho, aby nový senzor prebral úlohu, keď starý skončí.</string>
     <string name="restricted_turn_on_handover">Zapnúť odovzdanie</string>
     <string name="restricted_allow_journal">Záznamy v denníku</string>
-    <string name="restricted_allow_journal_desc">Pridávať a upravovať inzulín, jedlá a poznámky</string>
+    <string name="restricted_allow_journal_desc">Pridávať, upravovať a odstraňovať inzulín, jedlá a poznámky</string>
+    <string name="journal_delete_entry_title">Odstrániť tento záznam?</string>
     <string name="restricted_allow_calibration_desc">Pridávať a upravovať kalibrácie</string>
     <string name="restricted_allow_alarm_stop">Zastavovať alarmy</string>
     <string name="restricted_allow_alarm_stop_desc">Keď je vypnuté, alarmy možno len odložiť</string>

@@ -361,13 +361,14 @@ private fun HistoryRoute(
                 }
             },
             onDelete = { entryId ->
-                journalGuard.delete {
+                journalGuard.delete(request.existingEntry) {
                     dashboardViewModel.deleteJournalEntry(entryId)
                     journalEditorRequest = null
                 }
             },
             sensorSerialProvider = { sensorName.ifBlank { null } }
         )
+        journalGuard.DeleteQuestion()
     }
 }
 
@@ -571,13 +572,14 @@ private fun JournalRoute(
                 }
             },
             onDelete = { entryId ->
-                journalGuard.delete {
+                journalGuard.delete(request.existingEntry) {
                     dashboardViewModel.deleteJournalEntry(entryId)
                     journalEditorRequest = null
                 }
             },
             sensorSerialProvider = { sensorName.ifBlank { null } }
         )
+        journalGuard.DeleteQuestion()
     }
 }
 

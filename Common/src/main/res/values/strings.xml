@@ -3708,7 +3708,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="restricted_handover_off">Automatic sensor handover is off. Turn it on so the new sensor takes over when the old one ends.</string>
     <string name="restricted_turn_on_handover">Turn on handover</string>
     <string name="restricted_allow_journal">Journal entries</string>
-    <string name="restricted_allow_journal_desc">Add and edit insulin, meals and notes</string>
+    <string name="restricted_allow_journal_desc">Add, edit and delete insulin, meals and notes</string>
+    <string name="journal_delete_entry_title">Delete this entry?</string>
     <string name="restricted_allow_calibration_desc">Add and edit calibrations</string>
     <string name="restricted_allow_alarm_stop">Stop alarms</string>
     <string name="restricted_allow_alarm_stop_desc">When off, alarms can only be snoozed</string>

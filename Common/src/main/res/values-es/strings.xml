@@ -3572,7 +3572,8 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="restricted_handover_off">La entrega automática del sensor está desactivada. Actívala para que el nuevo sensor tome el control cuando el antiguo termina.</string>
      <string name="restricted_turn_on_handover">Activar entrega</string>
      <string name="restricted_allow_journal">Entradas del diario</string>
-     <string name="restricted_allow_journal_desc">Añadir y editar insulina, comidas y notas</string>
+     <string name="restricted_allow_journal_desc">Añadir, editar y eliminar insulina, comidas y notas</string>
+     <string name="journal_delete_entry_title">¿Eliminar esta entrada?</string>
      <string name="restricted_allow_calibration_desc">Añadir y editar calibraciones</string>
      <string name="restricted_allow_alarm_stop">Detener alarmas</string>
      <string name="restricted_allow_alarm_stop_desc">Si está desactivado, las alarmas solo pueden posponerse</string>

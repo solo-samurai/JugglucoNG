@@ -3327,7 +3327,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="restricted_handover_off">Il passaggio automatico del sensore è disattivato. Attivalo perché il nuovo sensore subentri quando il vecchio finisce.</string>
     <string name="restricted_turn_on_handover">Attiva il passaggio</string>
     <string name="restricted_allow_journal">Voci del diario</string>
-    <string name="restricted_allow_journal_desc">Aggiungi e modifica insulina, pasti e note</string>
+    <string name="restricted_allow_journal_desc">Aggiungi, modifica ed elimina insulina, pasti e note</string>
+    <string name="journal_delete_entry_title">Eliminare questa voce?</string>
     <string name="restricted_allow_calibration_desc">Aggiungi e modifica calibrazioni</string>
     <string name="restricted_allow_alarm_stop">Fermare gli allarmi</string>
     <string name="restricted_allow_alarm_stop_desc">Quando è disattivato, gli allarmi possono solo essere posticipati</string>

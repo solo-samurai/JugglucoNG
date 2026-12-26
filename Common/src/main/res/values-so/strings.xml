@@ -3522,7 +3522,8 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="restricted_handover_off">Wareejinta tooska ah ee dareemaha waa dansan tahay. Shid si dareemaha cusub ula wareego marka kii hore dhammaado.</string>
     <string name="restricted_turn_on_handover">Shid wareejinta</string>
     <string name="restricted_allow_journal">Qoraallada joornaalka</string>
-    <string name="restricted_allow_journal_desc">Ku dar oo wax ka beddel insulin, cunto iyo qoraallo</string>
+    <string name="restricted_allow_journal_desc">Ku dar, wax ka beddel oo tirtir insulin, cunto iyo qoraallo</string>
+    <string name="journal_delete_entry_title">Ma tirtirtaa qoraalkan?</string>
     <string name="restricted_allow_calibration_desc">Ku dar oo wax ka beddel cabbir-hagaajinta</string>
     <string name="restricted_allow_alarm_stop">Jooji alaarmiyada</string>
     <string name="restricted_allow_alarm_stop_desc">Marka la damiyo, alaarmiyada waa la dib u dhigi karaa oo keliya</string>

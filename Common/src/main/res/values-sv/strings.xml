@@ -3336,7 +3336,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="restricted_handover_off">Automatiskt sensorbyte är av. Slå på det så att den nya sensorn tar över när den gamla tar slut.</string>
     <string name="restricted_turn_on_handover">Slå på sensorbyte</string>
     <string name="restricted_allow_journal">Dagboksposter</string>
-    <string name="restricted_allow_journal_desc">Lägg till och ändra insulin, måltider och anteckningar</string>
+    <string name="restricted_allow_journal_desc">Lägg till, ändra och ta bort insulin, måltider och anteckningar</string>
+    <string name="journal_delete_entry_title">Ta bort den här posten?</string>
     <string name="restricted_allow_calibration_desc">Lägg till och ändra kalibreringar</string>
     <string name="restricted_allow_alarm_stop">Stoppa larm</string>
     <string name="restricted_allow_alarm_stop_desc">När den är avstängd kan larm bara snoozas</string>

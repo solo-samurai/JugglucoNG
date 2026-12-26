@@ -3338,7 +3338,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="restricted_handover_off">A troca automática de sensor está desativada. Ative-a para o sensor novo assumir quando o antigo terminar.</string>
     <string name="restricted_turn_on_handover">Ativar a troca</string>
     <string name="restricted_allow_journal">Entradas do diário</string>
-    <string name="restricted_allow_journal_desc">Adicionar e editar insulina, refeições e notas</string>
+    <string name="restricted_allow_journal_desc">Adicionar, editar e eliminar insulina, refeições e notas</string>
+    <string name="journal_delete_entry_title">Eliminar esta entrada?</string>
     <string name="restricted_allow_calibration_desc">Adicionar e editar calibrações</string>
     <string name="restricted_allow_alarm_stop">Parar alarmes</string>
     <string name="restricted_allow_alarm_stop_desc">Desativado: os alarmes só podem ser adiados</string>

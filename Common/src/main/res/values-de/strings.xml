@@ -3450,7 +3450,8 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="restricted_handover_off">Automatische Sensorübergabe ist aus. Schalte sie ein, damit der neue Sensor übernimmt, wenn der alte endet.</string>
     <string name="restricted_turn_on_handover">Übergabe einschalten</string>
     <string name="restricted_allow_journal">Tagebucheinträge</string>
-    <string name="restricted_allow_journal_desc">Insulin, Mahlzeiten und Notizen hinzufügen und bearbeiten</string>
+    <string name="restricted_allow_journal_desc">Insulin, Mahlzeiten und Notizen hinzufügen, bearbeiten und löschen</string>
+    <string name="journal_delete_entry_title">Diesen Eintrag löschen?</string>
     <string name="restricted_allow_calibration_desc">Kalibrierungen hinzufügen und bearbeiten</string>
     <string name="restricted_allow_alarm_stop">Alarme beenden</string>
     <string name="restricted_allow_alarm_stop_desc">Wenn aus, können Alarme nur schlummern</string>

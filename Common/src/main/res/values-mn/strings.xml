@@ -3438,7 +3438,8 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="restricted_handover_off">Мэдрэгчийн автомат шилжүүлэг унтраалттай. Хуучин мэдрэгч дуусахад шинэ нь үргэлжлүүлэхийн тулд асаана уу.</string>
     <string name="restricted_turn_on_handover">Шилжүүлгийг асаах</string>
     <string name="restricted_allow_journal">Тэмдэглэлийн бичлэг</string>
-    <string name="restricted_allow_journal_desc">Инсулин, хоол, тэмдэглэл нэмэх, засах</string>
+    <string name="restricted_allow_journal_desc">Инсулин, хоол, тэмдэглэл нэмэх, засах, устгах</string>
+    <string name="journal_delete_entry_title">Энэ бичлэгийг устгах уу?</string>
     <string name="restricted_allow_calibration_desc">Шалгалт тохируулга нэмэх, засах</string>
     <string name="restricted_allow_alarm_stop">Дохиог зогсоох</string>
     <string name="restricted_allow_alarm_stop_desc">Унтраалттай үед дохиог зөвхөн хойшлуулж болно</string>

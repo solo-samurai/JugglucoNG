@@ -3406,7 +3406,8 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="restricted_handover_off">Az automatikus szenzorátadás ki van kapcsolva. Kapcsold be, hogy az új szenzor átvegye a mérést, amikor a régi lejár.</string>
     <string name="restricted_turn_on_handover">Átadás bekapcsolása</string>
     <string name="restricted_allow_journal">Naplóbejegyzések</string>
-    <string name="restricted_allow_journal_desc">Inzulin, étkezések és jegyzetek hozzáadása és szerkesztése</string>
+    <string name="restricted_allow_journal_desc">Inzulin, étkezések és jegyzetek hozzáadása, szerkesztése és törlése</string>
+    <string name="journal_delete_entry_title">Törli ezt a bejegyzést?</string>
     <string name="restricted_allow_calibration_desc">Kalibrációk hozzáadása és szerkesztése</string>
     <string name="restricted_allow_alarm_stop">Riasztások leállítása</string>
     <string name="restricted_allow_alarm_stop_desc">Kikapcsolva a riasztások csak szundíthatók</string>
