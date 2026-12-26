@@ -4175,6 +4175,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sibionics_new_sensor_desc">Choose Yes if you just put a new sensor on this transmitter. The transmitter starts a new session: the sensor warms up again and its 15 days count from now. Choose No if this sensor is already being worn.</string>
     <string name="sibionics_new_sensor_yes">Yes, new sensor</string>
     <string name="sibionics_new_sensor_no">No</string>
+    <string name="sibionics2_scan_new_sensor">Scan the code on the probe\'s box, then select your transmitter below.</string>
+    <string name="sibionics2_scan_probe_done">Probe scanned. Now select your transmitter below.</string>
+    <string name="sibionics2_scan_transmitter_done">Transmitter %1$s selected. Now scan the code on the probe\'s box.</string>
+    <string name="sibionics2_scan_ready">Probe scanned and transmitter %1$s selected.</string>
+    <string name="sibionics2_probe_code_unreadable">This is not the code of a Sibionics 2 probe. Scan the code on the probe\'s box.</string>
+    <string name="sibionics2_transmitter_not_probe">This is the transmitter\'s code. Scan the code on the probe\'s box.</string>
+    <string name="sibionics2_probe_serial_desc">Type the serial number printed on the probe\'s box. It usually starts with P. Check every character: one wrong digit can make all readings wrong.</string>
+    <string name="sibionics2_probe_serial_invalid">Check the serial number. It does not match a Sibionics 2 probe.</string>
+    <string name="sibionics2_scan_probe_box">Scan probe box</string>
+    <string name="sibionics2_scan_probe_box_desc">The probe\'s box was not scanned, so readings can be too high or too low. Scan the code on the box of the probe being worn. This sensor\'s past readings are recalculated.</string>
     <string name="sibionics_resetting_transmitter">Resetting transmitter…</string>
     <string name="sibionics_resetting_transmitter_desc">Resetting transmitter. This can take a minute or two.</string>
     <string name="sibionics_transmitter_first_seen">Transmitter first seen</string>

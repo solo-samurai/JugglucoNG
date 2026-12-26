@@ -22,6 +22,7 @@ import tk.glucodata.ui.components.AppTopBar
 import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.components.StyledSwitch
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +52,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tk.glucodata.drivers.sibionics.SibionicsConstants
+import tk.glucodata.drivers.sibionics.SibionicsProbeLabel
+import tk.glucodata.drivers.sibionics.SibionicsProbeScan
 import tk.glucodata.drivers.sibionics.SibionicsRegistry
 import tk.glucodata.ui.symbols.Symbols
 
@@ -548,6 +551,25 @@ fun SibionicsSetupWizard(
                 SibionicsSetupStep.SCAN_SENSOR -> ScanSensorStep(
                     compact = ui.compact,
                     selectedType = selectedType,
+                    newSensor = newSensor,
+                    onSibionics2Entry = { transmitter, address, probeCode ->
+                        val record = SibionicsRegistry.addSibionics2(
+                            context = context.applicationContext,
+                            transmitterName = transmitter,
+                            address = address,
+                            probeCode = probeCode,
+                            newSensor = newSensor,
+                        )
+                        sensorName = record.displayName
+                        currentStep = SibionicsSetupStep.CONNECTING
+                        tk.glucodata.Applic.Toaster(
+                            tk.glucodata.Applic.app.getString(R.string.sibionics_managed_sensor_added, record.displayName)
+                        )
+                        scope.launch {
+                            kotlinx.coroutines.delay(1500)
+                            onComplete()
+                        }
+                    },
                     onManagedEntry = { raw, device ->
                         val record = SibionicsRegistry.addSensorAndStart(
                             context = context.applicationContext,
@@ -600,11 +622,79 @@ fun SibionicsSetupWizard(
 }
 
 @Composable
+private fun sibionics2Instruction(newSensor: Boolean, probeScanned: Boolean, transmitter: String?): String = when {
+    probeScanned && transmitter != null -> stringResource(R.string.sibionics2_scan_ready, transmitter)
+    probeScanned -> stringResource(R.string.sibionics2_scan_probe_done)
+    !newSensor -> stringResource(R.string.scan_sensor_instruction_sibionics2)
+    transmitter != null -> stringResource(R.string.sibionics2_scan_transmitter_done, transmitter)
+    else -> stringResource(R.string.sibionics2_scan_new_sensor)
+}
+
+/** The probe's serial typed from its box, for a label the camera cannot read. */
+@Composable
+internal fun SibionicsProbeSerialDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var serial by rememberSaveable { mutableStateOf("") }
+    val code = SibionicsProbeLabel.readTyped(serial)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.enter_code_manually)) },
+        text = { SibionicsProbeSerialField(serial, onSerialChange = { serial = it }) },
+        confirmButton = {
+            TextButton(
+                onClick = { code?.let(onConfirm) },
+                enabled = code != null,
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.TextButtonContentPadding,
+            ) { Text(stringResource(R.string.confirm)) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.TextButtonContentPadding,
+            ) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+internal fun SibionicsProbeSerialField(serial: String, onSerialChange: (String) -> Unit) {
+    val rejected = serial.length >= PROBE_SERIAL_LENGTH && SibionicsProbeLabel.readTyped(serial) == null
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            stringResource(R.string.sibionics2_probe_serial_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = serial,
+            onValueChange = { onSerialChange(it.uppercase().filter { c -> c.isLetterOrDigit() }) },
+            label = { Text(stringResource(R.string.serial_number_label)) },
+            supportingText = if (rejected) {
+                { Text(stringResource(R.string.sibionics2_probe_serial_invalid)) }
+            } else null,
+            singleLine = true,
+            isError = rejected,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private const val PROBE_SERIAL_LENGTH = 16
+
+@Composable
 fun ScanSensorStep(
     compact: Boolean,
     selectedType: SibionicsType,
     onManagedEntry: (String, BleDeviceScanner.SibionicsBleDevice?) -> Unit,
-    onBleDeviceEntry: (BleDeviceScanner.SibionicsBleDevice) -> Unit
+    onBleDeviceEntry: (BleDeviceScanner.SibionicsBleDevice) -> Unit,
+    newSensor: Boolean = false,
+    /** Sibionics 2: transmitter name, its address when seen on Bluetooth, and the probe's code. */
+    onSibionics2Entry: (String, String?, String?) -> Unit = { _, _, _ -> },
 ) {
     val contentPadding = if (compact) 12.dp else 16.dp
     val sectionGap = if (compact) 8.dp else 12.dp
@@ -617,6 +707,9 @@ fun ScanSensorStep(
     var bleProbeDevices by remember { mutableStateOf(listOf<BleDeviceScanner.SibionicsBleDevice>()) }
     var selectedBleAddress by remember { mutableStateOf<String?>(null) }
     var galleryDecodeInProgress by remember { mutableStateOf(false) }
+    val isSibionics2 = selectedType == SibionicsType.SIBIONICS2
+    var probeCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var scannedTransmitter by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val matchingBleDevices = remember(bleProbeDevices, selectedType) {
@@ -627,8 +720,41 @@ fun ScanSensorStep(
     }
     val sibionics2Label = stringResource(SibionicsType.SIBIONICS2.displayNameRes)
     val selectedTypeLabel = stringResource(selectedType.displayNameRes)
+    // Tapping the list is the later choice, so it wins over a transmitter code scanned before.
+    val transmitterName = selectedBleDevice?.name ?: scannedTransmitter
+    // Reads both codes in either order; only a sensor already worn is done after its transmitter.
+    val submitSibionics2Qr: (String) -> Boolean = { raw ->
+        when (val scan = SibionicsProbeLabel.readScan(raw)) {
+            is SibionicsProbeScan.Probe -> {
+                scanRejection = null
+                probeCode = scan.code
+                false
+            }
+            is SibionicsProbeScan.Transmitter -> {
+                scanRejection = null
+                val seen = matchingBleDevices.firstOrNull { it.name.equals(scan.bleName, ignoreCase = true) }
+                if (newSensor) {
+                    scannedTransmitter = scan.bleName
+                    selectedBleAddress = seen?.address
+                } else {
+                    onSibionics2Entry(scan.bleName, seen?.address, probeCode)
+                }
+                !newSensor
+            }
+            SibionicsProbeScan.NoSensitivity -> {
+                scanRejection = context.getString(R.string.sibionics2_probe_code_unreadable)
+                false
+            }
+            SibionicsProbeScan.NotSibionics -> {
+                scanRejection = context.getString(R.string.invalid_code_format)
+                false
+            }
+        }
+    }
     val submitManagedQr: (String) -> Boolean = { raw ->
-        if (selectedType.acceptsSetupQr(raw)) {
+        if (isSibionics2) {
+            submitSibionics2Qr(raw)
+        } else if (selectedType.acceptsSetupQr(raw)) {
             scanRejection = null
             onManagedEntry(raw, selectedBleDevice)
             true
@@ -701,7 +827,16 @@ fun ScanSensorStep(
         }
     }
 
-    if (showManualEntry) {
+    if (showManualEntry && isSibionics2) {
+        SibionicsProbeSerialDialog(
+            onDismiss = { showManualEntry = false },
+            onConfirm = { code ->
+                showManualEntry = false
+                scanRejection = null
+                probeCode = code
+            },
+        )
+    } else if (showManualEntry) {
         ManualSensorEntryDialog(
             type = selectedType,
             onDismiss = { showManualEntry = false },
@@ -741,8 +876,7 @@ fun ScanSensorStep(
                     // The split generation needs the transmitter connection code; the generic
                     // text sends the user to the sensor box, whose code is then rejected.
                     ?: when {
-                        selectedType == SibionicsType.SIBIONICS2 ->
-                            stringResource(R.string.scan_sensor_instruction_sibionics2)
+                        isSibionics2 -> sibionics2Instruction(newSensor, probeCode != null, transmitterName)
                         selectedType == SibionicsType.GS1PRO_CN ->
                             stringResource(R.string.scan_sensor_instruction_gs1procn)
                         !selectedType.codeSetup -> stringResource(R.string.scan_sensor_instruction_gs3cn)
@@ -827,11 +961,35 @@ fun ScanSensorStep(
                             .clip(RoundedCornerShape(if (compact) 12.dp else 16.dp))
                             .clickable {
                                 selectedBleAddress = if (selected) null else item.address
+                                scannedTransmitter = null
+                                scanRejection = null
                             },
                     )
                 }
 
-                if (selectedBleDevice != null) {
+                if (isSibionics2 && transmitterName != null) {
+                    Button(
+                        onClick = { onSibionics2Entry(transmitterName, selectedBleDevice?.address, probeCode) },
+                        // A new probe has its own sensitivity, so it is not added without its code.
+                        enabled = !newSensor || probeCode != null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = buttonHeight),
+                        shapes = ButtonDefaults.shapes(),
+                        contentPadding = ButtonDefaults.ContentPadding,
+                    ) {
+                        if (newSensor) {
+                            Text(stringResource(R.string.continue_action))
+                        } else {
+                            Icon(Symbols.BluetoothFilled, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "${stringResource(R.string.use_bluetooth)} · $transmitterName",
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                } else if (selectedBleDevice != null) {
                     Button(
                         onClick = { onBleDeviceEntry(selectedBleDevice) },
                         modifier = Modifier

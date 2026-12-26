@@ -31,7 +31,7 @@ internal object SibionicsObservationExport {
             ?.takeIf { it.isNotBlank() } ?: return null
         val sensitivity = SibionicsRegistry.loadAlgorithmSensitivityOverride(context, sensorId)
             ?: (if (variant == SibionicsConstants.Variant.SIBIONICS2) {
-                SibionicsProbeSensitivity.tryDecode(SibionicsRegistry.loadProbeCode(context, sensorId))
+                SibionicsProbeLabel.sensitivity(SibionicsRegistry.loadProbeCode(context, sensorId))
             } else null)
             ?: SibionicsSensitivity.tryDecode(shortCode)
             ?: return null

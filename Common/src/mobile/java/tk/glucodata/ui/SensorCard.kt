@@ -3354,6 +3354,11 @@ fun SensorCard(
             // Shown only when the driver can reset (GS1 Pro and GS3 CN cannot);
             // otherwise the button would do nothing.
             if (sensor.isSibionics) {
+                if (sensor.probeScanNeeded && !sensor.isCloneSource) SibionicsProbeScanAction(
+                    serial = sensor.serial,
+                    onProbeAttached = viewModel::refreshSensors,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
                 if (sensor.supportsHardwareReset) FilledTonalButton(
                     onClick = { showUnifiedResetDialog = true },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),

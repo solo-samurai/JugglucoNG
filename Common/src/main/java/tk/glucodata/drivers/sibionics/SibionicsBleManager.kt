@@ -1610,7 +1610,11 @@ class SibionicsBleManager(
             lastSeenMs = latestReadingTimeMs,
             isRehydrating = algorithmRehydrating,
             nowMs = System.currentTimeMillis(),
-        ) ?: return true
+        )
+        if (restartedAtMs == null) {
+            useScannedProbeForTrackedSession(samples)
+            return true
+        }
         Log.i(
             SibionicsConstants.TAG,
             "sensor session restarted: new start=$restartedAtMs previous start=$startTimeMs " +
@@ -1621,6 +1625,37 @@ class SibionicsBleManager(
         restartDownloadPending = true
         scheduleReconnect("new sensor session; downloading it from idx=0", BACKLOG_RECONNECT_DELAY_MS)
         return false
+    }
+
+    /**
+     * The number scanned in setup, once the session it was scanned for is the one tracked: the
+     * first page of a sensor new to this phone, or a session that began around the scan.
+     */
+    private fun useScannedProbeForTrackedSession(samples: List<SibionicsSessionPolicy.SessionSample>) {
+        val context = Applic.app ?: return
+        val scannedAtMs = SibionicsRegistry.pendingProbeScannedAtMs(context, SerialNumber) ?: return
+        val untracked = startTimeMs <= 0L && lastIndex <= 1
+        if (!untracked && !SibionicsSessionPolicy.belongsToScannedProbe(samples, scannedAtMs)) return
+        if (untracked) {
+            adoptScannedProbe()
+        } else if (SibionicsRegistry.adoptPendingProbe(context, SerialNumber)) {
+            sensitivityOverride = null
+            refreshProbeCalibration(context)
+        }
+    }
+
+    /** Only for a session with nothing calculated yet; see [refreshProbeCalibration] for the rest. */
+    private fun adoptScannedProbe() {
+        val context = Applic.app ?: return
+        if (!SibionicsRegistry.adoptPendingProbe(context, SerialNumber)) return
+        probeCode = SibionicsRegistry.loadProbeCode(context, SerialNumber)
+        automaticSensitivity = SibionicsSensitivity.sensitivityFor(shortCode, variant, probeCode)
+        sensitivityOverride = null
+        sensitivity = automaticSensitivity
+        synchronized(algorithmLock) {
+            algorithm.configure(shortCode, sensitivity, variant, algorithmSelection)
+        }
+        Log.i(SibionicsConstants.TAG, "new probe: sensitivity=$sensitivity serial=$SerialNumber")
     }
 
     /**
@@ -1653,6 +1688,13 @@ class SibionicsBleManager(
         }
         pendingResetCommand = false
         SibionicsRegistry.clearNewSensorReset(context, SerialNumber)
+        // The transmitter kept its old session, but the scanned probe is the one being worn.
+        if (answer == SibionicsSessionPolicy.NewSensorAnswer.GIVE_UP &&
+            SibionicsRegistry.adoptPendingProbe(context, SerialNumber)
+        ) {
+            sensitivityOverride = null
+            refreshProbeCalibration(context)
+        }
         publishStatus()
         return true
     }
@@ -2072,10 +2114,12 @@ class SibionicsBleManager(
             variantSnapshot != variant || shortCodeSnapshot != shortCode || sensitivitySnapshot != sensitivity
         ) return
 
-        val timestamps = LongArray(result.readings.size) { result.readings[it].sampleMs }
-        val values = FloatArray(result.readings.size) { result.readings[it].glucoseMgdl }
-        val raws = FloatArray(result.readings.size) { result.readings[it].rawMgdl }
-        if (!HistorySyncAccess.storeSensorHistoryBatchBlocking(SerialNumber, timestamps, values, raws)) {
+        // Warm-up samples rebuild the algorithm's state but are never stored or shown.
+        val settled = result.readings.filterNot { isWarmupIndex(it.index) }
+        val timestamps = LongArray(settled.size) { settled[it].sampleMs }
+        val values = FloatArray(settled.size) { settled[it].glucoseMgdl }
+        val raws = FloatArray(settled.size) { settled[it].rawMgdl }
+        if (settled.isNotEmpty() && !HistorySyncAccess.storeSensorHistoryBatchBlocking(SerialNumber, timestamps, values, raws)) {
             Log.w(SibionicsConstants.TAG, "local algorithm rebuild could not replace Room history")
             return
         }
@@ -2090,22 +2134,24 @@ class SibionicsBleManager(
             } else {
                 algorithm = result.context
                 val last = result.readings.last()
-                val previous = result.readings.getOrNull(result.readings.lastIndex - 1)
                 lastIndex = last.index + 1
                 lastLiveIndexSeen = last.index
                 lastLiveAlgorithmIndexSeen = last.index
                 algorithmRehydrating = false
                 rehydrationExpectedIndex = -1
                 rehydrationTargetIndex = 0
-                latestReadingTimeMs = last.sampleMs
-                latestGlucoseMgdl = last.glucoseMgdl
-                latestRawMgdl = last.rawMgdl
                 latestTemperatureC = last.temperatureC
                 latestImpedance = last.impedance
-                latestRateMgdlPerMin = previous?.let {
-                    val elapsedMinutes = (last.sampleMs - it.sampleMs) / 60_000f
-                    if (elapsedMinutes > 0f) (last.glucoseMgdl - it.glucoseMgdl) / elapsedMinutes else Float.NaN
-                } ?: Float.NaN
+                if (settled.isNotEmpty()) {
+                    val previous = settled.getOrNull(settled.lastIndex - 1)
+                    latestReadingTimeMs = last.sampleMs
+                    latestGlucoseMgdl = last.glucoseMgdl
+                    latestRawMgdl = last.rawMgdl
+                    latestRateMgdlPerMin = previous?.let {
+                        val elapsedMinutes = (last.sampleMs - it.sampleMs) / 60_000f
+                        if (elapsedMinutes > 0f) (last.glucoseMgdl - it.glucoseMgdl) / elapsedMinutes else Float.NaN
+                    } ?: Float.NaN
+                }
                 if (startTimeMs <= 0L) {
                     startTimeMs = last.sampleMs - last.index * SibionicsConstants.READING_INTERVAL_MS
                     Applic.app?.let { SibionicsRegistry.saveStartTimeMs(it, SerialNumber, startTimeMs) }
@@ -2126,7 +2172,7 @@ class SibionicsBleManager(
             synchronized(algorithmLock) {
                 SibionicsRegistry.saveAlgorithmCheckpoint(context, SerialNumber, lastIndex, algorithm.snapshot())
                 SibionicsRegistry.saveStartTimeMs(context, SerialNumber, startTimeMs)
-                SibionicsRegistry.saveLastReading(
+                if (settled.isNotEmpty()) SibionicsRegistry.saveLastReading(
                     context,
                     SerialNumber,
                     latestReadingTimeMs,
@@ -2140,15 +2186,15 @@ class SibionicsBleManager(
                 )
             }
         }
-        mirrorReadingsIntoNative(result.readings)
+        UiRefreshBus.requestStatusRefresh()
+        if (settled.isEmpty()) return
+        mirrorReadingsIntoNative(settled)
         // A rebuild replaces the values these intervals described, so the old
         // rows go before the new ones land; a stale band outliving its value
         // would be worse than no band at all.
-        result.readings.firstOrNull()?.let { first ->
-            tk.glucodata.GlucoseUncertaintyAccess.deleteForSensorAfter(SerialNumber, first.sampleMs - 1L)
-        }
-        storeUncertainty(result.readings)
-        val last = result.readings.last()
+        tk.glucodata.GlucoseUncertaintyAccess.deleteForSensorAfter(SerialNumber, settled.first().sampleMs - 1L)
+        storeUncertainty(settled)
+        val last = settled.last()
         HistorySyncAccess.storeCurrentReadingAsync(
             last.sampleMs,
             last.glucoseMgdl,
@@ -2157,7 +2203,6 @@ class SibionicsBleManager(
             SerialNumber,
         )
         UiRefreshBus.requestDataRefresh()
-        UiRefreshBus.requestStatusRefresh()
         Log.i(
             SibionicsConstants.TAG,
             "local algorithm rebuild committed samples=${result.readings.size} " +
@@ -2311,6 +2356,7 @@ class SibionicsBleManager(
         rebuildGeneration++
         synchronized(algorithmLock) { algorithm.reset() }
         sampleJournal?.clear()
+        adoptScannedProbe()
         lastIndex = 0
         lastIndexDirty = true
         algorithmStateDirty = true
@@ -2395,6 +2441,10 @@ class SibionicsBleManager(
                 }
                 continue
             }
+            if (isWarmupIndex(reading.index)) {
+                if (reading.live) holdWarmupReading(reading)
+                continue
+            }
             if (reading.live) {
                 live = reading
             } else if (reading.index != lastLiveIndexSeen) {
@@ -2417,6 +2467,24 @@ class SibionicsBleManager(
 
         live?.let { publishLiveReading(it) }
         UiRefreshBus.requestDataRefresh()
+    }
+
+    private fun isWarmupIndex(index: Int): Boolean =
+        SibionicsSessionPolicy.isWarmupIndex(index, variant.warmupMinutes)
+
+    /**
+     * Feejig: a warm-up sample proves the link and the sensor work, but its value has not
+     * settled. The algorithm has already taken it in, as it must from the first minute;
+     * nothing is stored, shown or alarmed on.
+     */
+    private fun holdWarmupReading(reading: EmittedReading) {
+        lastLiveIndexSeen = reading.index
+        latestTemperatureC = reading.temperatureC
+        latestImpedance = reading.impedance
+        noteLiveFrameWithoutReading(System.currentTimeMillis())
+        clearLinkNotice()
+        publishStatus()
+        Log.i(SibionicsConstants.TAG, "warm-up: holding live idx=${reading.index} of ${variant.warmupMinutes} min")
     }
 
     // Same native mirroring the Anytime driver does (AnytimeBleManager
@@ -2851,7 +2919,7 @@ class SibionicsBleManager(
         handler.post {
             val scannedProbe = SibionicsRegistry.loadProbeCode(context, SerialNumber)
             val decoded = if (variant == SibionicsConstants.Variant.SIBIONICS2) {
-                SibionicsProbeSensitivity.tryDecode(scannedProbe)
+                SibionicsProbeLabel.sensitivity(scannedProbe)
             } else null
             if (decoded != null) {
                 probeCode = scannedProbe
@@ -3046,6 +3114,7 @@ class SibionicsBleManager(
             algorithmSensitivity = sensitivity,
             automaticAlgorithmSensitivity = automaticSensitivity,
             hasAlgorithmSensitivityOverride = sensitivityOverride != null,
+            probeScanNeeded = probeScanNeeded(),
             supportsDisplayModes = supportsDisplayModes(),
             supportsManualCalibration = supportsManualCalibration(),
             supportsHardwareReset = supportsResetAction(),
@@ -3128,12 +3197,29 @@ class SibionicsBleManager(
             Phase.REQUESTING_DATA -> "Requesting data"
             else -> connectingStatus()
         }
-        SibionicsLinkView.WAITING_FOR_DATA -> waitingForDataStatus()
+        SibionicsLinkView.WAITING_FOR_DATA -> warmupStatus() ?: waitingForDataStatus()
         SibionicsLinkView.HISTORY -> historyProgressStatus()
-        SibionicsLinkView.CONNECTED -> connectedStatus()
+        SibionicsLinkView.CONNECTED -> warmupStatus() ?: connectedStatus()
         SibionicsLinkView.FAILED -> linkNoticeText().ifBlank {
             appString(R.string.status_connection_failed, "Connection failed")
         }
+    }
+
+    private fun warmupStatus(): String? {
+        val minutes = SibionicsSessionPolicy.warmupRemainingMinutes(
+            startMs = startTimeMs,
+            nowMs = System.currentTimeMillis(),
+            latestIndex = lastLiveIndexSeen,
+            warmupMinutes = variant.warmupMinutes,
+        ) ?: return null
+        return Applic.app?.getString(R.string.anytime_status_warming_up_remaining, minutes)
+    }
+
+    /** Feejig: readings use the standard sensitivity because the probe's box was never scanned. */
+    private fun probeScanNeeded(): Boolean {
+        if (variant != SibionicsConstants.Variant.SIBIONICS2 || sensitivityOverride != null) return false
+        if (SibionicsProbeLabel.sensitivity(probeCode) != null || SibionicsSensitivity.tryDecode(shortCode) != null) return false
+        return Applic.app?.let { SibionicsRegistry.pendingProbeScannedAtMs(it, SerialNumber) } == null
     }
 
     private fun linkNoticeText(): String = when (linkNotice) {
@@ -3221,7 +3307,7 @@ class SibionicsBleManager(
                     when {
                         sensitivityOverride != null -> "customSens="
                         (variant == SibionicsConstants.Variant.SIBIONICS2 &&
-                            SibionicsProbeSensitivity.tryDecode(probeCode) != null) ||
+                            SibionicsProbeLabel.sensitivity(probeCode) != null) ||
                             SibionicsSensitivity.tryDecode(shortCode) != null -> "qrSens="
                         else -> "fallbackSens="
                     },

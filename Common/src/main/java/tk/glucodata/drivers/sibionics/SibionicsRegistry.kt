@@ -29,6 +29,8 @@ object SibionicsRegistry {
     private const val PREF_VARIANT_PREFIX = "sibionics_managed_variant_"
     private const val PREF_AUTH_KEY_HINT_PREFIX = "sibionics_managed_auth_key_hint_"
     private const val PREF_PROBE_CODE_PREFIX = "sibionics_managed_probe_code_"
+    private const val PREF_PENDING_PROBE_CODE_PREFIX = "sibionics_managed_pending_probe_code_"
+    private const val PREF_PENDING_PROBE_AT_PREFIX = "sibionics_managed_pending_probe_at_"
     private const val PREF_SHORT_CODE_PREFIX = "sibionics_managed_short_code_"
     private const val PREF_LAST_GLUCOSE_MGDL_PREFIX = "sibionics_managed_last_glucose_mgdl_"
     private const val PREF_LAST_RAW_MGDL_PREFIX = "sibionics_managed_last_raw_mgdl_"
@@ -150,6 +152,9 @@ object SibionicsRegistry {
             SibionicsConstants.Variant.GS3_CN -> false
             else -> !isV120Identity
         }
+
+    /** The AI (21) value of a supported Sibionics code. */
+    internal fun qrSerial(source: String?): String? = supportedQrMatch(source)?.groupValues?.get(2)
 
     private fun isV120IdentityToken(value: String): Boolean =
         value.startsWith("P") || value.startsWith("XPT")
@@ -372,6 +377,97 @@ object SibionicsRegistry {
         return record
     }
 
+    /**
+     * Feejig's Sibionics 2 setup: the transmitter is the sensor's identity and the probe on it
+     * is a property, so taking the same transmitter up again finds the number of its probe.
+     *
+     * With [newSensor] the scanned number waits for the new session. Used at once, it would
+     * recalculate the readings of the probe that was just taken off.
+     */
+    fun addSibionics2(
+        context: Context,
+        transmitterName: String,
+        address: String?,
+        probeCode: String?,
+        newSensor: Boolean,
+    ): SensorRecord {
+        val variant = SibionicsConstants.Variant.SIBIONICS2
+        val name = SibionicsConstants.normalizeBleName(transmitterName)
+        val scannedAddress = SibionicsConstants.normalizeBleAddress(address)
+        val transmitterId = buildIdentity(name, name, variant).sensorId
+        // A card added from the probe's code is named after that probe.
+        val probeCard = persistedRecords(context).firstOrNull {
+            it.variant == variant && it.sensorId != transmitterId &&
+                (SibionicsConstants.normalizeBleName(it.bleName) == name ||
+                    scannedAddress != null && SibionicsConstants.normalizeBleAddress(it.address) == scannedAddress)
+        }
+        val kept = probeCard?.takeUnless { newSensor }
+        if (probeCard != null && kept == null) removeSensor(context, probeCard.sensorId, preserveResumeState = true)
+        val sensorId = kept?.sensorId ?: transmitterId
+        if (probeCode != null) {
+            if (newSensor) savePendingProbe(context, sensorId, probeCode) else saveProbe(context, sensorId, probeCode)
+        }
+        return addSensorAndStart(
+            context = context,
+            rawInput = kept?.sensorId?.removePrefix("SIBI:") ?: name,
+            address = scannedAddress,
+            displayName = kept?.displayName ?: name,
+            variant = variant,
+            bleName = name,
+            newSensor = newSensor,
+            // Left to the usual derivation, some transmitter names decode as a sensitivity.
+            shortCodeOverride = kept?.shortCode ?: name.padStart(11, '0').take(8),
+        )
+    }
+
+    /** The card's scan action: gives a sensor already in use the number of its probe. */
+    fun attachProbe(context: Context, sensorId: String, probeCode: String): Boolean {
+        if (SibionicsProbeLabel.sensitivity(probeCode) == null) return false
+        val record = findRecord(context, sensorId) ?: return false
+        if (record.variant != SibionicsConstants.Variant.SIBIONICS2) return false
+        saveProbe(context, record.sensorId, probeCode)
+        SensorBluetooth.mygatts()?.filterIsInstance<SibionicsBleManager>()
+            ?.filter { record.matchesId(it.SerialNumber) }
+            ?.forEach { it.refreshProbeCalibration(context) }
+        return true
+    }
+
+    private fun saveProbe(context: Context, sensorId: String, probeCode: String) {
+        prefs(context).edit()
+            .putString(PREF_PROBE_CODE_PREFIX + sensorId, probeCode)
+            .remove(PREF_PENDING_PROBE_CODE_PREFIX + sensorId)
+            .remove(PREF_PENDING_PROBE_AT_PREFIX + sensorId)
+            .commit()
+    }
+
+    internal fun savePendingProbe(
+        context: Context,
+        sensorId: String,
+        probeCode: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        prefs(context).edit()
+            .putString(PREF_PENDING_PROBE_CODE_PREFIX + sensorId, probeCode)
+            .putLong(PREF_PENDING_PROBE_AT_PREFIX + sensorId, nowMs)
+            .commit()
+    }
+
+    /** When the waiting probe was scanned, or null when none waits. */
+    internal fun pendingProbeScannedAtMs(context: Context, sensorId: String): Long? =
+        prefs(context).takeIf { it.contains(PREF_PENDING_PROBE_CODE_PREFIX + sensorId) }
+            ?.getLong(PREF_PENDING_PROBE_AT_PREFIX + sensorId, 0L)
+
+    /** The new session began: its probe replaces the old one, and a sensitivity set by hand for it. */
+    internal fun adoptPendingProbe(context: Context, sensorId: String): Boolean {
+        val code = prefs(context).getString(PREF_PENDING_PROBE_CODE_PREFIX + sensorId, null) ?: return false
+        return prefs(context).edit()
+            .putString(PREF_PROBE_CODE_PREFIX + sensorId, code)
+            .remove(PREF_ALGORITHM_SENSITIVITY_PREFIX + sensorId)
+            .remove(PREF_PENDING_PROBE_CODE_PREFIX + sensorId)
+            .remove(PREF_PENDING_PROBE_AT_PREFIX + sensorId)
+            .commit()
+    }
+
     private fun locateRecord(records: List<SensorRecord>, identity: SetupIdentity): Int =
         records.indexOfFirst {
             it.matchesId(identity.sensorId) ||
@@ -388,6 +484,7 @@ object SibionicsRegistry {
         variant: SibionicsConstants.Variant,
         bleName: String? = null,
         newSensor: Boolean = false,
+        shortCodeOverride: String? = null,
     ): SensorRecord {
         val record = ensureSensorRecord(
             context = context,
@@ -395,6 +492,7 @@ object SibionicsRegistry {
             address = address,
             displayName = displayName,
             variant = variant,
+            shortCodeOverride = shortCodeOverride,
             bleNameOverride = bleName,
             variantIsUserChoice = true,
         )
@@ -476,6 +574,10 @@ object SibionicsRegistry {
     ): Boolean {
         if (record.variant != SibionicsConstants.Variant.SIBIONICS2 || record.address.isNotBlank()) return false
         if (!SibionicsConstants.isSibionics2TransmitterName(deviceName)) return false
+        // Setup named the transmitter: another one nearby is not it.
+        if (SibionicsProbeLabel.isTransmitterName(record.bleName) &&
+            !record.bleName.equals(SibionicsConstants.normalizeBleName(deviceName), ignoreCase = true)
+        ) return false
         val normalizedAddress = SibionicsConstants.normalizeBleAddress(address) ?: return false
         if (records.any {
                 !it.matchesId(record.sensorId) &&
@@ -538,6 +640,8 @@ object SibionicsRegistry {
                 remove(PREF_VARIANT_PREFIX + id)
                 remove(PREF_SHORT_CODE_PREFIX + id)
                 remove(PREF_PROBE_CODE_PREFIX + id)
+                remove(PREF_PENDING_PROBE_CODE_PREFIX + id)
+                remove(PREF_PENDING_PROBE_AT_PREFIX + id)
                 remove(PREF_LAST_GLUCOSE_MGDL_PREFIX + id)
                 remove(PREF_LAST_RAW_MGDL_PREFIX + id)
                 remove(PREF_LAST_READING_TIME_PREFIX + id)

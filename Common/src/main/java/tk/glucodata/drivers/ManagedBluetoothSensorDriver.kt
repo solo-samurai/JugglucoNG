@@ -82,6 +82,8 @@ data class ManagedSensorUiSnapshot(
     val algorithmSensitivity: Float = Float.NaN,
     val automaticAlgorithmSensitivity: Float = Float.NaN,
     val hasAlgorithmSensitivityOverride: Boolean = false,
+    /** The number on the probe's box is not known, so a standard sensitivity is in use. */
+    val probeScanNeeded: Boolean = false,
     val supportsDisplayModes: Boolean = false,
     val supportsManualCalibration: Boolean = false,
     val supportsHardwareReset: Boolean = false,

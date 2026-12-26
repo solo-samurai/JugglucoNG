@@ -143,6 +143,16 @@ object SibionicsConstants {
         val usesV116AAlgorithm: Boolean
             get() = this == EU || this == HEMATONIX || this == SIBIONICS2
 
+        /**
+         * Feejig: minutes after a session starts whose readings are held back. 60 is the
+         * official GS1 warm-up; reviews of the split sensor give the same.
+         */
+        val warmupMinutes: Int
+            get() = when (this) {
+                EU, HEMATONIX, CHINESE, SIBIONICS2 -> 60
+                GS3, GS1PRO_CN, GS3_CN -> 0
+            }
+
         val officialLifetimeMs: Long
             get() = when (this) {
                 SIBIONICS2 -> SIBIONICS2_OFFICIAL_LIFETIME_MS

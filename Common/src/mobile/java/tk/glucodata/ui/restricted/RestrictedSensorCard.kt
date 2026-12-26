@@ -540,6 +540,14 @@ internal fun RestrictedSensorDetails(
         SensorDates(life)
     }
 
+    if (sensor.probeScanNeeded && !sensor.isCloneSource) {
+        Spacer(modifier = Modifier.height(16.dp))
+        tk.glucodata.ui.SibionicsProbeScanAction(
+            serial = sensor.serial,
+            onProbeAttached = viewModel::refreshSensors,
+        )
+    }
+
     if (allowDisconnect && !sensor.isCloneSource) {
         Spacer(modifier = Modifier.height(16.dp))
         FilledTonalButton(

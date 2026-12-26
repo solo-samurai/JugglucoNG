@@ -16,6 +16,25 @@ internal object SibionicsSessionPolicy {
     private const val MAX_FUTURE_START_MS = 5L * 60L * 1000L
     private const val MIN_REASONABLE_START_MS = 946_684_800_000L // 2000-01-01, an unset clock
 
+    /** Indices are elapsed sensor minutes, so live and recovered samples get the same verdict. */
+    fun isWarmupIndex(index: Int, warmupMinutes: Int): Boolean = index in 0 until warmupMinutes
+
+    /** Whole minutes of warm-up left, or null when the session is unknown or already past it. */
+    fun warmupRemainingMinutes(startMs: Long, nowMs: Long, latestIndex: Int, warmupMinutes: Int): Int? {
+        if (startMs <= 0L || nowMs < startMs || latestIndex >= warmupMinutes) return null
+        val remainingMs = startMs + warmupMinutes * SibionicsConstants.READING_INTERVAL_MS - nowMs
+        return if (remainingMs > 0L) ((remainingMs + 59_999L) / 60_000L).toInt() else null
+    }
+
+    /**
+     * Whether [samples] come from the session of the probe that was scanned at [scannedAtMs],
+     * and not from one the transmitter was already running.
+     */
+    fun belongsToScannedProbe(samples: List<SessionSample>, scannedAtMs: Long): Boolean {
+        val startMs = samples.maxOfOrNull { impliedStartMs(it.index, it.eventMs) } ?: return false
+        return startMs >= scannedAtMs - MIN_SESSION_SHIFT_MS
+    }
+
     /** The session start a sample implies: indices are one-minute sensor records. */
     fun impliedStartMs(index: Int, eventMs: Long): Long =
         eventMs - index.toLong() * SibionicsConstants.READING_INTERVAL_MS

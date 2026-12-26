@@ -3875,6 +3875,16 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="sibionics_new_sensor_desc">Dooro Haa haddii aad hadda sensor cusub ku xidhay transmitter-kan. Transmitter-ku wuxuu bilaabayaa fadhi cusub: sensor-ku mar kale ayuu diirimaadayaa, 15-kiisa maalmood-na waxay ka bilaabanayaan hadda. Dooro Maya haddii sensor-kan horeba loo xidhan yahay.</string>
     <string name="sibionics_new_sensor_yes">Haa, sensor cusub</string>
     <string name="sibionics_new_sensor_no">Maya</string>
+    <string name="sibionics2_scan_new_sensor">Sawir koodhka ku yaal sanduuqa sensorka, kadibna hoos ka dooro gudbiyahaaga.</string>
+    <string name="sibionics2_scan_probe_done">Sensorka waa la sawiray. Hadda hoos ka dooro gudbiyahaaga.</string>
+    <string name="sibionics2_scan_transmitter_done">Gudbiyaha %1$s waa la doortay. Hadda sawir koodhka ku yaal sanduuqa sensorka.</string>
+    <string name="sibionics2_scan_ready">Sensorka waa la sawiray, gudbiyaha %1$s-na waa la doortay.</string>
+    <string name="sibionics2_probe_code_unreadable">Kani maaha koodhka sensor Sibionics 2 ah. Sawir koodhka ku yaal sanduuqa sensorka.</string>
+    <string name="sibionics2_transmitter_not_probe">Kani waa koodhka gudbiyaha. Sawir koodhka ku yaal sanduuqa sensorka.</string>
+    <string name="sibionics2_probe_serial_desc">Qor lambarka taxanaha ah ee ku daabacan sanduuqa sensorka. Badanaa wuxuu ku bilaabmaa P. Hubi xaraf kasta: hal lambar oo khaldan ayaa akhrisyada oo dhan khaldi kara.</string>
+    <string name="sibionics2_probe_serial_invalid">Hubi lambarka taxanaha ah. Kuma habboona sensor Sibionics 2 ah.</string>
+    <string name="sibionics2_scan_probe_box">Sawir sanduuqa sensorka</string>
+    <string name="sibionics2_scan_probe_box_desc">Sanduuqa sensorka lama sawirin, markaa akhrisyadu way ka sarrayn karaan ama ka hoosayn karaan sida saxda ah. Sawir koodhka ku yaal sanduuqa sensorka hadda la xidhan yahay. Akhrisyadii hore ee sensorkan dib ayaa loo xisaabinayaa.</string>
     <string name="sibionics_resetting_transmitter">Transmitter-ka dib ayaa loo dejinayaa…</string>
     <string name="sibionics_resetting_transmitter_desc">Transmitter-ka dib ayaa loo dejinayaa. Sug 1–2 daqiiqo.</string>
     <string name="dashboard_glucose_chart_dots">U muuji cabbirrada gulukoosta sida dhibco</string>
