@@ -171,6 +171,53 @@ class SibionicsProbeStepTests {
         action.assertDoesNotExist()
     }
 
+    @Test
+    fun theRestrictedCardShowsWhenTheTransmitterWasFirstSeen() {
+        var sensor by mutableStateOf(wornCard())
+        showRestrictedCard { sensor }
+        val line = compose.onNodeWithText(firstSeenText(), useUnmergedTree = true)
+        line.assertIsDisplayed()
+        capture("restricted-card")
+
+        // Unknown date, or a sensor without a reusable transmitter: no line.
+        compose.runOnIdle { sensor = wornCard().copy(transmitterFirstSeenMs = 0L) }
+        line.assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.sibionics_transmitter_first_seen), substring = true, useUnmergedTree = true)
+            .assertDoesNotExist()
+        compose.runOnIdle { sensor = wornCard().copy(isSibionics2 = false) }
+        line.assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "so-w480dp-h1200dp-mdpi")
+    fun theRestrictedCardShowsTheTransmitterInSomaliDarkAndLarge() {
+        showRestrictedCard(dark = true, fontScale = 1.5f) { wornCard() }
+        compose.onNodeWithText("Gudbiyaha", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        capture("restricted-card-so-dark-large-text")
+    }
+
+    private fun showRestrictedCard(dark: Boolean = false, fontScale: Float = 1f, sensor: () -> SensorInfo) {
+        val viewModel = SensorViewModel()
+        show(dark, fontScale) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                SensorCard(sensor = sensor(), viewModel = viewModel, restricted = true, allowDisconnect = true)
+            }
+        }
+    }
+
+    private fun wornCard(): SensorInfo {
+        val day = 24L * 3_600_000L
+        val start = System.currentTimeMillis() - 3 * day
+        return card(probeScanNeeded = false).copy(
+            startMs = start, officialEndMs = start + 14 * day, expectedEndMs = start + 14 * day,
+            transmitterFirstSeenMs = FIRST_SEEN_MS,
+        )
+    }
+
+    private fun firstSeenText() = string(R.string.sibionics_transmitter_first_seen) + ": " +
+        java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, java.util.Locale.ENGLISH)
+            .format(java.util.Date(FIRST_SEEN_MS))
+
     private fun card(probeScanNeeded: Boolean) = SensorInfo(
         serial = "SIBI:$NAME", displayName = NAME, deviceAddress = ADDRESS, connectionStatus = "Connected",
         starttime = "", streaming = true, rssi = -50, dataptr = 0L, officialEnd = "", expectedEnd = "",
@@ -262,5 +309,6 @@ class SibionicsProbeStepTests {
         const val NAME = "P225043JMV"
         const val PROBE = "P2260201675KKW78"
         const val ADDRESS = "AA:BB:CC:DD:EE:FF"
+        const val FIRST_SEEN_MS = 1_796_904_000_000L // 2026-12-10 12:00 UTC
     }
 }

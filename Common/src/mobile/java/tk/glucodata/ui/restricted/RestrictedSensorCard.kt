@@ -520,10 +520,26 @@ private fun SensorDate(
     }
 }
 
+/** Quieter than the sensor's own dates above it: the transmitter outlives the sensor. */
+@Composable
+private fun TransmitterFirstSeen(firstSeenMs: Long) {
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(locale, firstSeenMs) {
+        java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, locale)
+            .format(java.util.Date(firstSeenMs))
+    }
+    Text(
+        text = stringResource(R.string.sibionics_transmitter_first_seen) + ": " + date,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp, end = 12.dp),
+    )
+}
+
 /**
  * What replaces the full card's details and controls while restricted: when the sensor
- * started and ends, and Disconnect when the adult allowed sensor changes. That Disconnect
- * never deletes history.
+ * started and ends, when a Sibionics 2 transmitter was first seen, and Disconnect when the
+ * adult allowed sensor changes. That Disconnect never deletes history.
  */
 @Composable
 internal fun RestrictedSensorDetails(
@@ -538,6 +554,10 @@ internal fun RestrictedSensorDetails(
     if (life != null) {
         Spacer(modifier = Modifier.height(12.dp))
         SensorDates(life)
+    }
+
+    if (sensor.isSibionics2 && sensor.transmitterFirstSeenMs > 0L) {
+        TransmitterFirstSeen(sensor.transmitterFirstSeenMs)
     }
 
     if (sensor.probeScanNeeded && !sensor.isCloneSource) {
