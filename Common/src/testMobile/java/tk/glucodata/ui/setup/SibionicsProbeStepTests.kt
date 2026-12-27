@@ -18,10 +18,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -50,6 +53,7 @@ import tk.glucodata.UnifiedScanActivity
 import tk.glucodata.ui.SensorCard
 import tk.glucodata.ui.JugglucoTheme
 import tk.glucodata.ui.ThemeMode
+import tk.glucodata.ui.UndoSnackbarEffect
 import tk.glucodata.ui.viewmodel.SensorInfo
 import tk.glucodata.ui.viewmodel.SensorViewModel
 import tk.glucodata.drivers.libre3.Libre3ReviewApplication
@@ -65,8 +69,10 @@ import tk.glucodata.drivers.libre3.Libre3ReviewNatives
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SibionicsProbeStepTests {
     @get:Rule val compose = createComposeRule()
+    private val snackbars = SnackbarHostState()
     private var nextScan = ""
-    private var added: Triple<String, String?, String?>? = null
+    private val entries = mutableListOf<Triple<String, String?, String?>>()
+    private val added get() = entries.lastOrNull()
 
     @Before
     fun setUp() {
@@ -90,17 +96,63 @@ class SibionicsProbeStepTests {
         proceed().performScrollTo().assertIsNotEnabled()
         capture("probe-missing")
 
+        // The probe is the last of the two, so nothing is left to tap.
         scan(label(PROBE))
-        proceed().performScrollTo().assertIsEnabled().performClick()
-        compose.runOnIdle { assertEquals(Triple(NAME, ADDRESS, PROBE), added) }
+        compose.runOnIdle { assertEquals(listOf(Triple(NAME, ADDRESS, PROBE)), entries) }
+    }
+
+    @Test
+    fun aTransmitterTappedLastWaitsForContinue() {
+        showStep(newSensor = true)
+        scan(label(PROBE))
+        pickTransmitter()
+        compose.runOnIdle { assertNull(added) }
         compose.onNodeWithText(string(R.string.sibionics2_scan_ready, NAME)).assertExists()
         capture("ready")
+        proceed().performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf(Triple(NAME, ADDRESS, PROBE)), entries) }
+    }
+
+    @Test
+    fun aTransmitterScannedLastGoesOnByItself() {
+        showStep(newSensor = true)
+        scan(label(PROBE))
+        scan(label(NAME))
+        compose.runOnIdle { assertEquals(listOf(Triple(NAME, null, PROBE)), entries) }
+        // The camera may still be reading while the page leaves.
+        scan(label(PROBE))
+        compose.runOnIdle { assertEquals(1, entries.size) }
+    }
+
+    @Test
+    fun aBoxHeldInViewPopsUpOnceAndLaterAgain() {
+        showStep(newSensor = true)
+        scan(label(PROBE))
+        popUp(R.string.sibionics2_probe_scanned, "1.35").assertIsDisplayed()
+        snackbars.currentSnackbarData!!.dismiss()
+        settle()
+        scan(label(PROBE))
+        compose.runOnIdle { assertNull(snackbars.currentSnackbarData) }
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(6))
+        scan(label(PROBE))
+        popUp(R.string.sibionics2_probe_scanned, "1.35").assertIsDisplayed()
+        compose.runOnIdle { assertNull(added) }
+    }
+
+    @Test
+    @Config(qualifiers = "so-w480dp-h1200dp-mdpi")
+    fun theScannedProbeIsNamedInSomali() {
+        showStep(newSensor = true)
+        scan(label(PROBE))
+        compose.onNodeWithText("Sensorka waa la sawiray: 1.35").assertIsDisplayed()
+        capture("probe-first-so")
     }
 
     @Test
     fun theProbeCanComeFirstAndDoesNotFinishSetup() {
         showStep(newSensor = true, dark = true, fontScale = 1.5f)
         scan(label(PROBE))
+        popUp(R.string.sibionics2_probe_scanned, "1.35").assertIsDisplayed()
         compose.onNodeWithText(string(R.string.sibionics2_scan_probe_done)).assertExists()
         compose.runOnIdle { assertNull(added) }
         capture("probe-first-dark-large-text")
@@ -130,9 +182,10 @@ class SibionicsProbeStepTests {
     fun aScannedTransmitterCountsToo() {
         showStep(newSensor = true)
         scan(label(NAME))
+        popUp(R.string.sibionics2_transmitter_scanned, NAME).assertIsDisplayed()
+        capture("transmitter-first")
         proceed().performScrollTo().assertIsNotEnabled()
         scan(label(PROBE))
-        proceed().performScrollTo().assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(Triple(NAME, null, PROBE), added) }
     }
 
@@ -235,7 +288,7 @@ class SibionicsProbeStepTests {
                 onManagedEntry = { _, _ -> error("not for Sibionics 2") },
                 onBleDeviceEntry = { error("not for Sibionics 2") },
                 newSensor = newSensor,
-                onSibionics2Entry = { name, address, probe -> added = Triple(name, address, probe) },
+                onSibionics2Entry = { name, address, probe -> entries += Triple(name, address, probe) },
             )
         }
 
@@ -249,7 +302,12 @@ class SibionicsProbeStepTests {
             LocalActivityResultRegistryOwner provides scanner,
         ) {
             JugglucoTheme(if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
-                Box(Modifier.size(400.dp, 900.dp).background(MaterialTheme.colorScheme.surface).testTag("step")) { content() }
+                Box(Modifier.size(400.dp, 900.dp).background(MaterialTheme.colorScheme.surface).testTag("step")) {
+                    content()
+                    // As at the app's root, where the pop-up is shown.
+                    UndoSnackbarEffect(snackbars)
+                    SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
+                }
             }
         }
     }
@@ -291,6 +349,10 @@ class SibionicsProbeStepTests {
 
     private fun label(serial: String) = "\u001D0106972831641476112602081727080710LT46260201C\u001D21$serial"
 
+    private fun popUp(id: Int, detail: String) = compose.onNodeWithText("${string(id)}: $detail")
+
+    private fun settle() { compose.mainClock.advanceTimeBy(500); compose.waitForIdle() }
+
     private fun proceed() = compose.onNodeWithText(string(R.string.continue_action))
 
     private fun useBluetooth() = compose.onNodeWithText("${string(R.string.use_bluetooth)} · $NAME")
@@ -307,7 +369,7 @@ class SibionicsProbeStepTests {
 
     private companion object {
         const val NAME = "P225043JMV"
-        const val PROBE = "P2260201675KKW78"
+        const val PROBE = "P2250671014ATR89" // 1.35, as in SibionicsProbeSetupTest
         const val ADDRESS = "AA:BB:CC:DD:EE:FF"
         const val FIRST_SEEN_MS = 1_796_904_000_000L // 2026-12-10 12:00 UTC
     }

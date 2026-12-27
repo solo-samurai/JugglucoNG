@@ -3302,7 +3302,14 @@ class SibionicsBleManager(
 //            append(" • idx=")
 //            append(lastIndex)
 
-            if (shortCode.isNotBlank()) {
+            // Scanned in setup but not in use before its session begins. With no session yet, the
+            // number in use has calculated nothing and only reads as a failed scan.
+            val waiting = Applic.app
+                ?.let { SibionicsRegistry.loadPendingProbeCode(it, SerialNumber) }
+                ?.let(SibionicsProbeLabel::sensitivity)
+            if (waiting != null) append("qrSens=%.2f (waiting)".format(waiting))
+            if (shortCode.isNotBlank() && (waiting == null || startTimeMs > 0L)) {
+                if (waiting != null) append(" • ")
                 append(
                     when {
                         sensitivityOverride != null -> "customSens="

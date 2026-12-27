@@ -3877,7 +3877,9 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="sibionics_new_sensor_yes">Haa, sensor cusub</string>
     <string name="sibionics_new_sensor_no">Maya</string>
     <string name="sibionics2_scan_new_sensor">Sawir koodhka ku yaal sanduuqa sensorka, kadibna hoos ka dooro gudbiyahaaga.</string>
-    <string name="sibionics2_scan_probe_done">Sensorka waa la sawiray. Hadda hoos ka dooro gudbiyahaaga.</string>
+    <string name="sibionics2_scan_probe_done">Sensorka waa la sawiray. Hadda sawir gudbiyahaaga, ama hoos ka dooro.</string>
+    <string name="sibionics2_probe_scanned">Sensorka waa la sawiray</string>
+    <string name="sibionics2_transmitter_scanned">Gudbiyaha waa la sawiray</string>
     <string name="sibionics2_scan_transmitter_done">Gudbiyaha %1$s waa la doortay. Hadda sawir koodhka ku yaal sanduuqa sensorka.</string>
     <string name="sibionics2_scan_ready">Sensorka waa la sawiray, gudbiyaha %1$s-na waa la doortay.</string>
     <string name="sibionics2_probe_code_unreadable">Kani maaha koodhka sensor Sibionics 2 ah. Sawir koodhka ku yaal sanduuqa sensorka.</string>

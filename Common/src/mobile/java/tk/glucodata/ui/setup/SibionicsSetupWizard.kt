@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tk.glucodata.R
 import tk.glucodata.ui.components.SensorType
+import tk.glucodata.ui.UndoSnackbar
+import tk.glucodata.ui.formatSibionicsSensitivity
 import tk.glucodata.Natives
 import tk.glucodata.ui.util.BleDeviceScanner
 
@@ -686,6 +688,11 @@ internal fun SibionicsProbeSerialField(serial: String, onSerialChange: (String) 
 
 private const val PROBE_SERIAL_LENGTH = 16
 
+/** Longer than the pop-up stays, so the same box shown again later is confirmed again. */
+private const val SCAN_NOTICE_REPEAT_MS = 5_000L
+
+private class ScanNotice(var code: String? = null, var atMs: Long = 0L)
+
 @Composable
 fun ScanSensorStep(
     compact: Boolean,
@@ -722,24 +729,47 @@ fun ScanSensorStep(
     val selectedTypeLabel = stringResource(selectedType.displayNameRes)
     // Tapping the list is the later choice, so it wins over a transmitter code scanned before.
     val transmitterName = selectedBleDevice?.name ?: scannedTransmitter
-    // Reads both codes in either order; only a sensor already worn is done after its transmitter.
+    val lastScanNotice = remember { ScanNotice() }
+    // The camera reads a box held in front of it over and over: one pop-up per look at it.
+    val announceScan: (String, Int, String) -> Unit = { code, titleRes, detail ->
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (code != lastScanNotice.code || now - lastScanNotice.atMs >= SCAN_NOTICE_REPEAT_MS) {
+            UndoSnackbar.notice("${context.getString(titleRes)}: $detail")
+            lastScanNotice.code = code
+            lastScanNotice.atMs = now
+        }
+    }
+    // The camera can hand over another frame while this page is still sliding away.
+    val finishSibionics2: (String, String?, String?) -> Unit = { transmitter, address, probe ->
+        handledScan = true
+        onSibionics2Entry(transmitter, address, probe)
+    }
+    // Reads both codes in either order, and goes on by itself once the last one is in. Only a
+    // tap in the list waits for Continue: a wrong row there would reset someone else's sensor.
+    val acceptProbe: (String) -> Boolean = { code ->
+        scanRejection = null
+        probeCode = code
+        transmitterName?.let { finishSibionics2(it, selectedBleDevice?.address, code) }
+        transmitterName != null
+    }
     val submitSibionics2Qr: (String) -> Boolean = { raw ->
         when (val scan = SibionicsProbeLabel.readScan(raw)) {
-            is SibionicsProbeScan.Probe -> {
-                scanRejection = null
-                probeCode = scan.code
-                false
+            is SibionicsProbeScan.Probe -> acceptProbe(scan.code).also {
+                val number = SibionicsProbeLabel.sensitivity(scan.code)?.let(::formatSibionicsSensitivity)
+                announceScan(scan.code, R.string.sibionics2_probe_scanned, number ?: scan.code)
             }
             is SibionicsProbeScan.Transmitter -> {
                 scanRejection = null
                 val seen = matchingBleDevices.firstOrNull { it.name.equals(scan.bleName, ignoreCase = true) }
-                if (newSensor) {
+                val complete = !newSensor || probeCode != null
+                if (complete) {
+                    finishSibionics2(scan.bleName, seen?.address, probeCode)
+                } else {
                     scannedTransmitter = scan.bleName
                     selectedBleAddress = seen?.address
-                } else {
-                    onSibionics2Entry(scan.bleName, seen?.address, probeCode)
                 }
-                !newSensor
+                announceScan(scan.bleName, R.string.sibionics2_transmitter_scanned, scan.bleName)
+                complete
             }
             SibionicsProbeScan.NoSensitivity -> {
                 scanRejection = context.getString(R.string.sibionics2_probe_code_unreadable)
@@ -832,8 +862,7 @@ fun ScanSensorStep(
             onDismiss = { showManualEntry = false },
             onConfirm = { code ->
                 showManualEntry = false
-                scanRejection = null
-                probeCode = code
+                acceptProbe(code)
             },
         )
     } else if (showManualEntry) {

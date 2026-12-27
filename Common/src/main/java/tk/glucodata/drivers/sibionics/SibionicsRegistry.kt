@@ -457,6 +457,10 @@ object SibionicsRegistry {
         prefs(context).takeIf { it.contains(PREF_PENDING_PROBE_CODE_PREFIX + sensorId) }
             ?.getLong(PREF_PENDING_PROBE_AT_PREFIX + sensorId, 0L)
 
+    /** The code of the probe that waits for its session, for display only. */
+    internal fun loadPendingProbeCode(context: Context, sensorId: String): String? =
+        prefs(context).getString(PREF_PENDING_PROBE_CODE_PREFIX + sensorId, null)
+
     /** The new session began: its probe replaces the old one, and a sensitivity set by hand for it. */
     internal fun adoptPendingProbe(context: Context, sensorId: String): Boolean {
         val code = prefs(context).getString(PREF_PENDING_PROBE_CODE_PREFIX + sensorId, null) ?: return false

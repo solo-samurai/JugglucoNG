@@ -4177,7 +4177,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sibionics_new_sensor_yes">Yes, new sensor</string>
     <string name="sibionics_new_sensor_no">No</string>
     <string name="sibionics2_scan_new_sensor">Scan the code on the probe\'s box, then select your transmitter below.</string>
-    <string name="sibionics2_scan_probe_done">Probe scanned. Now select your transmitter below.</string>
+    <string name="sibionics2_scan_probe_done">Probe scanned. Now scan your transmitter, or select it below.</string>
+    <string name="sibionics2_probe_scanned">Probe scanned</string>
+    <string name="sibionics2_transmitter_scanned">Transmitter scanned</string>
     <string name="sibionics2_scan_transmitter_done">Transmitter %1$s selected. Now scan the code on the probe\'s box.</string>
     <string name="sibionics2_scan_ready">Probe scanned and transmitter %1$s selected.</string>
     <string name="sibionics2_probe_code_unreadable">This is not the code of a Sibionics 2 probe. Scan the code on the probe\'s box.</string>

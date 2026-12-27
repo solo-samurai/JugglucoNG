@@ -47,10 +47,27 @@ class SibionicsProbeSetupTest {
     fun aNewSensorUsesItsScannedNumberFromItsFirstPage() {
         val driver = start(add(newProbe, newSensor = true))
         assertFalse("already scanned, only waiting", snapshotNeedsScan(driver))
+        assertTrue(telemetry(driver).startsWith("qrSens=%.2f (waiting) ".format(1.35f)))
+        assertFalse("no number in use before the session", telemetry(driver).contains("fallbackSens"))
         page(driver, startMs = now() - 5 * MINUTE, indices = 1..5)
         assertEquals(1.35f, driver.getAlgorithmSensitivity(), 0.00001f)
         assertNull(SibionicsRegistry.pendingProbeScannedAtMs(app, driver.SerialNumber))
+        assertTrue(telemetry(driver).startsWith("qrSens=%.2f ".format(1.35f)))
+        assertFalse(telemetry(driver).contains("waiting"))
     }
+
+    @Test
+    fun theNumberInUseStaysVisibleWhileTheNextProbeWaits() {
+        val id = add(oldProbe, newSensor = false).sensorId
+        add(newProbe, newSensor = true)
+        val driver = start(SibionicsRegistry.findRecord(app, id)!!)
+        field("startTimeMs").set(driver, now() - 10 * DAY)
+        assertTrue(telemetry(driver).startsWith("qrSens=%.2f (waiting) • qrSens=%.2f".format(1.35f, 1.73f)))
+    }
+
+    private fun telemetry(driver: SibionicsBleManager): String =
+        SibionicsBleManager::class.java.getDeclaredMethod("detailTelemetry").apply { isAccessible = true }
+            .invoke(driver) as String
 
     @Test
     fun theNextProbeWaitsForItsOwnSessionAndDropsTheHandSetNumber() {

@@ -133,7 +133,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import tk.glucodata.ui.symbols.Symbols
 
-private fun formatSibionicsSensitivity(value: Float): String =
+internal fun formatSibionicsSensitivity(value: Float): String =
     String.format(Locale.getDefault(), "%.2f", value)
 
 private val SensorBadgeWidth = 50.dp
