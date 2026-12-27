@@ -31,6 +31,7 @@ object SibionicsRegistry {
     private const val PREF_PROBE_CODE_PREFIX = "sibionics_managed_probe_code_"
     private const val PREF_PENDING_PROBE_CODE_PREFIX = "sibionics_managed_pending_probe_code_"
     private const val PREF_PENDING_PROBE_AT_PREFIX = "sibionics_managed_pending_probe_at_"
+    private const val PREF_CALIBRATION_CUTOFF_PREFIX = "sibionics_managed_calibration_cutoff_"
     private const val PREF_SHORT_CODE_PREFIX = "sibionics_managed_short_code_"
     private const val PREF_LAST_GLUCOSE_MGDL_PREFIX = "sibionics_managed_last_glucose_mgdl_"
     private const val PREF_LAST_RAW_MGDL_PREFIX = "sibionics_managed_last_raw_mgdl_"
@@ -432,9 +433,11 @@ object SibionicsRegistry {
         return true
     }
 
+    /** A number scanned for the probe in use replaces a sensitivity set by hand. */
     private fun saveProbe(context: Context, sensorId: String, probeCode: String) {
         prefs(context).edit()
             .putString(PREF_PROBE_CODE_PREFIX + sensorId, probeCode)
+            .remove(PREF_ALGORITHM_SENSITIVITY_PREFIX + sensorId)
             .remove(PREF_PENDING_PROBE_CODE_PREFIX + sensorId)
             .remove(PREF_PENDING_PROBE_AT_PREFIX + sensorId)
             .commit()
@@ -461,15 +464,33 @@ object SibionicsRegistry {
     internal fun loadPendingProbeCode(context: Context, sensorId: String): String? =
         prefs(context).getString(PREF_PENDING_PROBE_CODE_PREFIX + sensorId, null)
 
-    /** The new session began: its probe replaces the old one, and a sensitivity set by hand for it. */
-    internal fun adoptPendingProbe(context: Context, sensorId: String): Boolean {
+    /**
+     * The new session began: its probe replaces the old one, and a sensitivity set by hand for it.
+     * Calibrations from before the new probe are left to be set aside, see [calibrationCutoffMs].
+     *
+     * @param sessionStartMs the start of the session the transmitter reports.
+     */
+    internal fun adoptPendingProbe(context: Context, sensorId: String, sessionStartMs: Long): Boolean {
         val code = prefs(context).getString(PREF_PENDING_PROBE_CODE_PREFIX + sensorId, null) ?: return false
+        val scannedAtMs = prefs(context).getLong(PREF_PENDING_PROBE_AT_PREFIX + sensorId, 0L)
         return prefs(context).edit()
+            .putLong(
+                PREF_CALIBRATION_CUTOFF_PREFIX + sensorId,
+                SibionicsSessionPolicy.probeStartMs(sessionStartMs, scannedAtMs),
+            )
             .putString(PREF_PROBE_CODE_PREFIX + sensorId, code)
             .remove(PREF_ALGORITHM_SENSITIVITY_PREFIX + sensorId)
             .remove(PREF_PENDING_PROBE_CODE_PREFIX + sensorId)
             .remove(PREF_PENDING_PROBE_AT_PREFIX + sensorId)
             .commit()
+    }
+
+    /** Calibrations older than this were made on an earlier probe and not set aside yet; 0 for none. */
+    internal fun calibrationCutoffMs(context: Context, sensorId: String): Long =
+        prefs(context).getLong(PREF_CALIBRATION_CUTOFF_PREFIX + sensorId, 0L)
+
+    internal fun clearCalibrationCutoff(context: Context, sensorId: String) {
+        prefs(context).edit().remove(PREF_CALIBRATION_CUTOFF_PREFIX + sensorId).apply()
     }
 
     private fun locateRecord(records: List<SensorRecord>, identity: SetupIdentity): Int =

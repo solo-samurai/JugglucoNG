@@ -2420,7 +2420,9 @@ object CalibrationManager {
             if (baseline.isNotEmpty()) synchronized(integratedBaselineCache) {
                 integratedBaselineCache[baselineKey] = baseline
             }
-            applyRecordedStock(rebaseIntegratedContext(storedContext, samples), isRawMode, resolvedSensor).also { rebased ->
+            applyRecordedStock(
+                rebaseIntegratedContext(storedContext, samples), isRawMode, resolvedSensor, baseline,
+            ).also { rebased ->
                 synchronized(integratedContextCache) {
                     integratedContextCache[cacheKey] = rebased
                 }
@@ -2433,6 +2435,7 @@ object CalibrationManager {
                             rebaseIntegratedContext(storedContext, baseline),
                             isRawMode,
                             resolvedSensor,
+                            baseline,
                         )
                     }
                 ?: applyRecordedStock(storedContext, isRawMode, resolvedSensor)
@@ -2552,17 +2555,22 @@ object CalibrationManager {
     /**
      * Overrides an anchor's x with the stock value recorded when it was taken.
      *
-     * This wins over [rebaseIntegratedContext]'s history match, which can only
-     * find a stock value on the device that produced the reading — a calibration
-     * taken while the watch held the sensor has no match on the phone, and one
-     * taken on the phone loses its match once the source history has rolled past
-     * it. A recorded value is the same number the match would have found, and it
-     * does not expire.
+     * [rebaseIntegratedContext]'s history match can only find a stock value on
+     * the device that produced the reading — a calibration taken while the watch
+     * held the sensor has no match on the phone, and one taken on the phone loses
+     * its match once the source history has rolled past it. The recorded value
+     * does not expire and fills that gap.
+     *
+     * An anchor that [recalculated] does cover keeps the matched value. The two
+     * are the same number until the driver recalculates with another sensitivity;
+     * then the recorded one belongs to the old calculation, and using it would add
+     * the old correction on top of the new sensitivity.
      */
     private fun applyRecordedStock(
         context: CalibrationContext,
         isRawMode: Boolean,
         sensorId: String,
+        recalculated: List<CalibrationSample> = emptyList(),
     ): CalibrationContext {
         val normalizedSensorId = normalizeSensorId(sensorId)
         val recorded = _calibrations.value
@@ -2572,7 +2580,13 @@ object CalibrationManager {
             .associate { it.timestamp to it.sensorValueStock.toDouble() }
         if (recorded.isEmpty()) return context
         val points = context.allPoints.map { point ->
-            recorded[point.timestamp]?.let { point.copy(x = it) } ?: point
+            recorded[point.timestamp]
+                ?.takeUnless {
+                    recalculated.any { sample ->
+                        kotlin.math.abs(sample.timestamp - point.timestamp) <= INTEGRATED_ANCHOR_MATCH_MS
+                    }
+                }
+                ?.let { point.copy(x = it) } ?: point
         }
         return context.copy(
             allPoints = points,

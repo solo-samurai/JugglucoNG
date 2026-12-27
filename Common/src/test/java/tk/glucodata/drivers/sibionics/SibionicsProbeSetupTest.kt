@@ -104,6 +104,47 @@ class SibionicsProbeSetupTest {
     }
 
     @Test
+    fun readingsWaitForTheFirstMinutesWhenTheTransmitterStartsLate() {
+        val driver = start(add(newProbe, newSensor = false))
+        val startMs = now() - 1223 * MINUTE
+        page(driver, startMs, 1024..1223)
+        assertEquals("nothing shown", 0L, field("latestReadingTimeMs").get(driver))
+        assertEquals("asks from the start", 1, field("lastIndex").get(driver))
+        assertEquals(true, field("algorithmRehydrating").get(driver))
+        page(driver, startMs, 1..1023)
+        assertEquals(false, field("algorithmRehydrating").get(driver))
+        page(driver, startMs, 1024..1223)
+
+        val whole = SibionicsAlgorithmContext("whole").also { it.configure("", 1.35f, variant) }
+        var expected = 0f
+        for (index in 1..1223) expected = whole.processStock(6f, 33f, index, SibionicsAlgorithmMode.REPLAY)
+        assertEquals(expected * SibionicsConstants.MGDL_PER_MMOLL, field("latestGlucoseMgdl").get(driver) as Float, 0.5f)
+    }
+
+    @Test
+    fun scanningTheBoxReplacesAHandSetNumber() {
+        val record = add(null, newSensor = false)
+        val driver = start(record)
+        driver.setAlgorithmSensitivityOverride(2f)
+        assertTrue(SibionicsRegistry.attachProbe(app, record.sensorId, newProbe))
+        driver.refreshProbeCalibration(app)
+        idle(driver)
+        assertEquals(1.35f, driver.getAlgorithmSensitivity(), 0.00001f)
+        assertFalse(driver.hasAlgorithmSensitivityOverride())
+    }
+
+    @Test
+    fun aNewProbeLeavesTheCalibrationsOfTheOldOneBehind() {
+        val id = add(oldProbe, newSensor = false).sensorId
+        assertEquals("the same probe keeps its own", 0L, SibionicsRegistry.calibrationCutoffMs(app, id))
+        val driver = start(add(newProbe, newSensor = true))
+        assertEquals("not before the new session", 0L, SibionicsRegistry.calibrationCutoffMs(app, id))
+        val startMs = now() - 5 * MINUTE
+        page(driver, startMs, 1..5)
+        assertEquals(startMs, SibionicsRegistry.calibrationCutoffMs(app, id))
+    }
+
+    @Test
     fun takingTheSameTransmitterUpAgainRestoresItsProbe() {
         val id = add(oldProbe, newSensor = false).sensorId
         SibionicsRegistry.removeSensor(app, id, preserveResumeState = true)

@@ -180,6 +180,7 @@ class SibionicsBleManager(
     private val rebuildExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "Sibionics-rebuild-$serial").apply { isDaemon = true }
     }
+    private val calibrationMoveRunning = java.util.concurrent.atomic.AtomicBoolean(false)
     private val algorithmLock = Any()
 
     /**
@@ -1481,6 +1482,7 @@ class SibionicsBleManager(
             SibionicsSessionPolicy.SessionSample(entry.index, eventMs, entry.isLive)
         }
         if (!checkSessionRestart(sessionSamples)) return
+        setEarlierProbeCalibrationsAside()
         // Counted after the session check, so a restart's reset of the counters
         // does not wipe the page that proved it.
         updateChineseHistoryProgress(ordered.map { (entry, _) -> entry })
@@ -1532,6 +1534,7 @@ class SibionicsBleManager(
             SibionicsSessionPolicy.SessionSample(entry.index, entry.eventTimeMs, isV120Current(entry, now))
         }
         if (!checkSessionRestart(sessionSamples)) return
+        setEarlierProbeCalibrationsAside()
         // Counted after the session check, so a restart's reset of the counters
         // does not wipe the page that proved it.
         updateV120HistoryProgress(ordered)
@@ -1620,7 +1623,7 @@ class SibionicsBleManager(
             "sensor session restarted: new start=$restartedAtMs previous start=$startTimeMs " +
                 "cursor=$knownCursor page idx=${samples.first().index}..${samples.last().index}",
         )
-        resetForSensorRestart()
+        resetForSensorRestart(restartedAtMs)
         if (!SibionicsSessionPolicy.shouldDownloadRestartedSessionFromStart(samples)) return true
         restartDownloadPending = true
         scheduleReconnect("new sensor session; downloading it from idx=0", BACKLOG_RECONNECT_DELAY_MS)
@@ -1636,18 +1639,49 @@ class SibionicsBleManager(
         val scannedAtMs = SibionicsRegistry.pendingProbeScannedAtMs(context, SerialNumber) ?: return
         val untracked = startTimeMs <= 0L && lastIndex <= 1
         if (!untracked && !SibionicsSessionPolicy.belongsToScannedProbe(samples, scannedAtMs)) return
+        val sessionStartMs = sessionStartMs(samples)
         if (untracked) {
-            adoptScannedProbe()
-        } else if (SibionicsRegistry.adoptPendingProbe(context, SerialNumber)) {
+            adoptScannedProbe(sessionStartMs)
+        } else if (SibionicsRegistry.adoptPendingProbe(context, SerialNumber, sessionStartMs)) {
             sensitivityOverride = null
             refreshProbeCalibration(context)
         }
     }
 
-    /** Only for a session with nothing calculated yet; see [refreshProbeCalibration] for the rest. */
-    private fun adoptScannedProbe() {
+    private fun sessionStartMs(samples: List<SibionicsSessionPolicy.SessionSample>): Long =
+        samples.maxOfOrNull { SibionicsSessionPolicy.impliedStartMs(it.index, it.eventMs) } ?: 0L
+
+    /**
+     * Feejig: a transmitter keeps its id across probes, so finger-pricks taken on an earlier
+     * probe would go on correcting the new one. They are filed under another id, not deleted.
+     * Runs before a page is calculated, and again with every page until the move succeeded.
+     */
+    private fun setEarlierProbeCalibrationsAside() {
         val context = Applic.app ?: return
-        if (!SibionicsRegistry.adoptPendingProbe(context, SerialNumber)) return
+        val sensorId = SerialNumber ?: return
+        val cutoffMs = SibionicsRegistry.calibrationCutoffMs(context, sensorId)
+        if (cutoffMs <= 0L || !tk.glucodata.CalibrationAccess.isRegistered()) return
+        val archiveId = "$sensorId@$cutoffMs"
+        // In effect at once; the stored rows move on the worker.
+        tk.glucodata.CalibrationAccess.declareSessionBoundary(sensorId, archiveId, cutoffMs)
+        if (rebuildExecutor.isShutdown || !calibrationMoveRunning.compareAndSet(false, true)) return
+        rebuildExecutor.execute {
+            try {
+                if (tk.glucodata.CalibrationAccess.archiveSensorCalibrations(sensorId, archiveId, cutoffMs) &&
+                    SibionicsRegistry.calibrationCutoffMs(context, sensorId) == cutoffMs
+                ) {
+                    SibionicsRegistry.clearCalibrationCutoff(context, sensorId)
+                }
+            } finally {
+                calibrationMoveRunning.set(false)
+            }
+        }
+    }
+
+    /** Only for a session with nothing calculated yet; see [refreshProbeCalibration] for the rest. */
+    private fun adoptScannedProbe(sessionStartMs: Long) {
+        val context = Applic.app ?: return
+        if (!SibionicsRegistry.adoptPendingProbe(context, SerialNumber, sessionStartMs)) return
         probeCode = SibionicsRegistry.loadProbeCode(context, SerialNumber)
         automaticSensitivity = SibionicsSensitivity.sensitivityFor(shortCode, variant, probeCode)
         sensitivityOverride = null
@@ -1690,7 +1724,7 @@ class SibionicsBleManager(
         SibionicsRegistry.clearNewSensorReset(context, SerialNumber)
         // The transmitter kept its old session, but the scanned probe is the one being worn.
         if (answer == SibionicsSessionPolicy.NewSensorAnswer.GIVE_UP &&
-            SibionicsRegistry.adoptPendingProbe(context, SerialNumber)
+            SibionicsRegistry.adoptPendingProbe(context, SerialNumber, sessionStartMs(samples))
         ) {
             sensitivityOverride = null
             refreshProbeCalibration(context)
@@ -1828,6 +1862,12 @@ class SibionicsBleManager(
                 )
             }
             return null
+        }
+        if (!algorithmRehydrating && lastIndex <= 0 && variant == SibionicsConstants.Variant.SIBIONICS2 &&
+            SibionicsSessionPolicy.beginsTooLateForProbe(index)
+        ) {
+            // Feejig: nothing is calculated until the sensor's first minutes are here.
+            beginAlgorithmRehydration(index, "first page starts at idx=$index")
         }
         if (!algorithmRehydrating && lastIndex > 0 && index > lastIndex) {
             // Not a loss of state: the state behind lastIndex is still exact. The
@@ -2351,12 +2391,12 @@ class SibionicsBleManager(
         )
     }
 
-    private fun resetForSensorRestart() {
+    private fun resetForSensorRestart(newStartMs: Long) {
         Log.i(SibionicsConstants.TAG, "sensor index restarted; clearing exact algorithm state")
         rebuildGeneration++
         synchronized(algorithmLock) { algorithm.reset() }
         sampleJournal?.clear()
-        adoptScannedProbe()
+        adoptScannedProbe(newStartMs)
         lastIndex = 0
         lastIndexDirty = true
         algorithmStateDirty = true
@@ -2924,6 +2964,7 @@ class SibionicsBleManager(
             if (decoded != null) {
                 probeCode = scannedProbe
                 automaticSensitivity = decoded
+                sensitivityOverride = SibionicsRegistry.loadAlgorithmSensitivityOverride(context, SerialNumber)
                 val effective = sensitivityOverride ?: decoded
                 if (effective != sensitivity) {
                     // A different factory calibration invalidates exact continuation.
