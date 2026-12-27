@@ -1128,7 +1128,7 @@ fun MainApp(themeMode: ThemeMode, onThemeChanged: (ThemeMode) -> Unit) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0), // Child screens apply their own insets.
         snackbarHost = {
-            androidx.compose.material3.SnackbarHost(
+            UndoSnackbarHost(
                 hostState = undoSnackbarHostState,
                 // Portrait: the bar below already clears the gesture area. Landscape has no bar.
                 modifier = if (isLandscape) {

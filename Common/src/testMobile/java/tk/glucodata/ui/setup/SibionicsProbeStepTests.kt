@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -54,6 +53,7 @@ import tk.glucodata.ui.SensorCard
 import tk.glucodata.ui.JugglucoTheme
 import tk.glucodata.ui.ThemeMode
 import tk.glucodata.ui.UndoSnackbarEffect
+import tk.glucodata.ui.UndoSnackbarHost
 import tk.glucodata.ui.viewmodel.SensorInfo
 import tk.glucodata.ui.viewmodel.SensorViewModel
 import tk.glucodata.drivers.libre3.Libre3ReviewApplication
@@ -144,7 +144,7 @@ class SibionicsProbeStepTests {
     fun theScannedProbeIsNamedInSomali() {
         showStep(newSensor = true)
         scan(label(PROBE))
-        compose.onNodeWithText("Sensorka waa la sawiray: 1.35").assertIsDisplayed()
+        compose.onNode(hasText("Sensorka waa la sawiray") and hasText("1.35")).assertIsDisplayed()
         capture("probe-first-so")
     }
 
@@ -306,7 +306,7 @@ class SibionicsProbeStepTests {
                     content()
                     // As at the app's root, where the pop-up is shown.
                     UndoSnackbarEffect(snackbars)
-                    SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
+                    UndoSnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
                 }
             }
         }
@@ -349,7 +349,7 @@ class SibionicsProbeStepTests {
 
     private fun label(serial: String) = "\u001D0106972831641476112602081727080710LT46260201C\u001D21$serial"
 
-    private fun popUp(id: Int, detail: String) = compose.onNodeWithText("${string(id)}: $detail")
+    private fun popUp(id: Int, detail: String) = compose.onNode(hasText(string(id)) and hasText(detail))
 
     private fun settle() { compose.mainClock.advanceTimeBy(500); compose.waitForIdle() }
 

@@ -734,7 +734,7 @@ fun ScanSensorStep(
     val announceScan: (String, Int, String) -> Unit = { code, titleRes, detail ->
         val now = android.os.SystemClock.elapsedRealtime()
         if (code != lastScanNotice.code || now - lastScanNotice.atMs >= SCAN_NOTICE_REPEAT_MS) {
-            UndoSnackbar.notice("${context.getString(titleRes)}: $detail")
+            UndoSnackbar.done(context.getString(titleRes), detail)
             lastScanNotice.code = code
             lastScanNotice.atMs = now
         }
