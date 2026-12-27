@@ -42,15 +42,6 @@ internal object SibionicsSessionPolicy {
     fun probeStartMs(startMs: Long, scannedAtMs: Long): Long =
         if (startMs >= scannedAtMs - MIN_SESSION_SHIFT_MS) startMs else scannedAtMs
 
-    /**
-     * The V1.1.6A model takes the probe's sensitivity only from a sensor's first minutes. Begun
-     * later it runs on a built-in number and as a fresh sensor: 60-100 mg/dL too high when begun
-     * two days in, whatever was scanned.
-     */
-    fun beginsTooLateForProbe(index: Int): Boolean = index > LAST_SENSITIVITY_INDEX
-
-    private const val LAST_SENSITIVITY_INDEX = 5
-
     /** The session start a sample implies: indices are one-minute sensor records. */
     fun impliedStartMs(index: Int, eventMs: Long): Long =
         eventMs - index.toLong() * SibionicsConstants.READING_INTERVAL_MS

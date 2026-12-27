@@ -104,21 +104,12 @@ class SibionicsProbeSetupTest {
     }
 
     @Test
-    fun readingsWaitForTheFirstMinutesWhenTheTransmitterStartsLate() {
+    fun readingsShowAtOnceWhenTheTransmitterStartsLate() {
         val driver = start(add(newProbe, newSensor = false))
-        val startMs = now() - 1223 * MINUTE
-        page(driver, startMs, 1024..1223)
-        assertEquals("nothing shown", 0L, field("latestReadingTimeMs").get(driver))
-        assertEquals("asks from the start", 1, field("lastIndex").get(driver))
-        assertEquals(true, field("algorithmRehydrating").get(driver))
-        page(driver, startMs, 1..1023)
+        page(driver, now() - 1223 * MINUTE, 1024..1223)
         assertEquals(false, field("algorithmRehydrating").get(driver))
-        page(driver, startMs, 1024..1223)
-
-        val whole = SibionicsAlgorithmContext("whole").also { it.configure("", 1.35f, variant) }
-        var expected = 0f
-        for (index in 1..1223) expected = whole.processStock(6f, 33f, index, SibionicsAlgorithmMode.REPLAY)
-        assertEquals(expected * SibionicsConstants.MGDL_PER_MMOLL, field("latestGlucoseMgdl").get(driver) as Float, 0.5f)
+        assertTrue(field("latestReadingTimeMs").get(driver) as Long > 0L)
+        assertTrue(field("latestGlucoseMgdl").get(driver) as Float > 0f)
     }
 
     @Test

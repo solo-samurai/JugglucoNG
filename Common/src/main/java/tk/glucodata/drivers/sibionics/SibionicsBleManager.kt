@@ -1863,12 +1863,6 @@ class SibionicsBleManager(
             }
             return null
         }
-        if (!algorithmRehydrating && lastIndex <= 0 && variant == SibionicsConstants.Variant.SIBIONICS2 &&
-            SibionicsSessionPolicy.beginsTooLateForProbe(index)
-        ) {
-            // Feejig: nothing is calculated until the sensor's first minutes are here.
-            beginAlgorithmRehydration(index, "first page starts at idx=$index")
-        }
         if (!algorithmRehydrating && lastIndex > 0 && index > lastIndex) {
             // Not a loss of state: the state behind lastIndex is still exact. The
             // page is dropped and lastIndex asked for again on the next connection;
