@@ -35,7 +35,7 @@ Glucose data stays on your phone and watch unless you turn on sharing yourself (
 Connect or copying to another phone). Feejig has no advertising and no tracking. It contacts its own server only to:
 
 - **activate the app:** the activation code and the Android device ID are sent to `marfash.com` once;
-- **check for updates:** it downloads the release list from `marfash.com`; nothing about you is sent.
+- **check for updates:** it downloads the release list from `feejig.com`; nothing about you is sent.
 
 Feejig needs Bluetooth (Nearby devices) to talk to the sensor, notifications for alarms and readings, and the
 camera to scan the sensor's code.

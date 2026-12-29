@@ -36,7 +36,7 @@ class UpdateAutoCheckPolicyTests {
     @Test fun onlyExplicitOptInCanCheckCustomSources() {
         assertFalse(enabled(officialSource = false))
         assertTrue(enabled(explicit = true, officialSource = false))
-        assertTrue(UpdateAutoCheckPolicy.isOfficialSource("https://marfash.com/feejig/stable.json"))
+        assertTrue(UpdateAutoCheckPolicy.isOfficialSource("https://feejig.com/stable.json"))
         assertFalse(UpdateAutoCheckPolicy.isOfficialSource("https://github.com/ctqvva/Glucy"))
         assertFalse(UpdateAutoCheckPolicy.isOfficialSource("https://github.com/example/Glucy"))
     }

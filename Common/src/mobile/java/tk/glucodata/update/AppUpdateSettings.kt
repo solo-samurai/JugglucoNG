@@ -15,7 +15,7 @@ object AppUpdateSettings {
 
     private const val PREFS = "app_updates"
 
-    internal const val FEEJIG_MANIFEST = "https://marfash.com/feejig/stable.json"
+    internal const val FEEJIG_MANIFEST = "https://feejig.com/stable.json"
     private const val KEY_AUTO_CHECK = "auto_check"
     private const val KEY_INTRO_ANSWERED = "intro_answered" // Read only: preserve legacy choices.
     private const val KEY_DEFAULT_CHECK_AT = "default_auto_check_at" // Legacy test builds, migrate enrollment only.
