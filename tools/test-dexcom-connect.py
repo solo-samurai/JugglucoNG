@@ -79,6 +79,7 @@ class SystemClock {
     static long elapsedRealtime(){return elapsed;}
 }
 class SuperGattCallback {
+    final void noteConnectionForChime(BluetoothGatt gatt, int status, int state) {}
     static boolean defaultAuto, alarmClock, doLog=false, isWearable=false;
     static final String LOG_ID="test", ALARM_SERVICE="alarm", POWER_SERVICE="power";
     static final int BOND_NONE=10, BOND_BONDED=12;

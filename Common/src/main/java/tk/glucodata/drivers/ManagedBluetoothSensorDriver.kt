@@ -114,6 +114,10 @@ data class ManagedSensorUiSnapshot(
     val catchingUp: Boolean = false,
     /** False for a cloud follower sharing a Bluetooth family (MQ via Glutec Cloud). */
     val readsOverBluetooth: Boolean = true,
+    /** Optional guidance that remains useful while the connection status changes. */
+    val recoveryHint: String = "",
+    /** The subtitle explains why a linked sensor has no recent reading. */
+    val keepSubtitleWhenQuiet: Boolean = false,
 )
 
 /**

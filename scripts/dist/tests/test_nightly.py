@@ -102,13 +102,13 @@ class Selection(unittest.TestCase):
 
 class Publication(unittest.TestCase):
     def env(self):
-        return patch.dict(os.environ, {'GITHUB_REPOSITORY': nightly.REPO,
+        return patch.dict(os.environ, {'GITHUB_REPOSITORY_ID': '1103477332', 'GITHUB_REPOSITORY_OWNER_ID': '3178592', 'GITHUB_REPOSITORY': nightly.REPO,
                                       'GITHUB_REF': 'refs/heads/main', 'GITHUB_SHA': SHA})
 
     def test_controller_rejects_foreign_repo_and_non_main(self):
         for repo, ref in [('evil/repo', 'refs/heads/main'), (nightly.REPO, 'refs/heads/branch'),
                           (nightly.REPO, 'refs/tags/main')]:
-            with patch.dict(os.environ, {'GITHUB_REPOSITORY': repo, 'GITHUB_REF': ref}), self.assertRaises(ValueError):
+            with patch.dict(os.environ, {'GITHUB_REPOSITORY_ID': '1103477332', 'GITHUB_REPOSITORY_OWNER_ID': '3178592', 'GITHUB_REPOSITORY': repo, 'GITHUB_REF': ref}), self.assertRaises(ValueError):
                 nightly.trusted_context()
 
     def test_wrong_sha_tag_or_non_nightly_tag_never_publishes(self):
@@ -173,7 +173,7 @@ class Publication(unittest.TestCase):
 class AssetNaming(unittest.TestCase):
     def test_each_snapshot_and_variant_has_a_distinct_filename(self):
         tag = nightly.nightly_tag(SHA, DAY)
-        expected = {f'JugglucoNG-nightly-2026-10-05-aaaaaaaaaaaa-{variant}.apk'
+        expected = {f'Glucy-nightly-2026-10-05-aaaaaaaaaaaa-{variant}.apk'
                     for variant in ['phone', 'phone-dub', 'wear', 'wear-dub']}
         self.assertEqual(set(nightly.asset_names(tag).values()), expected)
         other = nightly.asset_names(nightly.nightly_tag(OLD_SHA, DAY))
@@ -189,7 +189,15 @@ class AssetNaming(unittest.TestCase):
         with patch.object(nightly, 'api', return_value={'object': {'sha': SHA, 'type': 'commit'}}):
             self.assertEqual(nightly.source_sha(named), SHA)
             self.assertEqual(nightly.source_sha(release(SHA, DAY)), SHA)
-            named['assets'][0]['name'] = named['assets'][0]['name'].replace('2026-10-05', '2026-10-06')
+            # The last pre-rename snapshot must remain usable for comparison and pruning.
+            for asset in named['assets'][:4]:
+                asset['name'] = asset['name'].replace('Glucy-', 'JugglucoNG-')
+            self.assertEqual(nightly.source_sha(named), SHA)
+            legacy = named['assets'][0]['name']
+            named['assets'][0]['name'] = legacy.replace('JugglucoNG-', 'Glucy-')
+            with self.assertRaises(ValueError):
+                nightly.source_sha(named)
+            named['assets'][0]['name'] = legacy.replace('2026-10-05', '2026-10-06')
             with self.assertRaises(ValueError):
                 nightly.source_sha(named)
 
@@ -248,7 +256,7 @@ class RegularReleaseCompatibility(unittest.TestCase):
         preflight = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(preflight)
         pages = [json.dumps([[]]), json.dumps([[release()]])]
-        with patch.dict(os.environ, {'TAG': '1.2.3-Alpha', 'GITHUB_REPOSITORY': nightly.REPO}), \
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY_ID': '1103477332', 'GITHUB_REPOSITORY_OWNER_ID': '3178592', 'TAG': '1.2.3-Alpha', 'GITHUB_REPOSITORY': nightly.REPO}), \
              patch.object(preflight, 'version', return_value=('1.2.3-Alpha', 1023)), \
              patch.object(preflight.subprocess, 'check_output', side_effect=pages), \
              patch.object(preflight.urllib.request, 'urlopen') as download:

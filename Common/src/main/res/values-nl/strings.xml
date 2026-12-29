@@ -3,6 +3,7 @@
     <string name="languagename">Taal</string>
 
 
+
     <string name="ok">OK</string>
     <string name="cancel">Annuleren</string>
 
@@ -498,7 +499,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="amounts">Hoeveelheden</string>
     <string name="scans">Scans</string>
     <string name="stream">Stream</string>
-    
+
     <string name="exchanges">Verzenden/Ontvangen</string>
     <string name="duration_days">dagen</string>
     <string name="sensor_state">Status</string>
@@ -513,7 +514,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="select_sibionics_type">Kies sensorvariant</string>
     <string name="or_divider">"  of  "</string>
     <string name="no_sensors_connected">Geen sensoren verbonden</string>
-    
+
     <string name="enter_sensor_codes">Sensorcodes invoeren</string>
     <string name="enter_sensor_label_desc">Voer de codes in die op het sensorlabel staan</string>
     <string name="batch_code_label">Batchcode (10)</string>
@@ -521,23 +522,23 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="serial_number_label">Serienummer</string>
     <string name="serial_number_supporting">Tweede code (10-20 tekens), bijv. %1$s</string>
     <string name="confirm">Bevestigen</string>
-    
+
     <string name="enter_transmitter_code">Zendercode invoeren</string>
     <string name="enter_transmitter_desc">Voer de zender-ID in van het label</string>
     <string name="transmitter_id_label">Zender-ID</string>
     <string name="transmitter_id_supporting">8-12 tekens van zenderlabel</string>
-    
+
     <string name="scan_sensor_title">Scan QR-code</string>
-    <string name="scan_sensor_instruction">Scan de QR-code op je generieke Sibionics-sensordoos.</string>
-    <string name="scan_sensor_instruction_sibionics2">Scan de verbindingscode op de Sibionics 2-zender, of kies de zender hieronder via Bluetooth.</string>
-    <string name="scan_sensor_instruction_gs1procn">Scan de GS1 Pro-labelcode of kies de sensor hieronder via Bluetooth.</string>
-    <string name="scan_sensor_instruction_gs3cn">De Sibionics GS3 (China) koppelt via Bluetooth. Houd de sensor dichtbij en kies hem hieronder uit de lijst.</string>
+    <string name="scan_sensor_instruction">Scan de QR-code op de sensorverpakking</string>
+    <string name="scan_sensor_instruction_sibionics2">Scan de verbindingscode op de Sibionics 2-zender, of kies hem hieronder via Bluetooth</string>
+    <string name="scan_sensor_instruction_gs1procn">Scan de QR-code op de GS1 Pro-verpakking om een nieuwe sensor te activeren\nBluetooth en handmatige invoer werken alleen voor een al geactiveerde sensor</string>
+    <string name="scan_sensor_instruction_gs3cn">De Sibionics GS3 (China) koppelt via Bluetooth — houd de sensor dichtbij en kies hem hieronder uit de lijst</string>
     <string name="scan_qr_button">QR-code scannen</string>
     <string name="select_gallery_button">Selecteer uit galerij</string>
     <string name="skip_fake_sensor">Overslaan (Gebruik nepsensor)</string>
     <string name="enter_code_manually">Code handmatig invoeren</string>
     <string name="continue_action">Doorgaan</string>
-    
+
     <string name="sensor_init_failed">Sensorinitialisatie mislukt</string>
     <string name="sensor_lost_restart">Fout: Sensor verloren. Start installatie opnieuw.</string>
     <string name="invalid_device_name">"Ongeldige apparaatnaam: "</string>
@@ -549,7 +550,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="sibionics_code_not_for_type">Deze code hoort niet bij %1$s. Ga terug en kies het juiste sensortype.</string>
     <string name="sibionics_serial_wrong_type">Dit serienummer past niet bij %1$s. Ga terug en kies het juiste sensortype.</string>
     <string name="no_qr_found">Geen QR-code gevonden in afbeelding</string>
-    
+
     <string name="go">Ga</string>
     <string name="filter_by_date">Filter op datum</string>
     <string name="select_export_format">Selecteer exportformaat</string>
@@ -564,12 +565,12 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="import_history_sub">Herstel glucosemetingen uit een Glucy-export of CSV-bestand</string>
     <string name="import_no_glucose">Dit bestand bevat geen glucosegegevens</string>
     <string name="import_unsupported_file">Niet-ondersteund bestand. Kies een Glucy-export of een CSV-bestand met glucosegeschiedenis.</string>
-    
+
     <string name="delete_reading_title">Meting verwijderen?</string>
     <string name="delete_reading_confirmation">Verwijder deze glucosemeting uit de lokale geschiedenis.</string>
-    
-    
-    
+
+
+
     <string name="alert_sound">Melding geluid</string>
     <string name="vibrate_only">Trillen</string>
     <string name="sound_vibrate">Geluid &amp; Trillen</string>
@@ -772,6 +773,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="volume_vibration_profile">Volume-/trilprofiel</string>
     <string name="ICE">ICE</string>
     <string name="USE_ALARM">Alarm is alarm</string>
+    <string name="glucy_former_name">Voorheen JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Fork of Juggluco</string>
     <string name="accuchek_scan_instruction">Scan de datamatrix op uw Accu-Chek SmartGuide-sensor</string>
     <string name="accuchek_setup_title">Accu-Chek-installatie</string>
@@ -1519,6 +1521,8 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="wear_auto_sensor_switch_on_desc">Telefoon en horloge geven de sensor zelf door, zodat het apparaat dat binnen bereik is hem uitleest.</string>
     <string name="wear_auto_sensor_switch_off_desc">Alleen het apparaat dat u kiest leest de sensor uit.</string>
     <string name="wear_direct_sensor_on_watch">Directe sensor op horloge</string>
+    <string name="wear_sensor_setup_rejected">Sensor %1$s kon niet worden voorbereid. Controleer of deze op het horloge is ingesteld en probeer het opnieuw.</string>
+    <string name="wear_medtrum_setup_rejected">Medtrum %1$s kon niet worden voorbereid. Op het horloge kan slechts één Medtrum worden ingesteld. Gebruik je de oude zender niet meer? Houd deze dan in Sensoren op het horloge ingedrukt en kies Vergeten. Ook de bijbehorende metingen worden van het horloge verwijderd. Probeer het daarna opnieuw.</string>
     <string name="wear_direct_sensor_watch_desc">Het horloge zoekt de sensor en neemt Bluetooth over na de eerste geaccepteerde meting.</string>
     <string name="wear_direct_sensor_phone_desc">Companion-modus: de telefoon scant en stuurt metingen.</string>
     <string name="wear_claim_state_phone_owns">Telefoon beheert sensor</string>
@@ -1776,8 +1780,12 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="journal_show_tab_desc">Voeg Journal toe aan de onderste navigatie</string>
     <string name="journal_type_temp_basal">Tijdelijke basaal</string>
     <string name="journal_dashboard_types_title">Tonen op het hoofdscherm</string>
-    <string name="journal_dashboard_types_desc">Verborgen items verdwijnen alleen uit de hoofdgrafiek en de lijst met metingen. Ze tellen nog steeds mee voor IOB, COB, de voorspelling en de dosishints.</string>
-    <string name="journal_entry_types_order_desc">Het +-menu en het toevoegmenu van de grafiek tonen ze in deze volgorde. Sleep aan een greep om er een te verplaatsen.</string>
+    <string name="journal_hide_markers">Markeringen verbergen</string>
+    <string name="journal_show_markers">Markeringen tonen</string>
+    <string name="journal_chart_shortcut">Sneloptie voor markeringen</string>
+    <string name="journal_chart_shortcut_desc">Voeg een optie toe aan het grafiekmenu om markeringen te tonen of te verbergen</string>
+    <string name="journal_dashboard_types_desc">Deze opties gelden alleen voor de grafiek en de lijst met metingen. Verborgen items tellen mee in berekeningen.</string>
+    <string name="journal_entry_types_order_desc">Sleep om beide toevoegmenu’s te ordenen.</string>
     <string name="journal_import_health_activity_desc">Voeg trainingen en stappen toe aan het dagboek</string>
     <string name="journal_section_main_screen">Hoofdscherm</string>
     <string name="journal_section_dosing">Dosering</string>
@@ -3101,6 +3109,8 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="aidex_adaptive_v2_desc">Adaptieve schatting uit het ruwe signaal met een waarschijnlijk bereik</string>
     <string name="aidex_algorithm_rebuilding">Sensorgeschiedenis wordt opnieuw berekend</string>
     <string name="aidex_algorithm_failed">Sensorgeschiedenis kon niet opnieuw worden berekend</string>
+    <string name="voice_sensor_connection_sound">Verbindingsgeluid voor de sensor</string>
+    <string name="voice_sensor_connection_desc">Bij de eerste verbinding of na een lange onderbreking</string>
     <string name="voice_chime_title">Signaal vóór glucose</string>
     <string name="voice_chime_desc">Eerst een korte toon, zodat je luistert als de waarde wordt uitgesproken</string>
     <string name="voice_speak_twice_title">Twee keer voorlezen</string>
@@ -3567,9 +3577,9 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="libre3_managed_settings_desc">Ontvanger-ID en verbindingsgegevens</string>
     <string name="libre3_managed_receiver_account">LibreView-account-ID gebruiken</string>
     <string name="libre3_managed_receiver_desc">Ontvanger-ID %1$s</string>
-    <string name="libre3_managed_identity_none">Niet gedownload</string>
+    <string name="libre3_managed_identity_none">Niet ingesteld</string>
     <string name="libre3_managed_identity_list">App-identiteitenset %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">Glucy downloadt deze gegevens normaal bij het scannen van een Libre 3-sensor.</string>
+    <string name="libre3_managed_identity_desc">Feejig gebruikt deze gegevens om verbinding te maken met Libre 3-sensoren.</string>
     <string name="libre3_managed_receiver_own">Ontvanger-ID van de telefoon %1$s</string>
     <string name="libre3_managed_receiver_help">Gebruik dezelfde ontvanger-ID bij het overzetten van een actieve sensor.</string>
     <string name="libre3_managed_credentials">Verbindingsgegevens</string>
@@ -3578,7 +3588,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="libre3_managed_remove_title">Verbindingsgegevens verwijderen?</string>
     <string name="libre3_managed_remove_desc">Verbonden sensoren kunnen stoppen met het sturen van metingen totdat de gegevens zijn hersteld.</string>
     <string name="libre3_managed_identity_source">Bron %1$s (sha256 %2$s…) via %3$s</string>
-    <string name="libre3_managed_identity_download">Identiteiten downloaden</string>
+    <string name="libre3_managed_identity_download">Verbindingsgegevens instellen</string>
     <string name="libre3_managed_source_url">URL van identiteitsbron (https)</string>
     <string name="libre3_managed_source_digest">SHA-256 van identiteitsbestand</string>
     <string name="libre3_managed_source_save">Deze bron gebruiken</string>
@@ -3588,14 +3598,16 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="libre3_managed_identity_remove">Verwijderen</string>
     <string name="libre3_managed_identity_imported">%1$d app-identiteiten geïmporteerd</string>
     <string name="libre3_managed_identity_import_failed">Verbindingsgegevens konden niet worden geladen: %1$s</string>
-    <string name="libre3_managed_identity_missing">Open onder Sensoren Sensor toevoegen → Libre → Libre 3 om de verbindingsgegevens te downloaden.</string>
+    <string name="libre3_managed_identity_missing">Ga naar Sensoren → Sensor toevoegen → Libre → Libre 3 om de verbindingsgegevens in te stellen.</string>
     <string name="libre3_status_services_missing">Sensordiensten ontbreken; opnieuw proberen</string>
     <string name="libre3_lingo_identity_missing">Open onder Sensoren Sensor toevoegen → Libre → Libre 3 om vóór het scannen een Lingo-identiteitsbestand te importeren.</string>
     <string name="libre3_lingo_version_unsupported">Deze Lingo-sensor gebruikt een beveiligingsversie die niet wordt ondersteund.</string>
     <string name="libre3_status_certificate_rejected">Sensorcertificaat niet herkend; scan de sensor opnieuw</string>
+    <string name="libre3_status_data_quality">Geen meting (gegevenskwaliteit)</string>
     <string name="libre3_status_identity_missing">Geen Libre 3-app-identiteit geïmporteerd</string>
     <string name="libre3_status_lingo_identity_missing">Geen Lingo-app-identiteit geïmporteerd</string>
     <string name="libre3_status_identity_rejected">Sensor heeft de app-identiteit geweigerd</string>
+    <string name="libre3_status_rescan_nfc">Scan de sensor opnieuw via NFC in de automatische modus met de gekoppelde telefoon</string>
     <string name="libre3_managed_receiver_save_failed">De ontvanger-ID kon niet worden opgeslagen. Controleer de apparaatopslag en probeer opnieuw. NFC-koppeling blijft geblokkeerd totdat de ID is opgeslagen.</string>
 
     <string name="font_weight_light">Licht</string>
@@ -3803,6 +3815,8 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="health_connect_section_import">Importeren</string>
     <string name="health_connect_manage_permissions_title">Machtigingen beheren</string>
     <string name="health_connect_manage_permissions_with_count">Machtigingen beheren (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG heet nu Glucy</string>
+    <string name="glucy_rename_body">Een nieuwe naam en een nieuw pictogram. Je sensoren, metingen en instellingen blijven behouden.</string>
     <string name="wear_open_status_title">Status &amp; instellingen</string>
     <string name="wear_reset_defaults_confirm">Wear OS-routering op dit horloge resetten en de sensorverbinding terugzetten naar de telefoon?</string>
     <string name="wear_route_via_phone">Via telefoon</string>

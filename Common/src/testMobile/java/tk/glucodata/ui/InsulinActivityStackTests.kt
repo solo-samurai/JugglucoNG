@@ -1,9 +1,15 @@
 package tk.glucodata.ui
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tk.glucodata.data.journal.IobCurvePoint
+import tk.glucodata.data.journal.JournalChartMarker
+import tk.glucodata.data.journal.JournalEntryType
 
 class InsulinActivityStackTests {
 
@@ -272,5 +278,127 @@ class InsulinActivityStackTests {
         rates.zipWithNext().forEachIndexed { index, (a, b) ->
             assertTrue("step of ${b - a} at minute $index", kotlin.math.abs(b - a) <= height * 0.02f)
         }
+    }
+
+    @Test
+    fun drawCacheReusesBandAcrossScrollWidthJitterAndInvalidatesOnViewportChange() {
+        val sortedDoses = (0 until 50).map { day ->
+            InsulinActivityStack.Dose(day * DAY + 8 * HOUR, 6f, glargineU100, 0)
+        }
+        val maxReach = sortedDoses.maxOf { (it.endMillis + it.trailMillis) - it.timestamp }
+        val cache = InsulinBandDrawCache()
+        val start = 25 * DAY + 9 * HOUR
+        val end = start + 3 * HOUR
+
+        val first = cache.resolveBand(sortedDoses, maxReach, 1, start, end, stepMillis = 60_000L)
+        assertNotNull(first)
+        // Small step jitter from horizontal collapse inset during vertical scroll must reuse cached Band.
+        val jittered = cache.resolveBand(sortedDoses, maxReach, 1, start, end, stepMillis = 64_000L)
+        assertSame(first, jittered)
+
+        // Parity with direct InsulinActivityStack.stack on overlapping doses.
+        val expectedDoses = sortedDoses.filter { it.timestamp <= end && it.endMillis + it.trailMillis >= start }
+        val expectedTimes = InsulinActivityStack.sampleTimes(expectedDoses, start, end, 60_000L)
+        val expectedBand = InsulinActivityStack.stack(expectedDoses, 1, expectedTimes)
+        assertArrayEquals(expectedTimes, first!!.sampleTimes)
+        assertArrayEquals(expectedBand.tops[0], first.band.tops[0], 0.0001f)
+        assertArrayEquals(expectedBand.trailing[0], first.band.trailing[0], 0.0001f)
+
+        // Panning the viewport invalidates and recomputes.
+        val panned = cache.resolveBand(sortedDoses, maxReach, 1, start + HOUR, end + HOUR, stepMillis = 60_000L)
+        assertNotNull(panned)
+        assertNotSame(first, panned)
+
+        // Outline cache matches direct outline and reuses result for identical dose times.
+        val doseTimes = longArrayOf(25 * DAY + 8 * HOUR, 25 * DAY + 10 * HOUR)
+        val outline1 = cache.resolveOutline(sortedDoses, maxReach, 1, doseTimes)
+        val outline2 = cache.resolveOutline(sortedDoses, maxReach, 1, doseTimes.copyOf())
+        assertSame(outline1, outline2)
+        val directOutline = InsulinActivityStack.outline(
+            sortedDoses.filter { it.timestamp <= doseTimes.last() && it.endMillis + it.trailMillis >= doseTimes.first() },
+            1,
+            doseTimes
+        )
+        assertArrayEquals(directOutline, outline1, 0.0001f)
+    }
+
+    @Test
+    fun visibleMarkerIndexMatchesLinearScanAcrossCategoriesAndLongIntervals() {
+        val markers = ArrayList<JournalChartMarker>()
+        var id = 1L
+        for (i in 0 until 600) {
+            val t = i * 30 * MINUTE
+            markers.add(
+                JournalChartMarker(
+                    entryId = id++,
+                    timestamp = t,
+                    type = JournalEntryType.TEMP_BASAL,
+                    title = "TB",
+                    accentColor = 1,
+                    badgeText = "",
+                    detailText = "",
+                    amount = 1.2f,
+                    activeStartMillis = t,
+                    activeEndMillis = t + 30 * MINUTE,
+                )
+            )
+            if (i % 4 == 0) {
+                markers.add(
+                    JournalChartMarker(
+                        entryId = id++,
+                        timestamp = t,
+                        type = JournalEntryType.INSULIN,
+                        title = "Rapid",
+                        accentColor = 2,
+                        badgeText = "",
+                        detailText = "4 U",
+                        amount = 4f,
+                        activeStartMillis = t,
+                        activeEndMillis = t + 4 * HOUR,
+                    )
+                )
+            }
+            if (i % 6 == 0) {
+                markers.add(
+                    JournalChartMarker(
+                        entryId = id++,
+                        timestamp = t,
+                        type = JournalEntryType.ACTIVITY,
+                        title = "Run",
+                        accentColor = 3,
+                        badgeText = "",
+                        detailText = "45m",
+                        activeStartMillis = t,
+                        activeEndMillis = t + 2 * HOUR,
+                    )
+                )
+            }
+        }
+        // Shuffle to ensure index sorting does not rely on caller order.
+        markers.reverse()
+        val index = ChartVisibleMarkerIndex.build(markers)
+        val tempBasals = ArrayList<JournalChartMarker>()
+        val insulins = ArrayList<JournalChartMarker>()
+        val events = ArrayList<JournalChartMarker>()
+
+        val viewStart = 300 * 30 * MINUTE + 15 * MINUTE
+        val viewEnd = viewStart + 3 * HOUR
+        index.collectInRange(viewStart, viewEnd, tempBasals, insulins, events)
+
+        fun linear(typeFilter: (JournalEntryType) -> Boolean) = markers.filter { m ->
+            val s = m.activeStartMillis ?: m.timestamp
+            val e = m.activeEndMillis ?: m.timestamp
+            typeFilter(m.type) && e >= viewStart && s <= viewEnd
+        }.map { it.entryId }.toSet()
+
+        assertEquals(linear { it == JournalEntryType.TEMP_BASAL }, tempBasals.map { it.entryId }.toSet())
+        assertEquals(linear { it == JournalEntryType.INSULIN }, insulins.map { it.entryId }.toSet())
+        assertEquals(
+            linear { it != JournalEntryType.TEMP_BASAL && it != JournalEntryType.INSULIN },
+            events.map { it.entryId }.toSet()
+        )
+        // Must include long-running insulin/activity intervals that started before viewStart.
+        assertTrue(insulins.any { (it.activeStartMillis ?: it.timestamp) < viewStart })
+        assertTrue(events.any { (it.activeStartMillis ?: it.timestamp) < viewStart })
     }
 }

@@ -21,11 +21,16 @@ internal class ReleaseFailure(val reason: UpdateError) : Exception()
 
 internal object WatchRelease {
     private val digest = Regex("sha256:[0-9a-f]{64}")
-    private val nightly = Regex("JugglucoNG-nightly-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{7,40}-phone")
+    private val nightly = Regex("(?:Glucy|JugglucoNG)-nightly-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{7,40}-phone")
 
     // Nightlies can share both the version name and code. Pair assets within a
     // single release, anchored to the bytes of the running phone installation.
-    fun match(list: JSONArray, phoneHash: String, version: String, packageId: String): AvailableUpdate? {
+    fun match(
+        list: JSONArray, phoneHash: String, version: String, packageId: String,
+        repository: String = BuildConfig.UPDATE_REPO,
+    ): AvailableUpdate? {
+        val officialRepositories = setOf("ctqvva/Glucy", "ctqvva/JugglucoNG")
+        val allowedRepositories = if (repository in officialRepositories) officialRepositories else setOf(repository)
         val suffix = when (packageId) {
             "tk.glucodata.ng" -> ".apk"
             "tk.glucodata.ng.dub" -> "-dub.apk"
@@ -40,13 +45,14 @@ internal object WatchRelease {
             val name = phone.getString("name")
             if (!name.endsWith(suffix)) continue
             val stem = name.removeSuffix(suffix)
-            if (stem != "JugglucoNG-$version" && !nightly.matches(stem)) continue
+            if (stem != "Glucy-$version" && stem != "JugglucoNG-$version" && !nightly.matches(stem)) continue
             val wear = stem.removeSuffix("-phone") + "-wear" + suffix
             val file = files.singleOrNull { it.optString("name") == wear } ?: continue
             val sha = file.optString("digest").takeIf(digest::matches) ?: continue
             val tag = release.getString("tag_name")
             val url = file.getString("browser_download_url")
-            if (url != "https://github.com/${BuildConfig.UPDATE_REPO}/releases/download/$tag/$wear") continue
+            // Official aliases apply only to the official builds; forks keep their own origin.
+            if (allowedRepositories.none { url == "https://github.com/$it/releases/download/$tag/$wear" }) continue
             val bytes = file.getLong("size")
             if (bytes <= 0L) continue
             return AvailableUpdate(version, BuildConfig.VERSION_CODE + 1_000_000, tag, "", 0L,

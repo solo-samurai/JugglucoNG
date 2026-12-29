@@ -41,6 +41,11 @@ object AutoSensorSwitch {
             ?.getBoolean(PREF_KEY, false)
     }.getOrNull() ?: false
 
+    internal fun explicitlyDisabled(): Boolean = runCatching {
+        val prefs = Applic.app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs?.contains(PREF_KEY) == true && !prefs.getBoolean(PREF_KEY, false)
+    }.getOrDefault(false)
+
     /**
      * Writes the setting on this device and brings its radio into line.
      *
@@ -57,6 +62,7 @@ object AutoSensorSwitch {
         }.onFailure { Log.stack(LOG_ID, "persist($enabled)", it) }
         Log.i(LOG_ID, "automatic sensor switching $enabled")
         applyRadioState(enabled)
+        SensorOwnershipRuntime.onAutoSwitchChanged()
         UiRefreshBus.requestStatusRefresh()
     }
 
@@ -88,9 +94,9 @@ object AutoSensorSwitch {
      */
     @JvmStatic
     fun keepWatchRadioArmed(reason: String) {
-        if (!Applic.isWearable || !isEnabled()) return
-        if (runCatching { Natives.getusebluetooth() }.getOrDefault(true)) return
-        Log.i(LOG_ID, "re-arming watch Bluetooth for automatic switching ($reason)")
+        if (!Applic.isWearable || (!isEnabled() && !WearSensorClaim.isDirectRequested())) return
+        if (runCatching { Natives.getusebluetooth() }.getOrDefault(true) && SensorBluetooth.blueone?.bluetoothStarted == true) return
+        Log.i(LOG_ID, "re-arming watch Bluetooth for sensor routing ($reason)")
         if (SensorBluetooth.blueone?.bluetoothStarted == true) {
             // Drivers still running: restoring the flag is all that is needed,
             // and a full start would kick every connection.
@@ -142,43 +148,98 @@ object AutoSensorSwitch {
      */
     @JvmStatic
     fun provisionIfNeeded(nodeId: String?) {
-        if (Applic.isWearable || nodeId.isNullOrBlank() || !isEnabled()) return
+        if (Applic.isWearable || nodeId.isNullOrBlank() || !isEnabled() || !MessageSender.outgoingAllowed()) return
         provisionExecutor.execute {
             runCatching { provisionNow(nodeId) }
                 .onFailure { Log.stack(LOG_ID, "provision $nodeId", it) }
         }
     }
 
+    /** A first accepted local sample can make the setup transferable (Dexcom's
+     * native anchor). Reuse the async provisioner, not native reads on a BLE
+     * callback thread. No work is queued for ordinary subsequent readings. */
+    internal fun onReadingReady(serial: String) {
+        if (Applic.isWearable || !isEnabled()) return
+        provisionExecutor.execute {
+            if (!MessageSender.outgoingAllowed() || !SensorOwnershipRuntime.readsLocally(serial) ||
+                CloneSensorRegistry.isCloneSensor(serial) || SensorOwnershipRuntime.peerReportsOwning(serial)) return@execute
+            MessageSender.getMessageSender()?.nodes.orEmpty().forEach { node ->
+                runCatching { provisionNow(node.id) }.onFailure { Log.stack(LOG_ID, "provision ${node.id}", it) }
+            }
+        }
+    }
+
     private fun provisionNow(nodeId: String) {
+        if (!isEnabled() || !MessageSender.outgoingAllowed()) return
         val context = Applic.app ?: return
         val main = SensorIdentity.resolveMainSensor()
-        val canTravel = main != null && (
-            ManagedSensorIdentityRegistry.persistedSensorIds(context).any { SensorIdentity.matches(it, main) } ||
-                DexcomWatchSetup.canSendToWatch(main)
-            )
+        val managed = ManagedSensorIdentityRegistry.persistedSensorIds(context)
+        fun canTravel(id: String): Boolean =
+            managed.any { SensorIdentity.matches(it, id) } || DexcomWatchSetup.canSendToWatch(id)
         val prefs = context.getSharedPreferences(PROVISION_PREFS, Context.MODE_PRIVATE)
+        val sender = MessageSender.getMessageSender() ?: return
+        // The primary can be native-only or already provisioned while a second
+        // live managed BLE lane needs its first setup. Do not copy archived or
+        // user-paused sensors, or refresh from a follower's stale state.
+        val now = System.currentTimeMillis()
+        fun standbyKey(serial: String) = "standby.$nodeId." + (SensorIdentity.canonicalSensorId(serial) ?: serial)
+        val secondaries = WearDirectSet.eligibleLanes().filter { serial ->
+            val sentAt = prefs.getLong(standbyKey(serial), 0)
+            (main == null || !SensorIdentity.matches(serial, main)) &&
+                (sentAt <= 0L || now - sentAt !in 0 until PROVISION_REFRESH_MS) &&
+                SensorOwnershipRuntime.readsLocally(serial) && !SensorOwnershipRuntime.peerReportsOwning(serial) && canTravel(serial)
+        }
         val send = shouldProvisionWatch(
             enabled = isEnabled(),
             mainSensor = main,
-            mainCanTravel = canTravel,
+            mainCanTravel = main != null && canTravel(main),
             lastProvisioned = prefs.getString(nodeId, null),
             lastProvisionedAtMs = prefs.getLong(nodeId + PROVISIONED_AT_SUFFIX, 0L),
             peerReadsMain = SensorOwnershipRuntime.peerReportsOwning(main),
             phoneReadsMain = SensorOwnershipRuntime.readsLocally(main),
-            nowMs = System.currentTimeMillis(),
+            nowMs = now,
             refreshMs = PROVISION_REFRESH_MS,
             sameSensor = SensorIdentity::matches,
         )
-        if (!send || main == null) return
-        val sender = MessageSender.getMessageSender() ?: return
+        val modern = WearProtocol.directSetCapability(nodeId)
+        if (modern == null) {
+            if (send || secondaries.isNotEmpty()) MessageSender.requestProtocol(nodeId)
+            return
+        }
+        // Legacy peers cannot apply v2 non-selecting standby setup. Never
+        // record a successful transport to an unsupported receiver as setup.
+        if (modern) secondaries.forEach { serial ->
+            if (isEnabled() && SensorOwnershipRuntime.readsLocally(serial) && !SensorOwnershipRuntime.peerReportsOwning(serial)) {
+                val payload = primarySetupPayload(context, serial, refresh = true, modern = true)
+                if (payload != null && sender.sendSensorHandoff(nodeId, payload)) {
+                    prefs.edit().putLong(standbyKey(serial), System.currentTimeMillis()).apply()
+                }
+            }
+        }
+        if (!send || main == null || !isEnabled() || SensorOwnershipRuntime.peerReportsOwning(main)) return
         val refresh = prefs.getString(nodeId, null)?.let { SensorIdentity.matches(it, main) } == true
-        val payload = ManagedSensorHandoff.createOutgoingPayload(context, refresh)
+        if (refresh && !SensorOwnershipRuntime.readsLocally(main)) return
+        val payload = primarySetupPayload(context, main, refresh, modern) ?: return
         if (sender.sendSensorHandoff(nodeId, payload)) {
             recordProvisioned(nodeId, main)
             Log.i(LOG_ID, "sent $main setup to $nodeId for automatic switching")
         } else {
             Log.w(LOG_ID, "could not send $main setup to $nodeId; retrying at the next handshake")
         }
+    }
+
+    /** All modern Auto setup is standby, independent of display order.
+     * WearPrefsSync already aligns the watch's selected primary. Keep v1 for
+     * known old peers, but do not infer legacy capability from silence. */
+    internal fun primarySetupPayload(context: Context, sensor: String, refresh: Boolean, modern: Boolean?): ByteArray? {
+        val payload = when (modern) {
+            true -> ManagedSensorHandoff.createStandbyPayload(context, sensor, refresh)
+            false -> ManagedSensorHandoff.forSelectedSensor(context, sensor, refresh)
+            null -> return null
+        }
+        // A sensor can retire or lose its native setup between the readiness
+        // check and export. An empty envelope must not spend the hourly cache.
+        return payload.takeIf { ManagedSensorHandoff.carriesAutoSetup(it, sensor) }
     }
 
     /**

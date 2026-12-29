@@ -509,6 +509,13 @@ private fun SensorDetailList(modifier: Modifier = Modifier, content: @Composable
 @Composable
 private fun sensorQuietButtonContainer(): Color = MaterialTheme.colorScheme.surfaceDim.copy(alpha = 0.5f)
 
+internal fun sensorCardStatus(
+    status: String?,
+    quiet: Boolean,
+    keepSubtitleWhenQuiet: Boolean,
+    waiting: String,
+): String? = if (quiet && (!keepSubtitleWhenQuiet || status.isNullOrBlank())) waiting else status
+
 private enum class SensorLinkState { UP, WAITING, SEARCHING, DOWN }
 
 /**
@@ -2240,18 +2247,22 @@ fun SensorCard(
             else -> savedReadingMillis
         }
     SideEffect { savedReadingMillis = reachReadingMillis }
-    var cloneHealthNowMillis by remember(sensor.serial) {
-        mutableStateOf(System.currentTimeMillis())
+    val watchReportsStreaming = sensor.handoffUiState == SensorHandoffUiState.STREAMING_FROM_WATCH
+    // A watch ownership heartbeat is not a measurement. Use this card's own latest
+    // sample and expire it once, even if the watch sends no more data.
+    val remoteSampleMs = currentSnapshot?.timeMillis ?: 0L
+    val hasRemoteState = sensor.isCloneSource || watchReportsStreaming
+    var remoteSampleCurrent by remember(hasRemoteState, remoteSampleMs) {
+        mutableStateOf(remoteSampleMs > 0L && abs(System.currentTimeMillis() - remoteSampleMs) <= Notify.glucosetimeout)
     }
-    LaunchedEffect(sensor.serial, sensor.isCloneSource) {
-        while (sensor.isCloneSource) {
-            cloneHealthNowMillis = System.currentTimeMillis()
-            delay(1_000L)
+    LaunchedEffect(hasRemoteState, remoteSampleMs) {
+        if (hasRemoteState && remoteSampleCurrent) {
+            delay((remoteSampleMs + Notify.glucosetimeout + 1L - System.currentTimeMillis()).coerceAtLeast(0L))
+            remoteSampleCurrent = false
         }
     }
-    val cloneHasRecentData = !sensor.isCloneSource || currentSnapshot?.let { snapshot ->
-        abs(cloneHealthNowMillis - snapshot.timeMillis) <= Notify.glucosetimeout
-    } == true
+    val cloneHasRecentData = !sensor.isCloneSource || remoteSampleCurrent
+    val watchWaitingForReading = watchReportsStreaming && !remoteSampleCurrent
     val reportedCloneTransport = if (sensor.isCloneSource) {
         tk.glucodata.CloneSensorRegistry.liveTransportForSensor(sensor.serial)
     } else {
@@ -2486,7 +2497,7 @@ fun SensorCard(
                     // for how long it has been waiting.
                     val reachState = rememberSensorReach(sensor.serial, reachReadingMillis ?: 0L)
                     val outOfReach = !sensor.isCloneSource && reachState.reach == tk.glucodata.drivers.SensorReach.OUT_OF_REACH
-                    val quiet = !sensor.isCloneSource && reachState.reach == tk.glucodata.drivers.SensorReach.QUIET
+                    val quiet = watchWaitingForReading || (!sensor.isCloneSource && reachState.reach == tk.glucodata.drivers.SensorReach.QUIET)
                     val reachFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
                     val reachResize = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
                     val awaitingReachHistory = reachState.linkUp == false && reachReadingMillis == null
@@ -2556,7 +2567,12 @@ fun SensorCard(
                                     iconSize = 18.dp,
                                 )
                             }
-                            (if (quiet) stringResource(R.string.sensor_waiting_for_reading) else sensorStatusText)?.let { status ->
+                            sensorCardStatus(
+                                status = sensorStatusText,
+                                quiet = quiet,
+                                keepSubtitleWhenQuiet = sensor.keepSubtitleWhenQuiet && isLocallyEnabled && !isHandedOff,
+                                waiting = stringResource(R.string.sensor_waiting_for_reading),
+                            )?.let { status ->
                                 SensorStatusText(
                                     status = status,
                                     color = if (sensor.isCloneSource && !cloneHasRecentData) {
@@ -2601,6 +2617,14 @@ fun SensorCard(
                         }
                         }
                         }
+                    }
+                    if (isLocallyEnabled && !isHandedOff && !sensor.isCloneSource && sensor.recoveryHint.isNotBlank()) {
+                        Text(
+                            text = sensor.recoveryHint,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        )
                     }
 //                } // Close Column (content)
 //                } // Close Column (content)

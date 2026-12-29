@@ -2,6 +2,7 @@
     <string name="language">zh</string>
     <string name="languagename">语言</string>
 
+
     <string name="ok">确定</string>
     <string name="cancel">取消</string>
 
@@ -233,7 +234,7 @@
 
  <string name="finish">终止</string>
  <string name="finishsensormessage">停止使用此传感器进行蓝牙传输？</string>
- 
+
  <string name="email">电子邮件：</string>
  <string name="getaccountid">获取帐户 ID</string>
 
@@ -414,7 +415,7 @@
     <string name="amounts">数量</string>
     <string name="scans">扫描</string>
     <string name="stream">流</string>
-    
+
     <string name="exchanges">发送/接收</string>
     <string name="duration_days">天</string>
     <string name="sensor_state">状态</string>
@@ -441,10 +442,10 @@
     <string name="transmitter_id_label">发射器 ID</string>
     <string name="transmitter_id_supporting">发射器标签上的 8-12 个字符</string>
     <string name="scan_sensor_title">扫描二维码</string>
-    <string name="scan_sensor_instruction">扫描 Sibionics 传感器包装盒上的二维码。</string>
-    <string name="scan_sensor_instruction_sibionics2">扫描 Sibionics 2 发射器上的连接码，或在下方通过蓝牙选择发射器。</string>
-    <string name="scan_sensor_instruction_gs1procn">扫描 GS1 Pro 标签码，或从下方蓝牙列表选择传感器。</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3（中国版）通过蓝牙配对。请让传感器靠近手机，并在下方列表中选择它。</string>
+    <string name="scan_sensor_instruction">扫描传感器包装上的二维码</string>
+    <string name="scan_sensor_instruction_sibionics2">扫描 Sibionics 2 发射器上的连接码，或在下方通过蓝牙选择发射器</string>
+    <string name="scan_sensor_instruction_gs1procn">扫描 GS1 Pro 包装上的二维码以激活新传感器\n蓝牙和手动输入仅适用于已激活的传感器</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3（中国版）通过蓝牙配对——请让传感器靠近手机，并在下方列表中选择它</string>
     <string name="scan_qr_button">扫描二维码</string>
     <string name="select_gallery_button">从图库选择</string>
     <string name="skip_fake_sensor">跳过 (使用模拟传感器)</string>
@@ -684,6 +685,7 @@
     <string name="time_range_summary">%1$s - %2$s</string>
     <string name="volume_vibration_profile">音量/振动配置</string>
     <string name="ICE">ICE</string>
+    <string name="glucy_former_name">原名 JugglucoNG</string>
     <string name="about_text">GPL-3.0 • 基于 Juggluco 分支开发</string>
     <string name="accuchek_scan_instruction">扫描 Accu-Chek SmartGuide 传感器上的数据矩阵</string>
     <string name="accuchek_setup_title">Accu-Chek 设置</string>
@@ -1492,6 +1494,8 @@
     <string name="wear_auto_sensor_switch_on_desc">手机和手表会自行交接传感器，哪台设备在范围内就由哪台读取。</string>
     <string name="wear_auto_sensor_switch_off_desc">只有你选择的设备读取传感器。</string>
     <string name="wear_direct_sensor_on_watch">手表直接连接传感器</string>
+    <string name="wear_sensor_setup_rejected">无法准备传感器 %1$s。请确认已在手表上设置该传感器，然后重试。</string>
+    <string name="wear_medtrum_setup_rejected">无法准备 Medtrum %1$s。手表只能保存一个 Medtrum 配置。如果不再使用旧发射器，请在手表的传感器列表中长按它并选择忘记。它的读数也会从手表中删除。然后重试。</string>
     <string name="wear_direct_sensor_watch_desc">手表搜索传感器，并在接受第一个读数后接管蓝牙。</string>
     <string name="wear_direct_sensor_phone_desc">伴侣模式：手机扫描并发送读数。</string>
     <string name="wear_claim_state_phone_owns">手机持有传感器</string>
@@ -1749,8 +1753,12 @@
     <string name="journal_show_tab_desc">将日志加入底部导航</string>
     <string name="journal_type_temp_basal">临时基础率</string>
     <string name="journal_dashboard_types_title">在主屏幕上显示</string>
-    <string name="journal_dashboard_types_desc">隐藏的记录只会从主图表和读数列表中消失，仍会计入 IOB、COB、预测和剂量提示。</string>
-    <string name="journal_entry_types_order_desc">+ 菜单和图表的添加菜单按此顺序列出。拖动手柄即可移动。</string>
+    <string name="journal_hide_markers">隐藏标记</string>
+    <string name="journal_show_markers">显示标记</string>
+    <string name="journal_chart_shortcut">标记快捷开关</string>
+    <string name="journal_chart_shortcut_desc">在图表菜单中添加显示或隐藏标记的选项</string>
+    <string name="journal_dashboard_types_desc">这些开关仅影响图表和读数列表。隐藏的记录仍参与计算。</string>
+    <string name="journal_entry_types_order_desc">拖动可同时调整两个添加菜单的顺序。</string>
     <string name="journal_import_health_activity_desc">将锻炼和步数添加到日志</string>
     <string name="journal_section_main_screen">主屏幕</string>
     <string name="journal_section_dosing">剂量</string>
@@ -3072,6 +3080,8 @@
     <string name="aidex_adaptive_v2_desc">根据原始信号进行自适应估计并显示可能范围</string>
     <string name="aidex_algorithm_rebuilding">正在重新计算传感器历史记录</string>
     <string name="aidex_algorithm_failed">无法重新计算传感器历史记录</string>
+    <string name="voice_sensor_connection_sound">传感器连接提示音</string>
+    <string name="voice_sensor_connection_desc">传感器首次连接或长时间断开后重新连接时播放</string>
     <string name="voice_chime_title">播报血糖前提示音</string>
     <string name="voice_chime_desc">先播放一声短促提示音，让您在播报数值时已在聆听</string>
     <string name="voice_speak_twice_title">播报两次</string>
@@ -3560,9 +3570,9 @@
     <string name="libre3_managed_settings_desc">接收器 ID 和连接凭据</string>
     <string name="libre3_managed_receiver_account">使用 LibreView 账户 ID</string>
     <string name="libre3_managed_receiver_desc">接收器 ID %1$s</string>
-    <string name="libre3_managed_identity_none">尚未下载</string>
+    <string name="libre3_managed_identity_none">未设置</string>
     <string name="libre3_managed_identity_list">应用身份集 %1$s：%2$s</string>
-    <string name="libre3_managed_identity_desc">扫描 Libre 3 传感器时，Glucy 通常会下载这些凭据。</string>
+    <string name="libre3_managed_identity_desc">Feejig 使用这些凭据连接 Libre 3 传感器。</string>
     <string name="libre3_managed_receiver_own">手机接收器 ID %1$s</string>
     <string name="libre3_managed_receiver_help">转移使用中的传感器时，请使用相同的接收器 ID。</string>
     <string name="libre3_managed_credentials">连接凭据</string>
@@ -3571,7 +3581,7 @@
     <string name="libre3_managed_remove_title">移除连接凭据？</string>
     <string name="libre3_managed_remove_desc">在恢复凭据前，已连接的传感器可能会停止发送读数。</string>
     <string name="libre3_managed_identity_source">来自 %3$s 的源 %1$s（sha256 %2$s…）</string>
-    <string name="libre3_managed_identity_download">下载身份</string>
+    <string name="libre3_managed_identity_download">设置连接凭据</string>
     <string name="libre3_managed_source_url">身份源 URL（https）</string>
     <string name="libre3_managed_source_digest">身份文件 SHA-256</string>
     <string name="libre3_managed_source_save">使用此源</string>
@@ -3581,14 +3591,16 @@
     <string name="libre3_managed_identity_remove">移除</string>
     <string name="libre3_managed_identity_imported">已导入 %1$d 个应用身份</string>
     <string name="libre3_managed_identity_import_failed">无法加载连接凭据：%1$s</string>
-    <string name="libre3_managed_identity_missing">在“传感器”中打开“添加传感器 → Libre → Libre 3”，下载连接凭据。</string>
+    <string name="libre3_managed_identity_missing">要设置连接凭据，请打开“传感器 → 添加传感器 → Libre → Libre 3”。</string>
     <string name="libre3_status_services_missing">缺少传感器服务；正在重试</string>
     <string name="libre3_lingo_identity_missing">在“传感器”中打开“添加传感器 → Libre → Libre 3”，在扫描前导入 Lingo 身份文件。</string>
     <string name="libre3_lingo_version_unsupported">此 Lingo 传感器使用不受支持的安全协议版本。</string>
     <string name="libre3_status_certificate_rejected">无法识别传感器证书；请重新扫描传感器</string>
+    <string name="libre3_status_data_quality">无读数（数据质量）</string>
     <string name="libre3_status_identity_missing">尚未导入 Libre 3 应用身份</string>
     <string name="libre3_status_lingo_identity_missing">尚未导入 Lingo 应用身份</string>
     <string name="libre3_status_identity_rejected">传感器未接受应用身份</string>
+    <string name="libre3_status_rescan_nfc">请在已配对的手机上使用自动模式，通过 NFC 重新扫描传感器</string>
     <string name="libre3_managed_receiver_save_failed">无法保存接收器 ID。请检查设备存储空间并重试。在 ID 保存成功前，NFC 配对将被阻止。</string>
 
     <!-- Completed Simplified Chinese translations -->
@@ -3923,6 +3935,8 @@
     <string name="health_connect_section_import">导入</string>
     <string name="health_connect_manage_permissions_title">管理权限</string>
     <string name="health_connect_manage_permissions_with_count">管理权限 (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG 现已更名为 Glucy</string>
+    <string name="glucy_rename_body">名称和图标变了，传感器、读数和设置都保持不变。</string>
     <string name="wear_open_status_title">状态与设置</string>
     <string name="wear_reset_defaults_confirm">要重置此手表的 Wear OS 路由并将传感器连接切回手机吗？</string>
     <string name="wear_route_via_phone">通过手机</string>

@@ -47,6 +47,7 @@ fun GlucyLockup(
     badgeSize: Dp,
     modifier: Modifier = Modifier,
     wordmarkColor: Color = MaterialTheme.colorScheme.onSurface,
+    fullColorBadge: Boolean = false,
 ) {
     val name = stringResource(R.string.app_name)
     // Feejig: the wordmark drawables spell the upstream name, so the lockup sets the app name
@@ -56,7 +57,7 @@ fun GlucyLockup(
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = name },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlucyBadge(size = badgeSize)
+        GlucyBadge(size = badgeSize, fullColor = fullColorBadge)
         Spacer(Modifier.width(badgeSize * 0.28f))
         Text(
             text = name,
@@ -82,18 +83,28 @@ fun GlucyBadge(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    fullColor: Boolean = false,
 ) {
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(containerColor),
+            .background(if (fullColor) Color.Transparent else containerColor),
         contentAlignment = Alignment.Center,
     ) {
+        if (fullColor) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_background),
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
         Image(
-            painter = painterResource(R.drawable.ic_launcher_monochrome),
+            painter = painterResource(
+                if (fullColor) R.drawable.ic_launcher_foreground else R.drawable.ic_launcher_monochrome
+            ),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(contentColor),
+            colorFilter = if (fullColor) null else ColorFilter.tint(contentColor),
             modifier = Modifier.requiredSize(size * 1.5f),
         )
     }

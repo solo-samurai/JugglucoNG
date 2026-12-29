@@ -228,12 +228,16 @@ object WearToggleSync {
 
     // ------------------------------------------------------------- phone side
 
-    /**
-     * What each watch was last sent, so the ride-along stays silent per watch.
-     * One shared value let a send to one watch hide a change from another, and a
-     * broadcast that never landed hid it from all of them.
-     */
-    private val lastSentHashByNode = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    // The transport can accept a snapshot without the watch applying it. Like
+    // display prefs and alert configs, answer each request without caching a send.
+    private val delivery = WearPrefsDelivery(
+        encode = { encode(currentState()) },
+        send = { node, payload ->
+            MessageSender.getMessageSender()?.let { sender ->
+                if (node == null) sender.sendToggleState(payload) else sender.sendToggleState(node, payload)
+            }
+        },
+    )
 
     /** Phone: applies a watch command, then reports the resulting state back. */
     @JvmStatic
@@ -251,53 +255,16 @@ object WearToggleSync {
 
     @JvmStatic
     fun pushTo(nodeName: String?) {
-        if (Applic.isWearable) return
-        val target = nodeName ?: return
-        runCatching {
-            val payload = encode(currentState())
-            val sender = MessageSender.getMessageSender()
-            if (sender == null || !MessageSender.outgoingAllowed()) {
-                lastSentHashByNode.remove(target)
-                return
-            }
-            sender.sendToggleState(target, payload)
-            lastSentHashByNode[target] = payload.contentHashCode()
-        }.onFailure {
-            lastSentHashByNode.remove(target)
-            Log.stack(LOG_ID, "pushTo", it)
-        }
+        if (!Applic.isWearable) runCatching { delivery.pushTo(nodeName) }.onFailure { Log.stack(LOG_ID, "pushTo", it) }
     }
 
-    /** Phone: broadcasts after a local change, so the watch never lags. */
     @JvmStatic
     fun push() {
-        if (Applic.isWearable) return
-        runCatching {
-            val payload = encode(currentState())
-            MessageSender.getMessageSender()?.sendToggleState(payload)
-            // Which watches it reached is unknown here; let each one's next
-            // ride-along confirm it rather than assume it arrived.
-            lastSentHashByNode.clear()
-        }.onFailure { Log.stack(LOG_ID, "push", it) }
+        if (!Applic.isWearable) runCatching { delivery.push() }.onFailure { Log.stack(LOG_ID, "push", it) }
     }
 
-    /** Phone: silent unless something moved, for the periodic ride-along. */
-    @JvmStatic
-    fun pushIfChanged(nodeName: String?) {
-        if (Applic.isWearable) return
-        val target = nodeName ?: return
-        runCatching {
-            val payload = encode(currentState())
-            val hash = payload.contentHashCode()
-            if (lastSentHashByNode[target] == hash) return
-            // Nothing went out without a sender, so nothing is remembered as sent.
-            val sender = MessageSender.getMessageSender() ?: return
-            if (!MessageSender.outgoingAllowed()) return
-            sender.sendToggleState(target, payload)
-            lastSentHashByNode[target] = hash
-        }.onFailure {
-            lastSentHashByNode.remove(target)
-            Log.stack(LOG_ID, "pushIfChanged", it)
-        }
-    }
+    /** Called on the phone's settings worker. Success means queued for this
+     * watch, not proof it applied Auto or accepted a sensor reading. */
+    internal fun pushAutoChange(nodeId: String, sender: MessageSender): Boolean =
+        delivery.pushAfterChange(nodeId, sender.nodes.orEmpty().map { it.id }, sender::sendToggleStateChecked)
 }

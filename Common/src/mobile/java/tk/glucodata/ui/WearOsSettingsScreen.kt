@@ -52,9 +52,12 @@ import tk.glucodata.R
 import tk.glucodata.WatchInterop
 import tk.glucodata.WatchInterop.WearNodeInfo
 import tk.glucodata.WearProtocol
+import tk.glucodata.WearDirectSet
 import tk.glucodata.WearSensorClaimState
 import tk.glucodata.WearSensorClaimStatus
 import tk.glucodata.WearToggleSync
+import tk.glucodata.drivers.ManagedSensorIdentityRegistry
+import tk.glucodata.drivers.ManagedSensorUiFamily
 import tk.glucodata.ui.components.*
 import tk.glucodata.ui.symbols.Symbols
 import tk.glucodata.update.UpdateArtifacts
@@ -62,15 +65,25 @@ import tk.glucodata.watchinstall.WatchAdbPairingStore
 
 // The switches express intent. Only a fresh claim can confirm a handoff.
 internal val WearNodeInfo.directChecked: Boolean
-    get() = directRequested || when (claimState) {
-        null -> directSensorMode > 0
-        else -> claimState != WearSensorClaimState.PHONE_OWNS
-    }
+    get() = if (globalDirectStatus != WearDirectSet.STATUS_LEGACY) globalDirectStatus != WearDirectSet.STATUS_OFF
+        else directRequested || when (claimState) {
+            null -> directSensorMode > 0
+            else -> claimState != WearSensorClaimState.PHONE_OWNS
+        }
 
 private val WearNodeInfo.enterChecked get() = enterRequested || watchNumsMode > 0
 
 internal val WearNodeInfo.sensorStatus: Int
     get() = when {
+        // The current global intent overrides stale legacy/native reports.
+        globalDirectStatus == WearDirectSet.STATUS_OFF -> R.string.unknown
+        globalDirectStatus == WearDirectSet.STATUS_WARMUP -> R.string.sensor_warming_up
+        // A temporary proven local fallback keeps the Direct request enabled.
+        globalDirectStatus != WearDirectSet.STATUS_LEGACY && directFallbackOnPhone -> R.string.wear_route_via_phone
+        globalDirectStatus == WearDirectSet.STATUS_WATCH -> R.string.wear_claim_state_connected
+        globalDirectStatus == WearDirectSet.STATUS_PENDING -> R.string.wear_claim_state_requesting
+        // A newly accepted phone reading supersedes a stale legacy claim.
+        directRequested && directFallbackOnPhone -> R.string.wear_route_via_phone
         claimState == WearSensorClaimState.CONNECTED -> R.string.wear_claim_state_connected
         claimState == WearSensorClaimState.REQUESTING || directPending -> R.string.wear_claim_state_requesting
         claimState == WearSensorClaimState.PHONE_OWNS -> R.string.wear_route_via_phone
@@ -125,14 +138,25 @@ fun WearOsConfigScreen(navController: NavController) {
     }
 
     val node = nodes?.firstOrNull { it.id == selectedId }
-    fun runAction(notify: Boolean = false, action: () -> Boolean) {
+    var setupError by rememberSaveable { mutableStateOf<String?>(null) }
+    setupError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { setupError = null },
+            title = { Text(stringResource(R.string.wear_direct_sensor_on_watch)) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { setupError = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
+    fun runAction(notify: Boolean = false, failureText: () -> String? = { null }, action: () -> Boolean) {
         if (busy || refreshing) return
         busy = true
         scope.launch {
             try {
                 val ok = withContext(Dispatchers.IO) { action() }
                 if (!ok || notify) {
-                    Toast.makeText(context, if (ok) R.string.wear_request_queued else R.string.wentwrong, Toast.LENGTH_SHORT).show()
+                    val rejectedSetup = if (ok) null else failureText()
+                    if (rejectedSetup != null) setupError = rejectedSetup
+                    else Toast.makeText(context, if (ok) R.string.wear_request_queued else R.string.wentwrong, Toast.LENGTH_SHORT).show()
                 }
             } finally {
                 refresh++
@@ -174,8 +198,17 @@ fun WearOsConfigScreen(navController: NavController) {
             }
         },
         onDirect = { checked ->
-            if (node != null) runAction {
-                WatchInterop.applyStandaloneSensorMode(node.id, node.isGalaxy, checked, node.enterChecked)
+            if (node != null) {
+                var unprepared: String? = null
+                runAction(failureText = {
+                    unprepared?.let { sensor ->
+                        val key = if (ManagedSensorIdentityRegistry.resolvePersistedFamily(sensor) == ManagedSensorUiFamily.MEDTRUM)
+                            R.string.wear_medtrum_setup_rejected else R.string.wear_sensor_setup_rejected
+                        context.getString(key, sensor)
+                    }
+                }) {
+                    WatchInterop.applyStandaloneSensorMode(node.id, node.isGalaxy, checked, node.enterChecked) { unprepared = it }
+                }
             }
         },
         onEnter = { checked ->

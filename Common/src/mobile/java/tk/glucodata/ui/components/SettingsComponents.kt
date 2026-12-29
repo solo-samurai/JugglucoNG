@@ -14,6 +14,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -144,11 +151,11 @@ fun DisclosingSwitchCard(
             AdaptiveTrailingRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = enabled) { onCheckedChange(!checked) }
+                    .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
                     .heightIn(min = 72.dp)
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 trailingContent = {
-                    StyledSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+                    StyledSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
                 }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -384,7 +391,8 @@ fun SettingsNavSwitchItem(
             StyledSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
-                enabled = switchEnabled
+                enabled = switchEnabled,
+                modifier = Modifier.semantics { contentDescription = title }
             )
         }
     )
@@ -416,7 +424,11 @@ fun SettingsSwitchItem(
         } else {
             null
         },
-        modifier = modifier,
+        // The entire Surface owns the click. Its passive thumb has no semantics of its own.
+        modifier = modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(checked)
+        },
         subtitleStyle = subtitleStyle,
         searchAnchor = searchAnchor,
         containerColor = containerColor,
@@ -475,13 +487,13 @@ fun MasterSwitchCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 84.dp)
-                .clickable(enabled = enabled) { onCheckedChange(!checked) }
+                .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             trailingContent = {
                 StyledSwitch(
                     checked = checked,
                     enabled = enabled,
-                    onCheckedChange = onCheckedChange
+                    onCheckedChange = null
                 )
             }
         ) {

@@ -103,8 +103,9 @@ static void remake( RadioButton[] sensordirect, RadioButton[] nswitch,  Node nod
         }
     else {
         String name=makenodename(node);
-        dirval=Natives.directsensorwatch(name);
+        dirval=WearRoutingRequest.legacyDialogDirectMode(name,Natives.directsensorwatch(name));
         numsval=Natives.hasWatchNums(name);
+        if(numsval>=0 && WearRoutingRequest.enterRequested(name)) numsval=1;
         }
     if(dirval<0)  {
         for(var v:sensordirect) {
@@ -137,8 +138,28 @@ static void remake( RadioButton[] sensordirect, RadioButton[] nswitch,  Node nod
     }
 
 
+// Closing is not an explicit Direct command. A route or its setup may
+// have changed while this dialog was visible; an amounts-only edit must
+// preserve the current route, not the radio's old snapshot.
+static void applySettingsOnClose(Node node, boolean watchdirect, boolean watchnums,
+        boolean initialDirect, boolean initialNums) {
+    String name=makenodename(node);
+    Boolean modern=WearRoutingRequest.modernDirectRequested(name);
+    if(modern!=null) {
+        boolean directEdited=watchdirect!=initialDirect;
+        boolean numsEdited=watchnums!=initialNums;
+        if(!directEdited) {
+            if(numsEdited) WearRoutingRequest.applyLegacyEnterOnly(name,isGalaxy(node),watchnums);
+            return;
+        }
+        if(!numsEdited) watchnums=WearRoutingRequest.enterRequested(name);
+    }
+    WearRoutingRequest.applyLegacySettings(name,isGalaxy(node),watchdirect,watchnums);
+    }
+
 static public void show(MainActivity context,View parent) {
    final int[] nodenumptr={-1};
+   final boolean[] initial={false,false};
 //    var start=getbutton(context,R.string.initwatchapp);
     var defaults=getbutton(context,context.getString(R.string.defaults));
     var directstring=context.getString(R.string.directsensor);
@@ -178,6 +199,8 @@ static public void show(MainActivity context,View parent) {
                 if(nodeslist!=null&&nodeslist.size()>pos) {
                     Node node=pos<0?null:nodeslist.get(pos);
                     remake(sswitch, nswitch,   node);
+                    initial[0]=swatch.isChecked();
+                    initial[1]=nwatch.isChecked();
                     }
                 }
             catch(Throwable e) {
@@ -219,8 +242,7 @@ static public void show(MainActivity context,View parent) {
                 var node=nodeslist.get(nodenumptr[0]);
                 var name=makenodename(node);
                 {if(doLog) {Log.i(LOG_ID,"watch nums  "+name+" "+watchnums);};};
-                byte[] netinfo=Natives.getmynetinfo(name,true,watchdirect?1:-1,isGalaxy(node),watchnums?1:-1);
-                Applic.switchbluetooth(name,netinfo,watchdirect);
+                applySettingsOnClose(node,watchdirect,watchnums,initial[0],initial[1]);
                 }
             else {
                 {if(doLog) {Log.i(LOG_ID,"nodenumptr[0]="+nodenumptr[0]);};};

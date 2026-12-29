@@ -14,6 +14,7 @@
 	<string name="amountshort">@string/amountsname</string>
     <string name="amountsname">Значения</string>
 	<string name="android13">Android</string>
+
     <string name="background">Зад. фон</string>
     <string name="backgroundshort">Позади</string>
     <string name="blueormirror">Датчик через Bluetooth должен быть включен или он должен быть настроен как клон</string>
@@ -401,7 +402,7 @@
     <string name="amounts">Объемы</string>
     <string name="scans">Сканы</string>
     <string name="stream">Поток</string>
-    
+
     <string name="exchanges">Отправить/Получить</string>
 
     <!-- Missing UI Translations -->
@@ -413,7 +414,7 @@
     <string name="theme_dark">Темная</string>
     <string name="advanced_title">Дополнительно</string>
     <string name="debug_logs">Журналы отладки</string>
-    
+
     <!-- LibreView Settings -->
     <string name="libreview_config">LibreView</string>
     <string name="libreview_desc">Синхронизация с Abbott LibreView</string>
@@ -483,19 +484,19 @@
     <string name="reconnect_sensor_desc">Это сбросит соединение и попытается подключиться снова.</string>
     <string name="reconnect">Переподключить</string>
     <string name="ican_reset_bluetooth_binding">Сбросить привязку Bluetooth (данные сохранятся)</string>
-    
+
     <string name="forget_sensor_title">Забыть датчик?</string>
     <string name="forget_sensor_desc">Это удалит датчик из списка. Он может появиться снова при сканировании.</string>
     <string name="forget">Забыть</string>
-    
+
     <string name="reset_sensor_title">Сброс датчика?</string>
     <string name="reset_sensor_desc">Это сбросит датчик Sibionics 2. Продолжить?</string>
     <string name="reset_sensor">Сброс датчика</string>
-    
+
     <string name="reset_all_title">Сбросить все?</string>
     <string name="reset_all_desc">Очистить старые данные, калибровки и сбросить датчик?</string>
     <string name="reset_all">Сбросить все</string>
-    
+
     <string name="enabled_status">Включен</string>
     <string name="disabled_status">Отключен</string>
     <string name="last_ble_status">Статус BLE</string>
@@ -508,7 +509,7 @@
     <string name="auto_reset_title">Автосброс</string>
     <string name="auto_reset_days">%1$d дней</string>
     <string name="auto_reset_never">Никогда</string>
-    
+
     <string name="googlescan">Сканирование Google</string>
     <string name="xdripbroadcast">Libre (patched App)</string>
 
@@ -534,10 +535,10 @@
     <string name="transmitter_id_label">ID Трансмиттера</string>
     <string name="transmitter_id_supporting">8-12 символов с этикетки трансмиттера</string>
     <string name="scan_sensor_title">Сканировать</string>
-    <string name="scan_sensor_instruction">QR-код на коробке вашего сенсора Sibionics</string>
-    <string name="scan_sensor_instruction_sibionics2">Отсканируйте код подключения на передатчике Sibionics 2 или выберите передатчик через Bluetooth ниже.</string>
-    <string name="scan_sensor_instruction_gs1procn">Отсканируйте код этикетки GS1 Pro или выберите датчик по Bluetooth ниже.</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Китай) подключается по Bluetooth. Держите датчик рядом и выберите его в списке ниже.</string>
+    <string name="scan_sensor_instruction">Отсканируйте QR-код на упаковке сенсора</string>
+    <string name="scan_sensor_instruction_sibionics2">Отсканируйте код подключения на передатчике Sibionics 2 или выберите его через Bluetooth ниже</string>
+    <string name="scan_sensor_instruction_gs1procn">Отсканируйте QR-код с упаковки GS1 Pro, чтобы активировать новый датчик\nBluetooth и ручной ввод работают только для уже активированного датчика</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Китай) подключается по Bluetooth — держите датчик рядом и выберите его в списке ниже</string>
     <string name="scan_qr_button">Сканировать QR</string>
     <string name="select_gallery_button">Выбрать из Галереи</string>
     <string name="skip_fake_sensor">Пропустить (Исп. фиктивный сенсор)</string>
@@ -685,6 +686,7 @@
     <string name="libre_setup_title">Настройка Libre</string>
     <string name="scan_libre_sensor">Сканировать сенсор Libre</string>
     <string name="libre_nfc_instruction">Приложите телефон к сенсору для сканирования</string>
+    <string name="glucy_former_name">Ранее JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Форк Juggluco</string>
     <string name="refreshing">Обновление…</string>
     <!-- Missing UI Translations -->
@@ -700,7 +702,7 @@
     <string name="juggluco_native">Нативный Juggluco</string>
     <string name="window_label">окно</string>
     <string name="auto_restart_algorithm">Автоперезапуск алгоритма</string>
-    
+
     <string name="status_bluetooth_off">Bluetooth выкл.</string>
     <string name="status_connection_failed">Ошибка подключения</string>
     <string name="status_connected">Подключено</string>
@@ -711,7 +713,7 @@
     <string name="sensor_warming_up">Идёт прогрев</string>
     <string name="sensor_error_code">Код ошибки датчика</string>
     <string name="status_disconnected">Отключено</string>
-    
+
     <string name="select_sensor_type">Выберите тип сенсора</string>
     <string name="choose_theme">Выберите тему</string>
     <string name="anytime_setup_title">Настройка Anytime / Yuwell</string>
@@ -1522,6 +1524,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_auto_sensor_switch_on_desc">Телефон и часы сами передают датчик друг другу, поэтому его читает то устройство, которое в зоне действия.</string>
     <string name="wear_auto_sensor_switch_off_desc">Датчик читает только выбранное вами устройство.</string>
     <string name="wear_direct_sensor_on_watch">Прямой датчик на часах</string>
+    <string name="wear_sensor_setup_rejected">Не удалось подготовить датчик %1$s. Убедитесь, что он настроен на часах, и попробуйте снова.</string>
+    <string name="wear_medtrum_setup_rejected">Не удалось подготовить Medtrum %1$s. На часах можно настроить только один Medtrum. Если вы больше не используете старый передатчик, нажмите и удерживайте его в разделе «Датчики» на часах и выберите «Забыть». Его показания также будут удалены с часов. Затем попробуйте снова.</string>
     <string name="wear_direct_sensor_watch_desc">Часы ищут датчик и принимают управление Bluetooth после первого принятого показания.</string>
     <string name="wear_direct_sensor_phone_desc">Режим компаньона: телефон сканирует и отправляет показания.</string>
     <string name="wear_claim_state_phone_owns">Датчиком управляет телефон</string>
@@ -1779,8 +1783,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="journal_show_tab_desc">Добавляет журнал в нижнюю навигацию</string>
     <string name="journal_rate_units_per_hour">%1$s ЕД/ч</string>
     <string name="journal_dashboard_types_title">Показывать на главной</string>
-    <string name="journal_dashboard_types_desc">Скрытые записи пропадают только с графика и из списка показаний на главной. В IOB, COB, прогнозе и подсказках дозы они по-прежнему учитываются.</string>
-    <string name="journal_entry_types_order_desc">Меню + и меню добавления на графике показывают их в этом порядке. Перетащите маркер, чтобы переместить.</string>
+    <string name="journal_hide_markers">Скрыть метки</string>
+    <string name="journal_show_markers">Показать метки</string>
+    <string name="journal_chart_shortcut">Управление метками</string>
+    <string name="journal_chart_shortcut_desc">Добавить в меню графика кнопку для показа и скрытия меток</string>
+    <string name="journal_dashboard_types_desc">Переключатели влияют только на график и список показаний. Скрытые записи учитываются в расчётах.</string>
+    <string name="journal_entry_types_order_desc">Перетаскивайте строки, чтобы изменить порядок в обоих меню добавления.</string>
     <string name="journal_import_health_activity_desc">Добавлять тренировки и шаги в журнал</string>
     <string name="journal_section_main_screen">Главный экран</string>
     <string name="journal_section_dosing">Дозирование</string>
@@ -3139,6 +3147,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="aidex_adaptive_v2_desc">Адаптивная оценка по исходному сигналу с вероятным диапазоном</string>
     <string name="aidex_algorithm_rebuilding">Пересчёт истории датчика</string>
     <string name="aidex_algorithm_failed">Не удалось пересчитать историю датчика</string>
+    <string name="voice_sensor_connection_sound">Звук подключения сенсора</string>
+    <string name="voice_sensor_connection_desc">При первом подключении или после долгого перерыва</string>
     <string name="voice_chime_title">Сигнал перед глюкозой</string>
     <string name="voice_chime_desc">Короткий звук перед значением, чтобы успеть прислушаться</string>
     <string name="voice_speak_twice_title">Произносить дважды</string>
@@ -3656,9 +3666,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_settings_desc">ID приёмника и данные для подключения</string>
     <string name="libre3_managed_receiver_account">Использовать ID аккаунта LibreView</string>
     <string name="libre3_managed_receiver_desc">ID приёмника %1$s</string>
-    <string name="libre3_managed_identity_none">Не загружены</string>
+    <string name="libre3_managed_identity_none">Не настроены</string>
     <string name="libre3_managed_identity_list">Набор ключей %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">Обычно Glucy загружает эти данные при сканировании датчика Libre 3.</string>
+    <string name="libre3_managed_identity_desc">Feejig использует эти данные для подключения к датчикам Libre 3.</string>
     <string name="libre3_managed_receiver_own">ID приёмника телефона %1$s</string>
     <string name="libre3_managed_receiver_help">При переносе активного датчика используйте прежний ID приёмника.</string>
     <string name="libre3_managed_credentials">Данные для подключения</string>
@@ -3667,7 +3677,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_remove_title">Удалить данные для подключения?</string>
     <string name="libre3_managed_remove_desc">Подключённые датчики могут перестать передавать показания, пока данные не будут восстановлены.</string>
     <string name="libre3_managed_identity_source">Источник %1$s (sha256 %2$s…) с %3$s</string>
-    <string name="libre3_managed_identity_download">Загрузить ключи</string>
+    <string name="libre3_managed_identity_download">Настроить данные подключения</string>
     <string name="libre3_managed_source_url">URL источника ключей (https)</string>
     <string name="libre3_managed_source_digest">SHA-256 файла ключей</string>
     <string name="libre3_managed_source_save">Использовать источник</string>
@@ -3677,14 +3687,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_identity_remove">Удалить</string>
     <string name="libre3_managed_identity_imported">Импортировано ключей: %1$d</string>
     <string name="libre3_managed_identity_import_failed">Не удалось загрузить данные для подключения: %1$s</string>
-    <string name="libre3_managed_identity_missing">В разделе «Датчики» откройте «Добавить датчик → Libre → Libre 3», чтобы загрузить данные для подключения.</string>
+    <string name="libre3_managed_identity_missing">Чтобы настроить данные для подключения, откройте «Датчики → Добавить датчик → Libre → Libre 3».</string>
     <string name="libre3_status_services_missing">Нет нужных сервисов сенсора; повторяем попытку</string>
     <string name="libre3_lingo_identity_missing">В разделе «Датчики» откройте «Добавить датчик → Libre → Libre 3», чтобы импортировать файл идентификации Lingo перед сканированием.</string>
     <string name="libre3_lingo_version_unsupported">Этот сенсор Lingo использует неподдерживаемую версию протокола безопасности.</string>
     <string name="libre3_status_certificate_rejected">Сертификат сенсора не распознан; отсканируйте сенсор снова</string>
+    <string name="libre3_status_data_quality">Нет показаний (качество данных)</string>
     <string name="libre3_status_identity_missing">Ключи приложения Libre 3 не импортированы</string>
     <string name="libre3_status_lingo_identity_missing">Ключи приложения Lingo не импортированы</string>
     <string name="libre3_status_identity_rejected">Сенсор не принял ключи приложения</string>
+    <string name="libre3_status_rescan_nfc">Повторно отсканируйте датчик по NFC в режиме «Авто» на сопряжённом телефоне</string>
     <string name="libre3_managed_receiver_save_failed">Не удалось сохранить ID приёмника. Проверьте память устройства и повторите попытку. Сопряжение по NFC заблокировано до сохранения ID.</string>
 
     <string name="font_weight_light">Светлый</string>
@@ -3892,6 +3904,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_section_import">Импорт</string>
     <string name="health_connect_manage_permissions_title">Управление разрешениями</string>
     <string name="health_connect_manage_permissions_with_count">Управление разрешениями (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG теперь Glucy (Глюси)</string>
+    <string name="glucy_rename_body">Новое название и иконка. Датчики, показания и настройки на месте.</string>
     <string name="wear_open_status_title">Статус и настройки</string>
     <string name="wear_reset_defaults_confirm">Сбросить маршрутизацию Wear OS на этих часах и вернуть подключение к сенсору на телефон?</string>
     <string name="wear_route_via_phone">Через телефон</string>

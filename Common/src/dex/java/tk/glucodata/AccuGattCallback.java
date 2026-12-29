@@ -71,6 +71,8 @@ import java.util.concurrent.TimeUnit;
 import static tk.glucodata.util.sleep;
 
 public class AccuGattCallback extends SuperGattCallback {
+    @Override public int getReadingIntervalMinutes() { return 5; }
+
 static private final String LOG_ID="AccuGattCallback";
 //See: https://gist.github.com/sam016/4abe921b5a9ee27f67b3686910293026
 //https://blog.naver.com/leevisual/222198512058
@@ -291,6 +293,7 @@ private boolean activeLink(BluetoothGatt gatt) {
 public synchronized void onConnectionStateChange(BluetoothGatt bluetoothGatt, int status, int newState) {
     if (!acceptConnectionAttemptCallback(bluetoothGatt, newState)) return;
     noteFirstGattCallback("onConnectionStateChange", bluetoothGatt);
+    noteConnectionForChime(bluetoothGatt, status, newState);
     long tim = System.currentTimeMillis();
     final var bondstate = bluetoothGatt.getDevice().getBondState();
     if (doLog) {

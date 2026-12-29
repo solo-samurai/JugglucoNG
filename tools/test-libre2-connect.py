@@ -73,6 +73,7 @@ import android.bluetooth.BluetoothProfile;
 import static java.util.Objects.nonNull;
 
 class SuperGattCallback {
+    final void noteConnectionForChime(BluetoothGatt gatt, int status, int state) {}
     static boolean doLog=false, isWearable=false, autoconnect=true;
     static final int GATT_SUCCESS=0;
     static final String LOG_ID="test";

@@ -1,4 +1,4 @@
-# JugglucoNG — repository instructions
+# Glucy — repository instructions
 
 Shared rules for all coding agents. Apply the relevant sections; load linked guidance only when needed. This is the authoritative project instruction file.
 

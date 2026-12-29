@@ -137,6 +137,8 @@ class MessageSender(val activity: Context):CapabilityClient.OnCapabilityChangedL
         val previousIds = previous.orEmpty().mapTo(HashSet()) { it.id }
         val reachableIds = ns.mapTo(HashSet()) { it.id }
         if (previousIds != reachableIds) {
+            WearProtocol.forgetBareV1(previousIds - reachableIds)
+            SensorOwnershipRuntime.onOwnershipPeersChanged(previousIds - reachableIds, reachableIds - previousIds)
             if (isWearable) {
                 WearSync2.onRepairPeersChanged(reachableIds)
                 // Pull from the last local reading on discovery and reconnect,
@@ -147,7 +149,9 @@ class MessageSender(val activity: Context):CapabilityClient.OnCapabilityChangedL
             // Negotiate along with discovery traffic, including when the phone
             // re-enables sync and a watch reading locally has no history request.
             for (id in reachableIds - previousIds) {
-                nameSendMessage(id, WearMessagePath.PROTOCOL, WearProtocol.handshake())
+                nameSendMessage(id, WearMessagePath.PROTOCOL, WearProtocol.handshake(requestReply = true))
+                if (isWearable) WearSensorClaim.onRoutePeerAvailable(id)
+                else WearRoutingRequest.onPeerAvailable(id, reconnected = true)
             }
         }
         sendnetinfo();
@@ -226,8 +230,12 @@ public fun startWearOSActivity(nodeName:String) {
     nameSendMessage(nodeName,WearMessagePath.START,data)
     }
 public fun toDefaults(node:Node) {
-    val nodata:ByteArray=byteArrayOf(0)
-    nodeSendmessage(node,WearMessagePath.DEFAULTS,nodata)
+    WearRoutingRequest.clear(node.id)
+    val setOff = WearDirectSet.stopPayload(node.id)
+    if (setOff == null) WearRoutingRequest.stopLegacyIntent(node.id)
+    nodeSendmessage(node, WearMessagePath.DEFAULTS, setOff ?: WearRouteProtocol.legacyCommand(false))
+    // Retry modern OFF even if the native defaults message does not arrive.
+    if (setOff != null) WearDirectSet.scheduleRetry(node.id)
     }
 /*
 private fun startnodedetection(context: Context):String? {
@@ -343,6 +351,9 @@ private fun nodeSendmessage(node:Node,messagePath: WearMessagePath,data:ByteArra
     public fun sendToggleState(nodeName:String,data:ByteArray) {
         nameSendMessage(nodeName,WearMessagePath.TOGGLES,data)
      }
+    internal fun sendToggleStateChecked(nodeId: String, payload: ByteArray): Boolean =
+        nameSendMessageResult(nodeId, WearMessagePath.TOGGLES, payload, timeoutSeconds = 5L)
+
     /** Phone: mirrors full built-in alert configs (thresholds, sound/delivery, evaluation). */
     public fun sendAlertConfig(data:ByteArray) {
         sendmessage(WearMessagePath.ALERT_CONFIG,data)
@@ -379,8 +390,24 @@ private fun nodeSendmessage(node:Node,messagePath: WearMessagePath,data:ByteArra
     public fun sendbluetooth( name:String,on:Boolean) {
         sendbool(WearMessagePath.BLUETOOTH,name,on)
      }
-    public fun sendSensorHandoff(name:String, data:ByteArray): Boolean {
-        return nameSendMessageResult(name, WearMessagePath.SENSOR_HANDOFF, data)
+    // Capable peers use one complete, explicitly acknowledged route set.
+    internal fun sendDirectSetRoute(name: String, data: ByteArray): Boolean =
+        nameSendMessageResult(name, WearMessagePath.BLUETOOTH, data, timeoutSeconds = 5L)
+    internal fun sendDirectSetReply(name: String, data: ByteArray): Boolean =
+        nameSendMessageResult(name, WearMessagePath.SENSOR_CLAIM_STATUS, data, timeoutSeconds = 5L)
+    // Released single-sensor peers use exactly one byte. Recheck capability
+    // here too: discovery can upgrade a peer while an old ON is queued.
+    // Legacy OFF remains available for safe return/retirement.
+    internal fun sendLegacyDirectRoute(name: String, direct: Boolean): Boolean =
+        (!direct || WearProtocol.directSetCapability(name) == false) &&
+            nameSendMessageResult(name, WearMessagePath.BLUETOOTH, WearRouteProtocol.legacyCommand(direct), timeoutSeconds = 5L)
+
+    internal fun sendAutoReturn(name: String, frame: WearRouteProtocol.AutoReturn): Boolean =
+        nameSendMessageResult(name, WearMessagePath.SYNC2_RETURN, WearRouteProtocol.encodeAutoReturn(frame), timeoutSeconds = 5L)
+
+    @JvmOverloads
+    public fun sendSensorHandoff(name:String, data:ByteArray, timeoutSeconds: Long = 60L): Boolean {
+        return nameSendMessageResult(name, WearMessagePath.SENSOR_HANDOFF, data, timeoutSeconds = timeoutSeconds)
      }
     private fun sendOnmessages( node:String,on:Boolean) {
         if(doLog) {Log.i(LOG_ID,"sendNameMessageOn($node,$on)");}
@@ -439,11 +466,7 @@ companion object {
     @JvmStatic
     fun sendSensorClaimStatus() {
         if (!isWearable) return
-        val sender = messagesender ?: return
-        sender.sendmessage(
-            WearMessagePath.SENSOR_CLAIM_STATUS,
-            byteArrayOf(WearSensorClaim.currentStateValue().toByte()),
-        )
+        messagesender?.sendmessage(WearMessagePath.SENSOR_CLAIM_STATUS, byteArrayOf(WearSensorClaim.currentStateValue().toByte()))
     }
 
     @JvmStatic
@@ -525,11 +548,17 @@ companion object {
         val context = Applic.app ?: return false
         if (!GoogleServices.isPlayServicesAvailable(context)) return false
         return runCatching {
+            // The caller may have already revoked the route, or be recovering
+            // stale disabled-companion prefs. Persist the OFF revision first.
+            val setOff = WearDirectSet.stopPayload(nodeId)
+            if (setOff == null) WearRoutingRequest.stopLegacyIntent(nodeId)
+            val payload = setOff ?: WearRouteProtocol.legacyCommand(false)
             Wearable.getMessageClient(context)
-                .sendMessage(nodeId, WearMessagePath.BLUETOOTH.wire, byteArrayOf(0))
+                .sendMessage(nodeId, WearMessagePath.BLUETOOTH.wire, payload)
                 .addOnFailureListener { th ->
                     Log.stack(LOG_ID, "stop direct sensor on $nodeId", th)
                 }
+            if (outgoingAllowed() && setOff != null) WearDirectSet.scheduleRetry(nodeId)
             true
         }.onFailure { th ->
             Log.stack(LOG_ID, "queue direct sensor stop on $nodeId", th)
@@ -600,6 +629,12 @@ companion object {
         val target = nodeName ?: return
         val sender = messagesender ?: return
         sender.nameSendMessage(target, WearMessagePath.PROTOCOL, WearProtocol.handshake())
+    }
+
+    /** Re-negotiate a peer after process restart or a missed discovery report. */
+    internal fun requestProtocol(nodeId: String) {
+        messagesender?.nameSendMessage(nodeId, WearMessagePath.PROTOCOL,
+            WearProtocol.handshake(requestReply = true))
     }
 
     /** Called while the companion transport can still notify connected watches. */
@@ -697,6 +732,17 @@ companion object {
         if (!advertised.isNullOrEmpty()) return sendSyncMessage(WearMessagePath.SYNC2_CAL, data)
         val requester = sender.historyPeer.get() ?: return false
         return sender.sendHistoryTo(requester, WearMessagePath.SYNC2_CAL, data, timeoutSeconds = 5L)
+    }
+
+    /** Discovered ownership peers only; history requesters are not route evidence. */
+    @JvmStatic fun ownershipTargets(): Set<String> =
+        messagesender?.nodes.orEmpty().mapTo(HashSet()) { it.id }
+
+    /** Unlike the broadcast helper, report the actual targeted transport result. */
+    @JvmStatic fun sendOwnershipReportTo(node: String, data: ByteArray, timeoutSeconds: Long): Boolean {
+        val sender = messagesender ?: return false
+        if (!outgoingAllowed() || sender.nodes?.any { it.id == node } != true) return false
+        return sender.nameSendMessageResult(node, WearMessagePath.SYNC2_OWN, data, timeoutSeconds)
     }
 
     /**

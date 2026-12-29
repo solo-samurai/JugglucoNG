@@ -25,6 +25,23 @@ from production builds in 1.2.3. Missing/empty credentials stop the build before
 Gradle; every configured host, username and password must also be present in
 each requested APK's `libg.so`, for every selected ABI, before staging succeeds.
 
+For Libre 3 and 3 Plus, the wrapper retrieves the [pinned app identity](libre3-managed-handoff.md)
+from Turbo Gateway or Arweave at build time. Set `LIBRE3_IDENTITY_FILE` to an
+existing copy of the same JSON or XZ file to build without contacting those
+mirrors. The wrapper checks the decompressed SHA-256 before Gradle runs and
+checks the asset in each APK before staging. A missing or mismatched input
+stops the build. Keep the payload out of Git and logs. Anyone with the APK can
+extract this shared app key. Sensor PINs and pairing keys stay out of the build.
+
+Direct Gradle builds omit the asset by default and retain the runtime download.
+To test offline setup, prepare a fresh private directory and pass its absolute
+path to Gradle for either flavor.
+
+```sh
+python3 scripts/dist/dist.py libre3-assets --dir "$PWD/build/private/libre3-assets"
+./gradlew :Common:assembleMobileDebug -Plibre3IdentityAssets="$PWD/build/private/libre3-assets"
+```
+
 Verified outputs are in `build/dist/<target>/`. Only the requested variants are
 staged/reported. A failed build clears the previous distribution for that target.
 Raw `Common/build/outputs/apk` can still contain older variants; do not upload
@@ -199,8 +216,8 @@ package/version, both ARM ABIs and inventoried JNI bytes before artifact upload.
 
 Artifacts are named `distribution-pr547-phone-<full-head-SHA>` for PRs and
 `distribution-main-phone-<full-source-SHA>` for main. The actual APK files are
-`JugglucoNG-test-pr547-<12-character-head-SHA>-phone.apk` or
-`JugglucoNG-test-main-<12-character-source-SHA>-phone.apk`; other variants end in
+`Glucy-test-pr547-<12-character-head-SHA>-phone.apk` or
+`Glucy-test-main-<12-character-source-SHA>-phone.apk`; other variants end in
 `phone-dub`, `wear`, or `wear-dub`. Each archive includes `build-info.json` with
 the full source commit, named APKs and their checksums; PR metadata also records
 the trusted controller commit and signing certificate. Renaming copies preserves
@@ -224,9 +241,10 @@ can use the CLI command. Workflow dispatch requires repository write access,
 which is why the comment command exists for JetFoxy. No PAT or GitHub App is needed.
 
 After a successful comment-requested build, GitHub Actions automatically replies
-on the requesting PR/issue with a direct artifact ZIP link, its expiry, the exact
-source commit and a test-build warning. Download requires GitHub sign-in. A rerun
-updates the same bot reply; failed/rejected builds never post a ready link.
+on the requesting PR/issue—and on any open same-repository issue linked to close
+with that PR—with a direct artifact ZIP link, its expiry, the exact source commit
+and a test-build warning. Download requires GitHub sign-in. A rerun updates the
+same bot reply; failed/rejected builds never post a ready link.
 Workflow dispatch continues to use the run's Artifacts section. The reply job runs
 only trusted main code, has `issues: write` and `pull-requests: write` for issue/PR
 replies plus `actions: read`, and has no signing secrets or `contents: write`.
@@ -249,10 +267,11 @@ production-signed APKs plus `update-manifest.json`, and posts a prerelease title
 `nightly-YYYY-MM-DD-<12-character-main-SHA>` so different snapshots on one date
 do not overwrite each other. Notes start with an experimental/testing warning,
 identify the exact source and link changes since the previous nightly. APK files
-are named `JugglucoNG-nightly-YYYY-MM-DD-<12-character-main-SHA>-phone.apk`,
+are named `Glucy-nightly-YYYY-MM-DD-<12-character-main-SHA>-phone.apk`,
 with `phone-dub`, `wear` and `wear-dub` for the other variants. The manifest's
-file entries use these published names. Verified APK bytes/signatures are unchanged;
-regular-release filenames keep their version-based names. Internal
+file entries use these published names. Nightly selection and retention still
+recognize complete sets of previously published JugglucoNG APKs. Staging preserves
+APK bytes and signatures. Regular releases keep their version-based names. Internal
 APK version names/codes remain canonical; successive nightlies can show the same
 app version. They update the matching existing app, so back up settings/data
 before testing. They do not become GitHub's latest release or enter the normal
@@ -288,9 +307,16 @@ new-baseline procedure below is complete.
 
 ## glucy.org update mirror
 
-**App updates → Update source → glucy.org → Save** selects an opt-in mirror.
-GitHub remains the default with its existing SourceForge fallback; custom sources
-are unchanged. The website's `/releases.json` is a separate manual-download
+Fresh sideloads enable automatic metadata checks against the official GitHub release feed.
+Checks run at the selected interval (daily by default, or every 2, 3 or 7 days), including
+before the first automatic check; **Check now** remains immediate. Downloads and installation
+remain manual. Existing choices are preserved, and a custom update source requires explicitly
+turning on **Check automatically**.
+
+Once deployed, the independent mirror can be selected under **App updates → Update source**
+by entering `https://glucy.org/updates/stable/update-manifest.json`. The app does not offer
+an unverified preset. GitHub remains the default with its existing SourceForge fallback;
+custom sources are unchanged. The website's `/releases.json` is a separate manual-download
 feed, not an app manifest.
 
 Suggested nginx mapping: serve `/updates/` from `/srv/glucy/updates/` with a
@@ -337,9 +363,11 @@ versionCode no greater than a previous release manifest. It builds all four
 APKs through the shared build, verifies the downloaded set again, runs the
 existing `make-update-manifest.sh`, and validates manifest contents against APKs.
 The schema remains 1, with only the two phone entries; Wear stays out of the
-phone updater. Names match existing releases exactly. The default release is
-latest even with an `-Alpha` name, matching 1.2.2; prerelease is explicit.
-Generated release notes compare against GitHub's latest published non-prerelease,
+phone updater. Versioned public files use `Glucy-<tag>*.apk`. Test and nightly APKs
+also use the Glucy prefix. Internal Gradle outputs keep their original names.
+The default release is latest even with an `-Alpha` name, matching 1.2.2; prerelease is explicit.
+A committed `docs/releases/<tag>.md` supplies the regular release notes when present.
+Otherwise generated release notes compare against GitHub's latest published non-prerelease,
 including when the new version is marked prerelease. Nightlies and other
 prereleases cannot become that changelog baseline. Nightly notes keep their
 separate previous-nightly comparison.
@@ -392,6 +420,57 @@ protected environment is trusted with signing. Ordinary PR/fork CI has no signin
 secrets. Signing workflow/controller runs must come from the main **branch**;
 the explicit owner gate can additionally trust an exact PR snapshot. Requesting
 an APK does not grant approval authority. No signing job has `contents: write`.
+
+### Optional community release announcements
+
+After the regular Release workflow verifies and publishes the complete asset set,
+its separate `notify-telegram` job posts one formatted changelog to the official
+[@glucyorg](https://t.me/glucyorg) channel. It reads the published release notes,
+keeps complete bullets and headings within Telegram's 4096-character limit,
+and links to the full GitHub release. When possible, changes from each section
+are represented. Translated rename notices and verbose PR attribution stay on
+GitHub. The post includes the [discussion group](https://t.me/glucy_chat).
+Nightly/prerelease/draft builds are not announced. The existing 1.3.4 release is
+already posted manually; no backfill or test post is necessary.
+
+To enable the job, create a dedicated bot with [@BotFather](https://t.me/BotFather)
+using `/newbot`. Add it as an administrator **only** in `@glucyorg`, enabling
+**Post Messages** and no other administrative permissions. Do not grant the
+bot access to the discussion group or signing environments. Save the new bot's
+token directly through GitHub Actions' secret UI or the interactive, masked CLI:
+
+```sh
+gh secret set GLUCY_TELEGRAM_BOT_TOKEN --repo ctqvva/Glucy
+```
+
+Never paste the token into chat, commit it, or put it in a command argument. The
+optional repository secret is injected only into the notification step, which
+uses a read-only GitHub token. The publishing and signing steps do not consume
+it. Removing the secret disables announcements. The bot token has no GitHub or
+APK-signing authority.
+
+An unconfigured bot, rejected Telegram request or unavailable Telegram service
+never blocks release publication or README refresh. The notification sends once,
+with no automatic retry: a timed-out request may have been delivered. Rerunning
+jobs from a previous successful publication attempt does not resend. Inspect the
+channel before manually posting after an ambiguous failure. Manual release
+promotion outside the Release workflow is not automatically announced.
+
+Discord uses an independent `notify-discord` job with the same publication
+gate, changelog selection, no-retry behavior, and read-only GitHub token. In
+your designated releases channel, open **Edit Channel → Integrations →
+Webhooks**, create an incoming webhook for release announcements, and copy
+its URL directly into the optional GitHub Actions secret:
+
+```sh
+gh secret set GLUCY_DISCORD_RELEASE_WEBHOOK_URL --repo ctqvva/Glucy
+```
+
+Use the official `https://discord.com/api/webhooks/…` URL; do not share the
+URL in chat or commit it. The webhook needs no server-wide bot privileges.
+One formatted embed links back to the full release, and notifications never
+ping individual users, roles, or everyone. Removing the secret disables
+Discord only. Existing releases are not backfilled.
 
 ## Private JNI inputs: inventory and provenance boundary
 

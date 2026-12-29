@@ -2,6 +2,7 @@
     <string name="language">tr</string>
     <string name="languagename">Dil</string>
 
+
     <string name="ok">Tamam</string>
     <string name="cancel">İptal</string>
 
@@ -235,7 +236,7 @@
  <string name="finish">Sonlandır</string>
  <string name="finishsensormessage">Akış için bu sensör kullanımı bırakılsın mı?
 </string>
- 
+
  <string name="email">E-Posta:</string>
  <string name="getaccountid">Hesap Kimliği Al</string>
 
@@ -385,7 +386,7 @@
     <string name="autoqrmessage">
 Bu telefondan ev ağınızdaki başka bir telefona veri gönderebilirsiniz.
 Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer telefonda Sol Menü → Fotoğraf ile taradığınızda bağlantı kurulacak ve bu telefondan tüm verileri alacaktır.</string>
-    
+
     <string name="googlescan">Google Tarama</string>
 
  <string name="watch">saat</string>
@@ -461,7 +462,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="amounts">Miktarlar</string>
     <string name="scans">Taramalar</string>
     <string name="stream">Akış</string>
-    
+
     <string name="exchanges">Gönder/Al</string>
     <string name="duration_days">gün</string>
     <string name="sensor_state">Status</string>
@@ -488,10 +489,10 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="transmitter_id_label">Verici Kimliği</string>
     <string name="transmitter_id_supporting">Verici etiketinden 8-12 karakter</string>
     <string name="scan_sensor_title">QR Kodunu Tara</string>
-    <string name="scan_sensor_instruction">Sibionics sensör kutusundaki QR kodunu tarayın.</string>
-    <string name="scan_sensor_instruction_sibionics2">Sibionics 2 vericisindeki bağlantı kodunu tarayın veya aşağıdan Bluetooth ile vericiyi seçin.</string>
-    <string name="scan_sensor_instruction_gs1procn">GS1 Pro etiket kodunu tarayın veya sensörü aşağıdan Bluetooth ile seçin.</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Çin) Bluetooth üzerinden eşleşir. Sensörü yakında tutun ve aşağıdaki listeden seçin.</string>
+    <string name="scan_sensor_instruction">Sensör ambalajındaki QR kodunu tarayın</string>
+    <string name="scan_sensor_instruction_sibionics2">Sibionics 2 vericisindeki bağlantı kodunu tarayın veya aşağıdan Bluetooth ile seçin</string>
+    <string name="scan_sensor_instruction_gs1procn">Yeni bir sensör etkinleştirmek için GS1 Pro ambalajındaki QR kodunu tarayın\nBluetooth ve manuel giriş yalnızca zaten etkinleştirilmiş bir sensör için çalışır</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Çin) Bluetooth üzerinden eşleşir — sensörü yakında tutun ve aşağıdaki listeden seçin</string>
     <string name="scan_qr_button">QR Tara</string>
     <string name="select_gallery_button">Galeriden Seç</string>
     <string name="skip_fake_sensor">Atla (Sahte sensör kullan)</string>
@@ -725,6 +726,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="time_range_summary">%1$s - %2$s</string>
     <string name="volume_vibration_profile">Ses/titresim profili</string>
     <string name="ICE">ICE</string>
+    <string name="glucy_former_name">Eski adı JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Fork of Juggluco</string>
     <string name="accuchek_scan_instruction">Accu-Chek SmartGuide sensörünüzdeki veri matrisini tarayın</string>
     <string name="accuchek_setup_title">Accu-Chek Kurulumu</string>
@@ -1504,6 +1506,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="wear_auto_sensor_switch_on_desc">Telefon ve saat sensörü kendi aralarında devrediyor; menzilde olan hangisiyse sensörü o okur.</string>
     <string name="wear_auto_sensor_switch_off_desc">Sensörü yalnızca seçtiğiniz cihaz okur.</string>
     <string name="wear_direct_sensor_on_watch">Saatte doğrudan sensör</string>
+    <string name="wear_sensor_setup_rejected">%1$s sensörü hazırlanamadı. Saatte kurulu olduğundan emin olun ve tekrar deneyin.</string>
+    <string name="wear_medtrum_setup_rejected">Medtrum %1$s hazırlanamadı. Saat yalnızca bir Medtrum kurulumunu destekler. Eski vericiyi artık kullanmıyorsanız saatteki Sensörler ekranında üzerine uzun basıp Unut seçeneğini seçin. Vericinin ölçümleri de saatten silinir. Ardından tekrar deneyin.</string>
     <string name="wear_direct_sensor_watch_desc">Saat sensörü arar ve ilk kabul edilen ölçümden sonra Bluetooth\'u devralır.</string>
     <string name="wear_direct_sensor_phone_desc">Yardımcı mod: telefon tarar ve değerleri gönderir.</string>
     <string name="wear_claim_state_phone_owns">Sensörü telefon yönetiyor</string>
@@ -1761,8 +1765,12 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="journal_show_tab_desc">Günlüğü alt gezinmeye ekler</string>
     <string name="journal_type_temp_basal">Geçici bazal</string>
     <string name="journal_dashboard_types_title">Ana ekranda göster</string>
-    <string name="journal_dashboard_types_desc">Gizlenen kayıtlar yalnızca ana grafikten ve ölçüm listesinden kalkar. IOB, COB, tahmin ve doz önerilerinde sayılmaya devam eder.</string>
-    <string name="journal_entry_types_order_desc">+ menüsü ve grafiğin ekleme menüsü bunları bu sırayla gösterir. Taşımak için tutamacı sürükleyin.</string>
+    <string name="journal_hide_markers">İşaretleri gizle</string>
+    <string name="journal_show_markers">İşaretleri göster</string>
+    <string name="journal_chart_shortcut">İşaret kısayolu</string>
+    <string name="journal_chart_shortcut_desc">Grafik menüsüne işaretleri gösterme ve gizleme seçeneği ekle</string>
+    <string name="journal_dashboard_types_desc">Bu ayarlar yalnızca grafiği ve ölçüm listesini etkiler. Gizli kayıtlar hesaplamalara dahil edilir.</string>
+    <string name="journal_entry_types_order_desc">Her iki ekleme menüsünü sıralamak için sürükleyin.</string>
     <string name="journal_import_health_activity_desc">Antrenmanları ve adımları günlüğe ekle</string>
     <string name="journal_section_main_screen">Ana ekran</string>
     <string name="journal_section_dosing">Dozlama</string>
@@ -3086,6 +3094,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="aidex_adaptive_v2_desc">Olası aralıkla ham sinyalden uyarlanabilir tahmin</string>
     <string name="aidex_algorithm_rebuilding">Sensör geçmişi yeniden hesaplanıyor</string>
     <string name="aidex_algorithm_failed">Sensör geçmişi yeniden hesaplanamadı</string>
+    <string name="voice_sensor_connection_sound">Sensör bağlantı sesi</string>
+    <string name="voice_sensor_connection_desc">Sensör ilk kez bağlandığında veya uzun bir aradan sonra yeniden bağlandığında</string>
     <string name="voice_chime_title">Glikozdan önce sinyal</string>
     <string name="voice_chime_desc">Önce kısa bir ses, böylece değer okunurken dinliyor olursunuz</string>
     <string name="voice_speak_twice_title">İki kez oku</string>
@@ -3552,9 +3562,9 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="libre3_managed_settings_desc">Alıcı kimliği ve bağlantı bilgileri</string>
     <string name="libre3_managed_receiver_account">LibreView hesap kimliğini kullan</string>
     <string name="libre3_managed_receiver_desc">Alıcı kimliği %1$s</string>
-    <string name="libre3_managed_identity_none">İndirilmedi</string>
+    <string name="libre3_managed_identity_none">Ayarlanmadı</string>
     <string name="libre3_managed_identity_list">Uygulama kimliği kümesi %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">Glucy normalde bu bilgileri bir Libre 3 sensörünü taradığınızda indirir.</string>
+    <string name="libre3_managed_identity_desc">Feejig, Libre 3 sensörlerine bağlanmak için bu bilgileri kullanır.</string>
     <string name="libre3_managed_receiver_own">Telefonun alıcı kimliği %1$s</string>
     <string name="libre3_managed_receiver_help">Etkin bir sensörü aktarırken aynı alıcı kimliğini kullanın.</string>
     <string name="libre3_managed_credentials">Bağlantı kimlik bilgileri</string>
@@ -3563,7 +3573,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="libre3_managed_remove_title">Bağlantı kimlik bilgileri kaldırılsın mı?</string>
     <string name="libre3_managed_remove_desc">Bağlı sensörler, kimlik bilgileri geri yüklenene kadar ölçüm göndermeyi durdurabilir.</string>
     <string name="libre3_managed_identity_source">%3$s üzerinden %1$s kaynağı (sha256 %2$s…)</string>
-    <string name="libre3_managed_identity_download">Kimlikleri indir</string>
+    <string name="libre3_managed_identity_download">Bağlantı bilgilerini ayarla</string>
     <string name="libre3_managed_source_url">Kimlik kaynağı URL’si (https)</string>
     <string name="libre3_managed_source_digest">Kimlik dosyası SHA-256 özeti</string>
     <string name="libre3_managed_source_save">Bu kaynağı kullan</string>
@@ -3573,14 +3583,16 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="libre3_managed_identity_remove">Kaldır</string>
     <string name="libre3_managed_identity_imported">%1$d uygulama kimliği içe aktarıldı</string>
     <string name="libre3_managed_identity_import_failed">Bağlantı bilgileri yüklenemedi: %1$s</string>
-    <string name="libre3_managed_identity_missing">Bağlantı kimlik bilgilerini indirmek için Sensörler bölümünde Sensör ekle → Libre → Libre 3 yolunu açın.</string>
+    <string name="libre3_managed_identity_missing">Bağlantı bilgilerini ayarlamak için Sensörler → Sensör ekle → Libre → Libre 3 yolunu izleyin.</string>
     <string name="libre3_status_services_missing">Sensör hizmetleri eksik; yeniden deneniyor</string>
     <string name="libre3_lingo_identity_missing">Taramadan önce bir Lingo kimlik dosyası içe aktarmak için Sensörler bölümünde Sensör ekle → Libre → Libre 3 yolunu açın.</string>
     <string name="libre3_lingo_version_unsupported">Bu Lingo sensörü desteklenmeyen bir güvenlik sürümü kullanıyor.</string>
     <string name="libre3_status_certificate_rejected">Sensör sertifikası tanınmadı; sensörü yeniden tarayın</string>
+    <string name="libre3_status_data_quality">Okuma yok (veri kalitesi)</string>
     <string name="libre3_status_identity_missing">Libre 3 uygulama kimliği içe aktarılmadı</string>
     <string name="libre3_status_lingo_identity_missing">Lingo uygulama kimliği içe aktarılmadı</string>
     <string name="libre3_status_identity_rejected">Sensör uygulama kimliğini kabul etmedi</string>
+    <string name="libre3_status_rescan_nfc">Eşleştirilmiş telefonda otomatik modda sensörü NFC ile tekrar tarayın</string>
     <string name="libre3_managed_receiver_save_failed">Alıcı kimliği kaydedilemedi. Cihaz depolamasını kontrol edip yeniden deneyin. Kimlik kaydedilene kadar NFC eşleştirmesi engellenir.</string>
 
     <string name="font_weight_light">İnce</string>
@@ -3788,6 +3800,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="health_connect_section_import">İçe aktar</string>
     <string name="health_connect_manage_permissions_title">İzinleri yönet</string>
     <string name="health_connect_manage_permissions_with_count">İzinleri yönet (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG artık Glucy</string>
+    <string name="glucy_rename_body">Yeni ad ve simge. Sensörleriniz, ölçümleriniz ve ayarlarınız değişmedi.</string>
     <string name="wear_open_status_title">Durum ve ayarlar</string>
     <string name="wear_reset_defaults_confirm">Bu saatteki Wear OS yönlendirmesi sıfırlanıp sensör bağlantısı telefona döndürülsün mü?</string>
     <string name="wear_route_via_phone">Telefon üzerinden</string>

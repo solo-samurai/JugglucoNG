@@ -24,7 +24,7 @@ request = module('request')
 SHA = 'e' * 40
 EXPECTED = {'pr_number': '547', 'source_sha': SHA, 'head_repo': 'JetFoxy/JugglucoNG'}
 PR = {'state': 'open', 'merged': False, 'mergeable': True,
-      'base': {'ref': 'main', 'repo': {'full_name': pr_build.REPOSITORY}},
+      'base': {'ref': 'main', 'repo': {'full_name': pr_build.REPOSITORY, 'id': 1103477332, 'owner': {'id': 3178592}}},
       'head': {'sha': SHA, 'repo': {'full_name': EXPECTED['head_repo']}}}
 
 
@@ -48,10 +48,17 @@ class PrSnapshot(unittest.TestCase):
         with patch.object(pr_build, 'api', return_value=PR):
             self.assertEqual(pr_build.snapshot(547), EXPECTED)
 
+    def test_renamed_base_retains_immutable_identity(self):
+        pr = copy.deepcopy(PR)
+        pr['base']['repo']['full_name'] = 'ctqvva/Glucy'
+        with patch.object(pr_build, 'api', return_value=pr):
+            self.assertEqual(pr_build.snapshot(547), EXPECTED)
+
     def test_closed_wrong_base_conflict_deleted_fork_and_invalid_sha_rejected(self):
         for mutate in [lambda p: p.update(state='closed'), lambda p: p.update(merged=True),
                        lambda p: p['base'].update(ref='develop'),
-                       lambda p: p['base']['repo'].update(full_name='evil/JugglucoNG'),
+                       lambda p: p['base']['repo'].update(id=123),
+                       lambda p: p['base']['repo']['owner'].update(id=123),
                        lambda p: p.update(mergeable=False), lambda p: p['head'].update(repo=None),
                        lambda p: p['head'].update(sha='main;echo secret')]:
             pr = copy.deepcopy(PR)
@@ -68,9 +75,9 @@ class PrSnapshot(unittest.TestCase):
 
     def test_controller_rejects_branch_tag_and_foreign_repo(self):
         for repo, ref in [(pr_build.REPOSITORY, 'refs/heads/pr'), (pr_build.REPOSITORY, 'refs/tags/main'), ('evil/repo', 'refs/heads/main')]:
-            with patch.dict(os.environ, {'GITHUB_REPOSITORY': repo, 'GITHUB_REF': ref}), self.assertRaises(ValueError):
+            with patch.dict(os.environ, {'GITHUB_REPOSITORY_ID': '1103477332', 'GITHUB_REPOSITORY_OWNER_ID': '3178592', 'GITHUB_REPOSITORY': repo, 'GITHUB_REF': ref}), self.assertRaises(ValueError):
                 pr_build.trusted_context()
-        with patch.dict(os.environ, {'GITHUB_REPOSITORY': pr_build.REPOSITORY, 'GITHUB_REF': 'refs/heads/main'}):
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY_ID': '1103477332', 'GITHUB_REPOSITORY_OWNER_ID': '3178592', 'GITHUB_REPOSITORY': pr_build.REPOSITORY, 'GITHUB_REF': 'refs/heads/main'}):
             pr_build.trusted_context()
 
     def test_missing_wrong_reviewer_environment_and_rejection_fail(self):
@@ -87,7 +94,7 @@ class PrSnapshot(unittest.TestCase):
                 pr_build.check_approval()
 
     def test_no_restore_or_verification_before_owner_approval(self):
-        env = {'GITHUB_REPOSITORY': pr_build.REPOSITORY, 'GITHUB_REF': 'refs/heads/main',
+        env = {'GITHUB_REPOSITORY_ID': '1103477332', 'GITHUB_REPOSITORY_OWNER_ID': '3178592', 'GITHUB_REPOSITORY': pr_build.REPOSITORY, 'GITHUB_REF': 'refs/heads/main',
                'GITHUB_RUN_ID': '123', **{k.upper(): v for k, v in EXPECTED.items()}}
         for command in ['restore', 'verify']:
             with patch.dict(os.environ, env), patch.object(sys, 'argv', ['pr-build.py', command]), \
@@ -140,7 +147,7 @@ class ApprovedCheckout(unittest.TestCase):
     def test_independent_verifier_receives_controller_pin_and_writes_provenance(self):
         out = self.source / 'build/dist/phone'
         out.mkdir(parents=True)
-        (out / 'JugglucoNG-1.2.3-Alpha.apk').write_bytes(b'fixture')
+        (out / 'Glucy-1.2.3-Alpha.apk').write_bytes(b'fixture')
         expected = dict(EXPECTED, source_sha=self.sha)
         with patch.dict(os.environ, {'GITHUB_SHA': SHA, 'GITHUB_RUN_ID': '123'}), \
              patch.object(pr_build.dist, 'ROOT', self.control), \
@@ -154,10 +161,24 @@ class ApprovedCheckout(unittest.TestCase):
         self.assertEqual(info['source_sha'], self.sha)
         self.assertEqual(info['certificate_sha256'], self.cert)
         self.assertEqual(info['controller_sha'], SHA)
-        self.assertEqual(info['apks'][0]['file'], f'JugglucoNG-test-pr547-{self.sha[:12]}-phone.apk')
+        self.assertEqual(info['apks'][0]['file'], f'Glucy-test-pr547-{self.sha[:12]}-phone.apk')
         self.assertEqual(info['apks'][0]['sha256'], pr_build.dist.digest(b'fixture'))
         self.assertEqual((staged / info['apks'][0]['file']).read_bytes(), b'fixture')
-        self.assertEqual((out / 'JugglucoNG-1.2.3-Alpha.apk').read_bytes(), b'fixture')
+        self.assertEqual((out / 'Glucy-1.2.3-Alpha.apk').read_bytes(), b'fixture')
+
+    def test_independent_verifier_accepts_pre_rename_pr_apk_set(self):
+        out = self.source / 'build/dist/phone'
+        out.mkdir(parents=True)
+        (out / 'JugglucoNG-1.2.3-Alpha.apk').write_bytes(b'legacy')
+        expected = dict(EXPECTED, source_sha=self.sha)
+        with patch.dict(os.environ, {'GITHUB_SHA': SHA, 'GITHUB_RUN_ID': '123'}), \
+             patch.object(pr_build.dist, 'ROOT', self.control), \
+             patch.object(pr_build.dist, 'version', return_value=('1.2.3-Alpha', 1023)), \
+             patch.object(pr_build.dist, 'verify_set') as verify:
+            pr_build.verify(self.source, expected, 'phone')
+            verify.assert_called_once_with(out, 'phone', expected_certificate=self.cert, prefix='JugglucoNG')
+        staged = self.source / 'build/dist/test/phone'
+        self.assertEqual((staged / f'Glucy-test-pr547-{self.sha[:12]}-phone.apk').read_bytes(), b'legacy')
 
 
 if __name__ == '__main__':

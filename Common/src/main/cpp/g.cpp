@@ -1258,6 +1258,36 @@ fromjava(getSensorUiSnapshot)(JNIEnv *env, jclass cl, jstring jsensor) {
   return result;
 }
 
+// A history shell can look like Libre 2 by elimination. Test for real,
+// family-specific provisioning without exposing any pairing material to Java.
+extern "C" JNIEXPORT jint JNICALL fromjava(wearNativeSetupKind)(
+    JNIEnv *env, jclass, jstring jsensor) {
+  const auto *hist = findSensorByName(env, jsensor);
+  if (!hist || hist->error() || !hist->getinfo() || hist->sensorIndex < 0 ||
+      sensors->getsensor(hist->sensorIndex)->finished)
+    return 0;
+  const auto *info = hist->getinfo();
+  if (info->managedFamilyCode() || hist->isMirrorShell()) return 0;
+  if (hist->isAir()) {
+    const auto &pin = info->airData.pinCode;
+    return std::all_of(std::begin(pin), std::end(pin),
+                       [](char c) { return c >= 0x20 && c <= 0x7e; })
+        ? careSensAirKind : 0;
+  }
+  // An explicit local scan of an existing history shell sets the family
+  // and scan time but need not copy the full QR again. Pairing is local.
+  if (hist->isAccuChek()) return info->lastscantime != 0 ? 0x20 : 0;
+  if (hist->isSibionics())
+    return info->siIdlen > 0 && info->siIdlen <= sizeof(info->siId) ? 0x10 : 0;
+  if (hist->isLibre2() && hist->hasLibrePatchInfo() && hist->hasbluetooth() &&
+      hist->streamingIsEnabled() == 1) {
+    if (hist->getsensorgen() != 2) return 2;
+    const auto auth = info->getauth();
+    if (std::any_of(auth.begin(), auth.end(), [](auto byte) { return byte != 0; })) return 2;
+  }
+  return 0;
+}
+
 extern "C" JNIEXPORT jlong JNICALL fromjava(getWearStreamOrigin)(
     JNIEnv *env, jclass cl, jstring jsensor) {
   const std::lock_guard<std::recursive_mutex> reading(SensorGlucoseData::pollWriteMutex());

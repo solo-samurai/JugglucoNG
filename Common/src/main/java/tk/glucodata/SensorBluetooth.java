@@ -1392,6 +1392,71 @@ public class SensorBluetooth {
         }
     }
 
+    /** One already provisioned native record on the native operations queue.
+     * Do not change selection, restart other drivers, or dial before route ACK. */
+    void prepareNativeCallback(String name) {
+        synchronized (gattcallbacks) {
+            if (blueone != this || !bluetoothStarted || findGattCallbackIndex(name) >= 0)
+                return;
+            final long ptr = Natives.getdataptr(name);
+            if (ptr == 0L)
+                return;
+            final SuperGattCallback callback = getGattCallback(name, ptr);
+            if (callback != null) {
+                gattcallbacks.add(callback);
+                Natives.setmaxsensors(gattcallbacks.size());
+            } else {
+                Natives.freedataptr(ptr);
+            }
+        }
+    }
+
+    /**
+     * A native Dexcom scan may have converted a plain mirrored record in
+     * place. Its old stream wrapper still references the moved-aside files,
+     * so an ID-only roster refresh cannot reuse it. Rebind this exact native
+     * record by its sensor index; no global scan/connection restart.
+     */
+    boolean prepareDexcomCallback(String name) {
+        synchronized (gattcallbacks) {
+            if (blueone != this) return false;
+            final long ptr = Natives.getdataptr(name);
+            if (ptr == 0L) return false;
+            boolean retained = false;
+            try {
+                if (Natives.getLibreVersion(ptr) != 0x40) return false;
+                final ArrayList<SuperGattCallback> mirrors = new ArrayList<>();
+                DexGattCallback existing = null;
+                int index = gattcallbacks.size();
+                for (SuperGattCallback callback : gattcallbacks) {
+                    synchronized (callback) {
+                        if (callback.dataptr == 0L || !Natives.sameSensor(ptr, callback.dataptr)) continue;
+                        if (callback instanceof DexGattCallback dex) {
+                            existing = dex;
+                        } else if (callback instanceof Libre2GattCallback) {
+                            index = Math.min(index, gattcallbacks.indexOf(callback));
+                            mirrors.add(callback);
+                        } else {
+                            return false; // Never replace a different real driver.
+                        }
+                    }
+                }
+                final DexGattCallback replacement = existing == null ? new DexGattCallback(name, ptr) : existing;
+                for (SuperGattCallback mirror : mirrors) {
+                    if (gattcallbacks.remove(mirror)) mirror.free();
+                }
+                if (existing == null) {
+                    gattcallbacks.add(Math.max(0, Math.min(index, gattcallbacks.size())), replacement);
+                    retained = true;
+                }
+                Natives.setmaxsensors(gattcallbacks.size());
+                return true;
+            } finally {
+                if (!retained) Natives.freedataptr(ptr);
+            }
+        }
+    }
+
     synchronized void addPersistedManagedCallbacks() {
         final Context context = Applic.app;
         if (context == null) {
@@ -1421,7 +1486,9 @@ public class SensorBluetooth {
             if (dataptr != 0L || canRunWithoutNativeData) {
                 adoptCurrentSensorIfBlank(sensorId);
             }
-            if (canRunWithoutNativeData) {
+            // A records-only holder must not start BLE before radio activation.
+            // Network followers do not depend on Bluetooth and remain runnable.
+            if (canRunWithoutNativeData && (!cb.usesBluetoothDiscovery() || bluetoothStarted)) {
                 cb.connectDevice(0);
             }
         }
@@ -1608,6 +1675,7 @@ public class SensorBluetooth {
                 blueone = new tk.glucodata.SensorBluetooth();
             }
             blueone.bluetoothStarted = false;
+            blueone.removeReceivers(); // a later adapter-ON broadcast must not start records-only BLE
             if (blueone.mBluetoothManager != null) {
                 blueone.stopScan(false);
             }
@@ -2273,24 +2341,19 @@ public class SensorBluetooth {
         }
         ;
         if (usebluetooth) {
-            if (SensorBluetooth.blueone == null) {
-                blueone = new tk.glucodata.SensorBluetooth();
-                if (blueone != null) {
-                    if (hasSensors) {
-                        blueone.startDevices(sensors);
-                    } else {
-                        // No native BT sensors, but managed sensors (e.g. NightscoutFollower) still need initialization.
-                        blueone.addPersistedManagedCallbacks();
-                    }
-                }
+            if (SensorBluetooth.blueone == null) blueone = new tk.glucodata.SensorBluetooth();
+            final SensorBluetooth one = blueone;
+            if (!one.bluetoothStarted) {
+                // A records-only holder may already contain the entire sensor
+                // roster (or only managed BLE sensors). setDevices dedupes it;
+                // initialize then installs the adapter/bond/pairing receivers
+                // before making any new BLE connections.
+                one.startDevices(sensors);
+            } else if (hasSensors) {
+                one.connectDevices(0);
             } else {
-                if (hasSensors) {
-                    blueone.connectDevices(0);
-                } else {
-                    blueone.addPersistedManagedCallbacks();
-                }
+                one.addPersistedManagedCallbacks();
             }
-            if (blueone != null) blueone.bluetoothStarted = true;
         }
     }
 
@@ -2310,7 +2373,7 @@ public class SensorBluetooth {
 
     private void addBluetoothStateReceiver() {
         if (mBluetoothAdapterReceiver == null) {
-            mBluetoothAdapterReceiver = new BroadcastReceiver() {
+            final BroadcastReceiver receiver = new BroadcastReceiver() {
                 // private boolean wasScanning=false;
                 @SuppressLint("MissingPermission")
                 @Override
@@ -2318,6 +2381,7 @@ public class SensorBluetooth {
                     if ("android.bluetooth.adapter.action.STATE_CHANGED".equals(intent.getAction())) {
                         int intExtra = intent.getIntExtra("android.bluetooth.adapter.extra.STATE", -1);
                         if (intExtra == BluetoothAdapter.STATE_OFF) {
+                            SensorOwnershipRuntime.onBluetoothAdapterStateChanged(false);
                             {
                                 if (doLog) {
                                     Log.v(LOG_ID, "BLUETOOTH switched OFF");
@@ -2350,6 +2414,7 @@ public class SensorBluetooth {
                             if (keepBluetooth)
                                 mBluetoothAdapter.enable();
                         } else if (intExtra == BluetoothAdapter.STATE_ON) {
+                            SensorOwnershipRuntime.onBluetoothAdapterStateChanged(true);
                             {
                                 if (doLog) {
                                     Log.v(LOG_ID, "BLUETOOTH switched ON");
@@ -2366,15 +2431,19 @@ public class SensorBluetooth {
                     }
                 }
             };
-            Applic.app.registerReceiver(mBluetoothAdapterReceiver,
+            Applic.app.registerReceiver(receiver,
                     new IntentFilter("android.bluetooth.adapter.action.STATE_CHANGED"));
+            mBluetoothAdapterReceiver = receiver;
+            // Registration can follow a period without a receiver. Reconcile
+            // the actual adapter state even if the ON broadcast was missed.
+            SensorOwnershipRuntime.onBluetoothAdapterStateChanged(bluetoothIsEnabled());
         }
     }
 
     private BroadcastReceiver pairingRequestReceiver = null;
 
     private void addPairingRequestReceiver() {
-        removePairingRequestReceiver();
+        if (pairingRequestReceiver != null) return;
         try {
             pairingRequestReceiver = new BroadcastReceiver() {
                 @Override
@@ -2406,6 +2475,7 @@ public class SensorBluetooth {
             Applic.app.registerReceiver(pairingRequestReceiver,
                     new IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST));
         } catch (Throwable e) {
+            pairingRequestReceiver = null;
             Log.stack(LOG_ID, "registerReceiver ACTION_PAIRING_REQUEST", e);
         }
     }
@@ -2423,13 +2493,13 @@ public class SensorBluetooth {
         }
     }
 
-    private void addReceivers() {
+    private synchronized void addReceivers() {
         addBluetoothStateReceiver();
         addBondStateReceiver();
         addPairingRequestReceiver();
     }
 
-    private void removeReceivers() {
+    private synchronized void removeReceivers() {
         removeBluetoothStateReceiver();
         removeBondStateReceiver();
         removePairingRequestReceiver();
@@ -2438,7 +2508,8 @@ public class SensorBluetooth {
     private BroadcastReceiver bondStateReceiver = null;
 
     private void addBondStateReceiver() {
-        bondStateReceiver = new BroadcastReceiver() {
+        if (bondStateReceiver != null) return;
+        final BroadcastReceiver receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
                 final BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
@@ -2530,7 +2601,8 @@ public class SensorBluetooth {
                 ;
             }
         };
-        Applic.app.registerReceiver(bondStateReceiver, new IntentFilter(ACTION_BOND_STATE_CHANGED));
+        Applic.app.registerReceiver(receiver, new IntentFilter(ACTION_BOND_STATE_CHANGED));
+        bondStateReceiver = receiver;
     }
 
     private void removeBondStateReceiver() {
@@ -2553,6 +2625,7 @@ public class SensorBluetooth {
             ;
         }
         ;
+        bluetoothStarted = false;
         if (!Applic.canBluetooth()) {
             Applic.missingScanPermission();
             Log.e(LOG_ID, "No Blueotooth permission");
@@ -2593,12 +2666,16 @@ public class SensorBluetooth {
                             }
                         }
                     }
-                    addReceivers();
-                    return connectToAllActiveDevices(0);
-                } else if (doLog) {
-                    Log.i(LOG_ID, "initializeBluetooth no gattcallbacks");
                 }
-                ;
+                // A successful radio initialization is not the same as a
+                // successful BLE connection. Arm receivers even for an empty
+                // roster so its first native/managed sensor can bond later.
+                addReceivers();
+                // PIN interception is optional; some platforms reject that
+                // receiver. Ordinary BLE requires adapter and bond events.
+                bluetoothStarted = mBluetoothAdapterReceiver != null && bondStateReceiver != null;
+                if (bluetoothStarted && !gattcallbacks.isEmpty())
+                    return connectToAllActiveDevices(0);
             }
         }
 

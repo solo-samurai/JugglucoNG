@@ -90,6 +90,7 @@ import tk.glucodata.ui.components.IconTile
 import tk.glucodata.MainActivity
 import tk.glucodata.Natives
 import tk.glucodata.R
+import tk.glucodata.SensorConnectionSound
 import tk.glucodata.SpeakSchedule
 import tk.glucodata.Talker
 import tk.glucodata.VoiceAudioBoost
@@ -342,8 +343,9 @@ fun TalkerSettingsScreen(navController: NavController) {
                     onCheckedChange = { persist(uiState.copy(speakAlarms = it)) },
                     icon = Symbols.NotificationsActiveFilled,
                     iconTint = MaterialTheme.colorScheme.error,
-                    position = CardPosition.BOTTOM
+                    position = CardPosition.MIDDLE
                 )
+                SensorConnectionChimeRow()
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -620,6 +622,25 @@ fun TalkerSettingsScreen(navController: NavController) {
             }
         }
     }
+}
+
+@Composable
+internal fun SensorConnectionChimeRow() {
+    val context = LocalContext.current
+    var enabled by remember(context) { mutableStateOf(SensorConnectionSound.isEnabled(context)) }
+    SettingsSwitchItem(
+        title = stringResource(R.string.voice_sensor_connection_sound),
+        subtitle = stringResource(R.string.voice_sensor_connection_desc),
+        searchAnchor = SettingsSearchAnchors.forRow(R.string.voice_sensor_connection_sound),
+        checked = enabled,
+        onCheckedChange = {
+            SensorConnectionSound.setEnabled(context, it)
+            enabled = it
+        },
+        icon = Symbols.BluetoothConnectedFilled,
+        iconTint = MaterialTheme.colorScheme.secondary,
+        position = CardPosition.BOTTOM
+    )
 }
 
 @Composable

@@ -4,6 +4,7 @@ import argparse
 from contextlib import contextmanager
 import hashlib
 import json
+import lzma
 import os
 from pathlib import Path
 import re
@@ -24,9 +25,59 @@ TARGETS = {
 }
 ARM_ABIS = ['arm64-v8a', 'armeabi-v7a']
 
+# Public app identity used by both Libre 3 variants. Only the pin and URLs belong in Git.
+LIBRE3_ASSET = 'libre3-app-identities-1.json'
+LIBRE3_SHA256 = 'ab18ce8bcb978526e102cc5e16440f06d2aee19426c26a15dd0013d66e9995ed'
+LIBRE3_MIRRORS = ('https://turbo-gateway.com/qWbA3dXIHU2sU51oYtdYlouSfkCx-GczN2swLQb0upk',
+                  'https://arweave.net/qWbA3dXIHU2sU51oYtdYlouSfkCx-GczN2swLQb0upk')
+LIBRE3_LIMIT = 64 * 1024
+
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def libre3_payload(data):
+    if len(data) > LIBRE3_LIMIT:
+        raise ValueError('Oversized Libre 3 bundle')
+    if data.startswith(b'\xfd7zXZ\x00'):
+        decoder = lzma.LZMADecompressor(format=lzma.FORMAT_XZ, memlimit=80 * 1024 * 1024)
+        data = decoder.decompress(data, max_length=LIBRE3_LIMIT + 1)
+        if len(data) > LIBRE3_LIMIT or not decoder.eof or decoder.unused_data:
+            raise ValueError('Invalid or oversized Libre 3 archive')
+    if digest(data) != LIBRE3_SHA256:
+        raise ValueError('Libre 3 bundle checksum mismatch')
+    return data
+
+
+def prepare_libre3_assets(directory):
+    local = os.environ.get('LIBRE3_IDENTITY_FILE')
+    if local:
+        with open(local, 'rb') as f:
+            payload = libre3_payload(f.read(LIBRE3_LIMIT + 1))
+    else:
+        for url in LIBRE3_MIRRORS:
+            try:
+                data = subprocess.check_output([
+                    'curl', '-q', '-fsSL', '--proto', '=https', '--proto-redir', '=https',
+                    '--max-redirs', '5', '--max-time', '30', '--max-filesize', str(LIBRE3_LIMIT), url])
+                payload = libre3_payload(data)
+                break
+            except (subprocess.CalledProcessError, ValueError, lzma.LZMAError):
+                continue
+        else:
+            raise ValueError('Could not verify Libre 3 credentials. Supply the pinned bundle via LIBRE3_IDENTITY_FILE.')
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (directory / LIBRE3_ASSET).open('xb') as f:
+        f.write(payload)
+
+
+def verify_libre3_asset(apk):
+    with zipfile.ZipFile(apk) as z:
+        entry = 'assets/' + LIBRE3_ASSET
+        if (z.namelist().count(entry) != 1 or z.getinfo(entry).file_size > LIBRE3_LIMIT
+                or digest(z.read(entry)) != LIBRE3_SHA256):
+            raise ValueError(f'Missing or changed Libre 3 credentials: {apk.name}')
 
 
 def version():
@@ -38,9 +89,25 @@ def version():
     return name, code
 
 
-def filename(flavor, build_type):
+def filename(flavor, build_type, prefix='Glucy'):
     name, _ = version()
-    return f"JugglucoNG-{name}{'-wear' if flavor == 'wear' else ''}{'-dub' if build_type == 'releasedub' else ''}.apk"
+    return f"{prefix}-{name}{'-wear' if flavor == 'wear' else ''}{'-dub' if build_type == 'releasedub' else ''}.apk"
+
+
+def published_apk_url(release, repo, suffix):
+    """Match one exact version/variant on the official release, including older APK names."""
+    tag = release['tag_name']
+    names = {f'{prefix}-{tag}{suffix}.apk' for prefix in ('Glucy', 'JugglucoNG')}
+    matches = [a for a in release['assets'] if a.get('name') in names]
+    if len(matches) == 1:
+        from official_repo import NAMES
+        asset = matches[0]
+        repositories = NAMES if repo in NAMES else (repo,)
+        urls = {f'https://github.com/{name}/releases/download/{tag}/{asset["name"]}' for name in repositories}
+        url = asset.get('browser_download_url')
+        if (asset.get('state') == 'uploaded' and asset.get('size', 0) > 0 and url in urls):
+            return url
+    raise ValueError(f'Missing or invalid download asset for {tag}{suffix}')
 
 
 def abis():
@@ -209,12 +276,12 @@ def verify_apk(apk, flavor, build_type, expected_certificate=None):
     print(f'Verified production signature, version and JNI payload: {apk.name}', file=sys.stderr)
 
 
-def verify_set(directory, target, expected_certificate=None):
-    expected = {filename(f, b) for f, b in TARGETS[target]}
+def verify_set(directory, target, expected_certificate=None, prefix='Glucy'):
+    expected = {filename(f, b, prefix=prefix) for f, b in TARGETS[target]}
     if {p.name for p in directory.glob('*.apk')} != expected:
         raise ValueError('Distribution APK set mismatch')
     for flavor, build_type in TARGETS[target]:
-        verify_apk(directory / filename(flavor, build_type), flavor, build_type, expected_certificate)
+        verify_apk(directory / filename(flavor, build_type, prefix=prefix), flavor, build_type, expected_certificate)
 
 
 def stage(target):
@@ -222,6 +289,7 @@ def stage(target):
     sources = [(ROOT / f'Common/build/outputs/apk/{f}/{b}' / filename(f, b), f, b) for f, b in TARGETS[target]]
     for apk, flavor, build_type in sources:
         verify_apk(apk, flavor, build_type)
+        verify_libre3_asset(apk)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         for apk, _, _ in sources:
@@ -233,7 +301,7 @@ def stage(target):
         print(p.relative_to(ROOT))
 
 
-def stage_test_assets(directory, target, sha, pr_number=None, expected_certificate=None):
+def stage_test_assets(directory, target, sha, pr_number=None, expected_certificate=None, prefix='Glucy'):
     """Copy verified APKs with snapshot names, retaining canonical build outputs."""
     if not isinstance(sha, str) or not re.fullmatch(r'[0-9a-f]{40}', sha):
         raise ValueError('Test APKs require a full source SHA')
@@ -241,15 +309,18 @@ def stage_test_assets(directory, target, sha, pr_number=None, expected_certifica
         raise ValueError('Invalid test APK PR number')
     if target not in TARGETS:
         raise ValueError('Invalid test APK target')
-    verify_set(directory, target, expected_certificate=expected_certificate)
+    if prefix == 'Glucy':
+        verify_set(directory, target, expected_certificate=expected_certificate)
+    else:
+        verify_set(directory, target, expected_certificate=expected_certificate, prefix=prefix)
     source = 'main' if pr_number is None else f'pr{pr_number}'
     out = directory.parent / 'test' / target
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         for flavor, build_type in TARGETS[target]:
             variant = ('phone' if flavor == 'mobile' else 'wear') + ('-dub' if build_type == 'releasedub' else '')
-            original = directory / filename(flavor, build_type)
-            copied = Path(tmp) / f'JugglucoNG-test-{source}-{sha[:12]}-{variant}.apk'
+            original = directory / filename(flavor, build_type, prefix=prefix)
+            copied = Path(tmp) / f'Glucy-test-{source}-{sha[:12]}-{variant}.apk'
             shutil.copyfile(original, copied)
             if digest(original.read_bytes()) != digest(copied.read_bytes()):
                 raise ValueError('Test APK bytes changed while staging')
@@ -265,11 +336,11 @@ def write_build_info(directory, info):
     (directory / 'build-info.json').write_text(json.dumps(info, indent=2) + '\n')
 
 
-def manifest(directory):
+def manifest(directory, prefix='Glucy'):
     name, code = version()
     artifacts = []
     for flavor, build_type in TARGETS['phone-all']:
-        apk = directory / filename(flavor, build_type)
+        apk = directory / filename(flavor, build_type, prefix=prefix)
         if not apk.is_file():
             raise ValueError(f'Missing manifest APK: {apk}')
         verify_apk(apk, flavor, build_type)
@@ -280,13 +351,17 @@ def manifest(directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['tasks', 'check-inputs', 'restore', 'stage', 'test-stage', 'verify', 'manifest', 'version', 'release-check'])
+    parser.add_argument('command', choices=['tasks', 'check-inputs', 'restore', 'libre3-assets', 'stage', 'test-stage', 'verify', 'manifest', 'version', 'release-check'])
     parser.add_argument('--target', choices=TARGETS, default='all')
-    parser.add_argument('--dir', type=Path, default=ROOT / 'build/dist/all')
+    parser.add_argument('--dir', type=Path)
     parser.add_argument('--apk', type=Path)
     parser.add_argument('--tag')
     parser.add_argument('--sha')
     args = parser.parse_args()
+    if args.dir is None:
+        if args.command == 'libre3-assets':
+            parser.error('libre3-assets requires --dir pointing to a private asset directory')
+        args.dir = ROOT / 'build/dist/all'
     if args.command == 'tasks':
         for f, b in TARGETS[args.target]:
             print(':Common:assemble' + f.capitalize() + b.capitalize())
@@ -294,6 +369,8 @@ def main():
         inputs_check()
     elif args.command == 'restore':
         restore(args.apk)
+    elif args.command == 'libre3-assets':
+        prepare_libre3_assets(args.dir)
     elif args.command == 'stage':
         stage(args.target)
     elif args.command == 'test-stage':
@@ -321,5 +398,5 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (ValueError, OSError, KeyError, subprocess.CalledProcessError, zipfile.BadZipFile) as e:
+    except (ValueError, OSError, KeyError, lzma.LZMAError, subprocess.CalledProcessError, zipfile.BadZipFile) as e:
         sys.exit(f'Distribution validation failed: {e}')

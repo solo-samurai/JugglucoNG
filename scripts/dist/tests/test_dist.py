@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -53,6 +54,17 @@ class TestApkStaging(unittest.TestCase):
             (directory / dist.filename(flavor, build_type)).write_bytes(f'{flavor}:{build_type}'.encode())
         return directory
 
+    def test_filename_matches_gradle_output_file_name(self):
+        gradle = (dist.ROOT / 'Common/build.gradle').read_text()
+        match = re.search(r'output\.outputFileName\.set\("([^"$]+)\$\{appVersionName\}\$\{suffix\}\.apk"\)', gradle)
+        self.assertIsNotNone(match, 'Common/build.gradle must declare outputFileName template')
+        prefix = match[1].rstrip('-')
+        version_name, _ = dist.version()
+        self.assertEqual(dist.filename('mobile', 'release'), f'{prefix}-{version_name}.apk')
+        self.assertEqual(dist.filename('mobile', 'releasedub'), f'{prefix}-{version_name}-dub.apk')
+        self.assertEqual(dist.filename('wear', 'release'), f'{prefix}-{version_name}-wear.apk')
+        self.assertEqual(dist.filename('wear', 'releasedub'), f'{prefix}-{version_name}-wear-dub.apk')
+
     def test_all_targets_and_sources_preserve_each_variant_and_bytes(self):
         for target in dist.TARGETS:
             directory = self.fixture(target)
@@ -66,7 +78,7 @@ class TestApkStaging(unittest.TestCase):
                     expected = {}
                     for flavor, build_type in dist.TARGETS[target]:
                         variant = ('phone' if flavor == 'mobile' else 'wear') + ('-dub' if build_type == 'releasedub' else '')
-                        expected[f'JugglucoNG-test-{source}-123456789abc-{variant}.apk'] = f'{flavor}:{build_type}'.encode()
+                        expected[f'Glucy-test-{source}-123456789abc-{variant}.apk'] = f'{flavor}:{build_type}'.encode()
                     self.assertEqual({p.name: p.read_bytes() for p in out.iterdir()}, expected)
                     self.assertEqual({p.name: p.read_bytes() for p in directory.iterdir()}, original)
 
@@ -76,7 +88,7 @@ class TestApkStaging(unittest.TestCase):
             out = dist.stage_test_assets(directory, 'phone', self.sha, '547')
             dist.write_build_info(out, {'source_sha': self.sha})
             dist.stage_test_assets(directory, 'phone', 'e' * 40, '547')
-        self.assertEqual([p.name for p in out.iterdir()], ['JugglucoNG-test-pr547-eeeeeeeeeeee-phone.apk'])
+        self.assertEqual([p.name for p in out.iterdir()], ['Glucy-test-pr547-eeeeeeeeeeee-phone.apk'])
 
     def test_bad_identity_rejected_before_verification_or_writes(self):
         directory = self.fixture('phone')
@@ -236,7 +248,8 @@ release = module('release-preflight')
 class ReleasePreflight(unittest.TestCase):
     def run_preflight(self, tag='1.2.3-Alpha', refs=None, releases=None, previous_code=1022):
         from io import BytesIO
-        with patch.dict('os.environ', {'TAG': tag, 'GITHUB_REPOSITORY': 'ctqvva/JugglucoNG'}), \
+        with patch.dict('os.environ', {'TAG': tag, 'GITHUB_REPOSITORY': 'ctqvva/JugglucoNG',
+                                   'GITHUB_REPOSITORY_ID': '1103477332', 'GITHUB_REPOSITORY_OWNER_ID': '3178592'}), \
              patch.object(release, 'version', return_value=('1.2.3-Alpha', 1023)), \
              patch.object(release.subprocess, 'check_output', side_effect=[json.dumps([refs or []]), json.dumps([releases or []])]), \
              patch.object(release.urllib.request, 'urlopen', return_value=BytesIO(json.dumps({'versionCode': previous_code}).encode())):

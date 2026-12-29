@@ -1,4 +1,4 @@
-# Design Direction — JugglucoNG
+# Design Direction — Glucy
 
 > **Authority:** This document is **prescriptive**. It defines how JugglucoNG should be designed, not how legacy screens happen to look today. Existing screens in `Common/src/` are not authoritative design precedents; when an existing screen conflicts with this document or the platform profile (`.agents/skills/android-m3e-design/`), follow the specification. Maintain strict consistency across **new and profile-conforming screens** without cloning legacy inconsistencies.
 

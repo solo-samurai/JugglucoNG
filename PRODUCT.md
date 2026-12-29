@@ -8,15 +8,15 @@ android
 
 ## Users
 
-People with diabetes who follow their glucose throughout the day on an Android phone or Wear OS watch are the primary users. Caregivers and family members can follow shared readings. DIY integrators connect JugglucoNG to Nightscout, other apps, or their own tools.
+People with diabetes who follow their glucose throughout the day on an Android phone or Wear OS watch are the primary users. Caregivers and family members can follow shared readings. DIY integrators connect Glucy to Nightscout, other apps, or their own tools.
 
 ## Product Purpose
 
-JugglucoNG brings continuous glucose monitoring into one app. People can check their latest reading, see how it is changing, get alerts, and review their history. A successful glance tells them the glucose value, its direction, and how recent the reading is. If a reading is stale or unavailable, the app must make that clear.
+Glucy brings continuous glucose monitoring into one app. People can check their latest reading, see how it is changing, get alerts, and review their history. A successful glance tells them the glucose value, its direction, and how recent the reading is. If a reading is stale or unavailable, the app must make that clear.
 
 ## Positioning
 
-JugglucoNG supports direct connections to multiple CGM brands and can run multiple compatible sensors at once. The same app also supports following a remote source. Direct monitoring can run locally when the sensor and its setup support it. Some integrations depend on manufacturer services, and sharing is optional.
+Glucy supports direct connections to multiple CGM brands and can run multiple compatible sensors at once. The same app also supports following a remote source. Direct monitoring can run locally when the sensor and its setup support it. Some integrations depend on manufacturer services, and sharing is optional.
 
 ## Operating Context
 
@@ -26,7 +26,7 @@ JugglucoNG supports direct connections to multiple CGM brands and can run multip
 
 ## Capabilities and Constraints
 
-- JugglucoNG is experimental software. Users should verify clinically significant readings using the manufacturer's official system or another appropriate method. Treatment decisions require independent verification.
+- Glucy is experimental software. Users should verify clinically significant readings using the manufacturer's official system or another appropriate method. Treatment decisions require independent verification.
 - Supported sensors, setup requirements, and available data vary by model and region. Sensor firmware and service changes can affect compatibility.
 - Glucose displays support mg/dL and mmol/L. Values, deltas, and thresholds need to stay consistent with the selected unit across surfaces.
 - Direct monitoring, follower mode, and sharing are distinct workflows. Optional integrations include Nightscout, phone-to-phone mirroring, and app broadcasts. The app also supports local data export and import.
@@ -34,7 +34,7 @@ JugglucoNG supports direct connections to multiple CGM brands and can run multip
 ## Evidence on Hand
 
 - [README](README.md) records supported sensors and data sources, main workflows, and intended use.
-- [App screenshot](docs/assets/juggluco_screenshot.png) and [launcher icon](Common/src/main/res/mipmap-xxhdpi/ic_launcher_round.webp) show the existing product and identity.
+- [App screenshot](docs/screenshots/glucy-screens.png) and [launcher icon](docs/brand/icon.svg) show the existing product and identity.
 - [Phone-to-phone sharing guide](docs/clone.md) documents sender and receiver setup. The [layout notes](docs/low-dpi-layout/README.md) document behavior on narrow screens and at larger font sizes.
 
 ## Product Principles

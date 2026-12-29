@@ -167,4 +167,195 @@ class JournalChipDensityTests {
         }, JournalChipLayout.Spec(26f, 10f, 30f, 12f, 4f, 0f, 360f, 8f, 210f, repeatReach = 100f))
         assertTrue(placed.all { it.tuck == null })
     }
+
+    @Test fun windowSliceRangeMatchesFullHistoryLeadersAcrossBoundariesAndGaps() {
+        val durationMillis = 3L * hour
+        val chartWidth = 360f
+        val chipHeight = 26f
+        val gap = 4f
+        val maxChipWidth = 100f
+        val maxFoldMillis = kotlin.math.ceil(
+            (maxChipWidth + gap).toDouble() * durationMillis / chartWidth
+        ).toLong().coerceAtLeast(1L)
+
+        // 200 days x 10 entries/day (2,000 entries) with dense meal/bolus clusters separated by gaps.
+        val entries = ArrayList<JournalChipDensity.Entry>(2000)
+        val ids = LongArray(2000)
+        var nextId = 1L
+        for (day in 0 until 200) {
+            val baseMin = day * 24L * 60L
+            val offsets = longArrayOf(480, 485, 495, 510, 750, 755, 1080, 1090, 1105, 1120)
+            offsets.forEachIndexed { idx, offsetMin ->
+                val isMeal = idx % 2 == 0
+                val key = if (isMeal) "carbs" else if (idx % 4 == 1) "rapid" else "basal"
+                val w = if (isMeal) 88f else 72f
+                entries.add(
+                    JournalChipDensity.Entry(
+                        timestamp = (baseMin + offsetMin) * 60_000L,
+                        width = w,
+                        mergeKey = key,
+                        top = if (isMeal) 100f else 220f,
+                        height = if (isMeal) 38f else 26f,
+                        isMeal = isMeal,
+                    )
+                )
+                ids[entries.lastIndex] = nextId++
+            }
+        }
+        val timestamps = LongArray(entries.size) { entries[it].timestamp }
+        val fullLeaders = JournalChipDensity.leaders(entries, durationMillis, chartWidth, chipHeight, gap)
+
+        // Check 20 windows cutting directly through dense clusters across the whole history.
+        for (probeDay in listOf(0, 1, 17, 50, 99, 145, 199)) {
+            for (startMin in listOf(486L, 496L, 752L, 1092L)) {
+                val winStart = (probeDay * 24L * 60L + startMin) * 60_000L
+                val winEnd = winStart + durationMillis
+                val range = JournalChipDensity.windowSliceRange(timestamps, winStart, winEnd, maxFoldMillis)
+                assertTrue("slice should stay bounded (${range.count()})", range.count() < 40)
+                val slice = entries.subList(range.first, range.last + 1)
+                val sliceLeaders = JournalChipDensity.leaders(slice, durationMillis, chartWidth, chipHeight, gap)
+                for (localIdx in slice.indices) {
+                    val globalIdx = range.first + localIdx
+                    if (timestamps[globalIdx] in winStart..winEnd) {
+                        assertEquals(
+                            "mismatch at day=$probeDay globalIdx=$globalIdx",
+                            ids[fullLeaders[globalIdx]],
+                            ids[range.first + sliceLeaders[localIdx]],
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun windowSliceRangeNeverSplitsContinuousRunsAndHandlesEmptyWindows() {
+        // Wide 14-day zoom over 1,000 daily entries (24h spacing < maxFoldMillis): no independent gap
+        // exists, so sliceStart must walk all the way to index 0 rather than cutting mid-chain.
+        val durationMillis = 14L * 24L * hour
+        val chartWidth = 360f
+        val chipHeight = 26f
+        val gap = 4f
+        val maxChipWidth = 100f
+        val maxFoldMillis = kotlin.math.ceil(
+            (maxChipWidth + gap).toDouble() * durationMillis / chartWidth
+        ).toLong().coerceAtLeast(1L) + 1L
+
+        val entries = List(1000) { idx ->
+            JournalChipDensity.Entry(
+                timestamp = idx * 24L * hour,
+                width = 90f,
+                mergeKey = "rapid",
+                top = 120f,
+                height = chipHeight,
+                isMeal = false,
+            )
+        }
+        val timestamps = LongArray(entries.size) { entries[it].timestamp }
+        val fullLeaders = JournalChipDensity.leaders(entries, durationMillis, chartWidth, chipHeight, gap)
+
+        // Panning across the tail (> 512 entries in) must keep every entry in the exact same pile.
+        for (startIdx in listOf(600, 601, 602, 750, 950)) {
+            val winStart = timestamps[startIdx]
+            val winEnd = timestamps[(startIdx + 14).coerceAtMost(entries.lastIndex)]
+            val range = JournalChipDensity.windowSliceRange(timestamps, winStart, winEnd, maxFoldMillis)
+            assertEquals(0, range.first)
+            val slice = entries.subList(range.first, range.last + 1)
+            val sliceLeaders = JournalChipDensity.leaders(slice, durationMillis, chartWidth, chipHeight, gap)
+            for (globalIdx in startIdx..((startIdx + 14).coerceAtMost(entries.lastIndex))) {
+                assertEquals(fullLeaders[globalIdx], range.first + sliceLeaders[globalIdx - range.first])
+            }
+        }
+
+        assertTrue(
+            JournalChipDensity.windowSliceRange(timestamps, 2000L * 24L * hour, 2010L * 24L * hour, maxFoldMillis).isEmpty()
+        )
+        assertTrue(
+            JournalChipDensity.windowSliceRange(LongArray(0), 0L, hour, hour).isEmpty()
+        )
+    }
+
+    @Test fun leaderCacheMatchesFullHistoryAcrossPansAndJumps() {
+        val durationMillis = 14L * 24L * hour
+        val chartWidth = 360f
+        val chipHeight = 26f
+        val gap = 4f
+        val maxChipWidth = 100f
+        val maxFoldMillis = kotlin.math.ceil(
+            (maxChipWidth + gap).toDouble() * durationMillis / chartWidth
+        ).toLong().coerceAtLeast(1L) + 1L
+
+        // Two long continuous runs (700 daily entries each) separated by a 10-day gap (> maxFoldMillis).
+        val entries = ArrayList<JournalChipDensity.Entry>(1400)
+        val ids = LongArray(1400)
+        for (i in 0 until 700) {
+            entries.add(
+                JournalChipDensity.Entry(
+                    timestamp = i * 24L * hour,
+                    width = if (i % 3 == 0) 88f else 76f,
+                    mergeKey = if (i % 2 == 0) "carbs" else "rapid",
+                    top = if (i % 2 == 0) 100f else 220f,
+                    height = if (i % 2 == 0) 38f else 26f,
+                    isMeal = i % 2 == 0,
+                )
+            )
+            ids[i] = 10_000L + i
+        }
+        val secondRunBase = 700L * 24L * hour + 10L * 24L * hour
+        for (i in 0 until 700) {
+            entries.add(
+                JournalChipDensity.Entry(
+                    timestamp = secondRunBase + i * 24L * hour,
+                    width = if (i % 3 == 0) 88f else 76f,
+                    mergeKey = if (i % 2 == 0) "carbs" else "rapid",
+                    top = if (i % 2 == 0) 100f else 220f,
+                    height = if (i % 2 == 0) 38f else 26f,
+                    isMeal = i % 2 == 0,
+                )
+            )
+            ids[700 + i] = 20_000L + i
+        }
+        val timestamps = LongArray(entries.size) { entries[it].timestamp }
+        val fullLeaders = JournalChipDensity.leaders(entries, durationMillis, chartWidth, chipHeight, gap)
+
+        val cache = JournalChipDensity.LeaderCache(durationMillis, chartWidth, chipHeight, gap)
+        var evaluatedCount = 0
+        fun resolveWindow(firstIdx: Int, lastIdx: Int): Map<Long, Long> {
+            val range = JournalChipDensity.windowSliceRange(
+                timestamps, timestamps[firstIdx], timestamps[lastIdx], maxFoldMillis
+            )
+            return cache.resolve(
+                sliceRange = range,
+                idAt = { ids[it] },
+                entryAt = {
+                    evaluatedCount++
+                    entries[it]
+                }
+            )
+        }
+        fun assertWindowMatches(firstIdx: Int, lastIdx: Int, map: Map<Long, Long>) {
+            for (i in firstIdx..lastIdx) {
+                assertEquals("mismatch at index $i", ids[fullLeaders[i]], map[ids[i]])
+            }
+        }
+
+        // 1. Initial window in run 1 computes 0..610.
+        assertWindowMatches(600, 610, resolveWindow(600, 610))
+        assertEquals(611, evaluatedCount)
+
+        // 2. Panning right extends incrementally by only 5 entries (611..615).
+        assertWindowMatches(605, 615, resolveWindow(605, 615))
+        assertEquals(616, evaluatedCount)
+
+        // 3. Panning left within the same run is an O(1) cache hit (0 new evaluations).
+        assertWindowMatches(580, 595, resolveWindow(580, 595))
+        assertEquals(616, evaluatedCount)
+
+        // 4. Jumping forward across the 10-day gap into run 2 resets cleanly at index 700.
+        val beforeJump = evaluatedCount
+        assertWindowMatches(720, 730, resolveWindow(720, 730))
+        assertEquals(beforeJump + 31, evaluatedCount)
+
+        // 5. Panning back into run 1 resets to 0 and matches full history again.
+        assertWindowMatches(10, 25, resolveWindow(10, 25))
+    }
 }

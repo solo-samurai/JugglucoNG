@@ -1,6 +1,7 @@
 <resources>
     <string name="language">mn</string>
     <string name="languagename">Хэл</string>
+
     <string name="ok">OK</string>
     <string name="cancel">Цуцлах</string>
     <string name="garmin_initialization_error">"Garmin Connect SDK эхлүүлэхэд алдаа гарлаа: "</string>
@@ -877,10 +878,10 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="transmitter_id_label">Дамжуулагчийн ID</string>
     <string name="transmitter_id_supporting">Дамжуулагчийн шошгон дээрх 8-12 тэмдэгт</string>
     <string name="scan_sensor_title">QR код уншуулах</string>
-    <string name="scan_sensor_instruction">Sibionics мэдрэгчийн хайрцаг дээрх QR кодыг уншуулна уу.</string>
-    <string name="scan_sensor_instruction_sibionics2">Sibionics 2 дамжуулагч дээрх холболтын кодыг уншуулна уу, эсвэл доорх Bluetooth-оос дамжуулагчаа сонгоно уу.</string>
-    <string name="scan_sensor_instruction_gs1procn">GS1 Pro шошгоны кодыг уншиж эсвэл доорх Bluetooth-оор мэдрэгчийг сонгоно уу.</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Хятад) Bluetooth-оор холбогдоно. Мэдрэгчийг ойр байлгаад доорх жагсаалтаас сонгоно уу.</string>
+    <string name="scan_sensor_instruction">Мэдрэгчийн савлагаан дээрх QR кодыг уншуулна уу</string>
+    <string name="scan_sensor_instruction_sibionics2">Sibionics 2 дамжуулагч дээрх холболтын кодыг уншуулна уу, эсвэл доорх Bluetooth-оос сонгоно уу</string>
+    <string name="scan_sensor_instruction_gs1procn">Шинэ мэдрэгчийг идэвхжүүлэхийн тулд GS1 Pro савлагаан дээрх QR кодыг уншуулна уу\nBluetooth болон гараар оруулах нь зөвхөн аль хэдийн идэвхжсэн мэдрэгчид ажиллана</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Хятад) Bluetooth-оор холбогдоно — мэдрэгчийг ойр байлгаад доорх жагсаалтаас сонгоно уу</string>
     <string name="scan_qr_button">QR код уншуулах</string>
     <string name="select_gallery_button">Галлерейгаас сонгох</string>
     <string name="skip_fake_sensor">Алгасах (Хуурамч мэдрэгч ашиглах)</string>
@@ -915,6 +916,7 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="delete_reading_title">Уншилтыг устгах уу?</string>
     <string name="delete_reading_confirmation">Энэ глюкозын уншилтыг локал түүхээс устгах.</string>
     <string name="alert_sound">Дохионы дуу</string>
+    <string name="glucy_former_name">Өмнө нь JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Juggluco-ийн салаа (Fork)</string>
     <string name="refreshing">Шинэчилж байна…</string>
     <!-- Missing UI Strings -->
@@ -1516,6 +1518,8 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="wear_auto_sensor_switch_on_desc">Утас, цаг хоёр мэдрэгчээ өөрсдөө дамжуулж, хүрээнд нь байгаа төхөөрөмж нь уншина.</string>
     <string name="wear_auto_sensor_switch_off_desc">Зөвхөн таны сонгосон төхөөрөмж мэдрэгчийг уншина.</string>
     <string name="wear_direct_sensor_on_watch">Мэдрэгчийг цаг дээр шууд холбох</string>
+    <string name="wear_sensor_setup_rejected">%1$s мэдрэгчийг бэлтгэж чадсангүй. Цаг дээр тохируулсан эсэхийг шалгаад дахин оролдоно уу.</string>
+    <string name="wear_medtrum_setup_rejected">Medtrum %1$s-ийг бэлтгэж чадсангүй. Цаг дээр нэг л Medtrum тохиргоо хадгална. Хуучин дамжуулагчийг ашиглахаа больсон бол цагийн Мэдрэгч хэсэгт удаан дараад мартах сонголтыг сонгоно уу. Ингэснээр тухайн дамжуулагчийн хэмжилтүүд ч цагнаас устах болно. Дараа нь дахин оролдоно уу.</string>
     <string name="wear_direct_sensor_watch_desc">Цаг мэдрэгчийг хайж, эхний зөвшөөрөгдсөн уншилтын дараа Bluetooth-г шилжүүлэн авна.</string>
     <string name="wear_direct_sensor_phone_desc">Дагалдах горим: утас уншиж, хэмжилтийг илгээнэ.</string>
     <string name="wear_claim_state_phone_owns">Утас мэдрэгчийг удирдаж байна</string>
@@ -1748,8 +1752,12 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="journal_show_tab_desc">Журналыг доод цэсэнд нэмнэ</string>
     <string name="journal_type_temp_basal">Түр зуурын базал</string>
     <string name="journal_dashboard_types_title">Үндсэн дэлгэц дээр харуулах</string>
-    <string name="journal_dashboard_types_desc">Нуусан бичлэгүүд зөвхөн үндсэн график болон хэмжилтийн жагсаалтаас алга болно. IOB, COB, таамаглал, тунгийн зөвлөмжид тооцогдсоор байна.</string>
-    <string name="journal_entry_types_order_desc">+ цэс болон графикийн нэмэх цэс эдгээрийг энэ дарааллаар харуулна. Зөөхийн тулд бариулаас чирнэ үү.</string>
+    <string name="journal_hide_markers">Тэмдэглэгээг нуух</string>
+    <string name="journal_show_markers">Тэмдэглэгээг харах</string>
+    <string name="journal_chart_shortcut">Тэмдэглэгээний товчлол</string>
+    <string name="journal_chart_shortcut_desc">Графикийн цэсэнд тэмдэглэгээг харуулах, нуух сонголт нэмэх</string>
+    <string name="journal_dashboard_types_desc">Эдгээр тохиргоо зөвхөн график болон хэмжилтийн жагсаалтад нөлөөлнө. Нуусан бүртгэлүүдийг тооцоонд оруулна.</string>
+    <string name="journal_entry_types_order_desc">Нэмэх хоёр цэсний дарааллыг чирж өөрчилнө үү.</string>
     <string name="journal_import_health_activity_desc">Дасгал болон алхмыг журналд нэмэх</string>
     <string name="journal_section_main_screen">Үндсэн дэлгэц</string>
     <string name="journal_section_dosing">Тун</string>
@@ -3161,6 +3169,8 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="aidex_adaptive_v2_desc">Түүхий дохионы дасан зохицох тооцоо, магадлалтай хүрээтэй</string>
     <string name="aidex_algorithm_rebuilding">Мэдрэгчийн түүхийг дахин тооцоолж байна</string>
     <string name="aidex_algorithm_failed">Мэдрэгчийн түүхийг дахин тооцоолж чадсангүй</string>
+    <string name="voice_sensor_connection_sound">Мэдрэгч холбогдох дохио</string>
+    <string name="voice_sensor_connection_desc">Мэдрэгч анх холбогдох эсвэл удаан тасарсны дараа дахин холбогдох үед</string>
     <string name="voice_chime_title">Глюкозын өмнө дохио</string>
     <string name="voice_chime_desc">Эхлээд богино дуу, ингэснээр утгыг хэлэхэд та сонсож байна</string>
     <string name="voice_speak_twice_title">Хоёр удаа унших</string>
@@ -3626,9 +3636,9 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="libre3_managed_settings_desc">Хүлээн авагчийн ID ба холболтын мэдээлэл</string>
     <string name="libre3_managed_receiver_account">LibreView бүртгэлийн ID ашиглах</string>
     <string name="libre3_managed_receiver_desc">Хүлээн авагчийн ID %1$s</string>
-    <string name="libre3_managed_identity_none">Татаж аваагүй</string>
+    <string name="libre3_managed_identity_none">Тохируулаагүй</string>
     <string name="libre3_managed_identity_list">Аппын таних мэдээллийн багц %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">Glucy нь ихэвчлэн Libre 3 мэдрэгчийг уншуулах үед эдгээр өгөгдлийг татдаг.</string>
+    <string name="libre3_managed_identity_desc">Feejig нь Libre 3 мэдрэгчтэй холбогдохдоо эдгээр мэдээллийг ашигладаг.</string>
     <string name="libre3_managed_receiver_own">Утасны хүлээн авагчийн ID %1$s</string>
     <string name="libre3_managed_receiver_help">Идэвхтэй мэдрэгчийг шилжүүлэхдээ ижил хүлээн авагчийн ID ашиглана уу.</string>
     <string name="libre3_managed_credentials">Холболтын баталгаажуулах өгөгдөл</string>
@@ -3637,7 +3647,7 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="libre3_managed_remove_title">Холболтын өгөгдлийг устгах уу?</string>
     <string name="libre3_managed_remove_desc">Өгөгдлийг сэргээх хүртэл холбогдсон мэдрэгчүүд хэмжилт дамжуулахаа зогсоож магадгүй.</string>
     <string name="libre3_managed_identity_source">%3$s дахь %1$s эх үүсвэр (sha256 %2$s…)</string>
-    <string name="libre3_managed_identity_download">Таних мэдээлэл татах</string>
+    <string name="libre3_managed_identity_download">Холболтын мэдээллийг тохируулах</string>
     <string name="libre3_managed_source_url">Таних мэдээллийн эх үүсвэрийн URL (https)</string>
     <string name="libre3_managed_source_digest">Таних мэдээллийн файлын SHA-256</string>
     <string name="libre3_managed_source_save">Энэ эх үүсвэрийг ашиглах</string>
@@ -3647,14 +3657,16 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="libre3_managed_identity_remove">Устгах</string>
     <string name="libre3_managed_identity_imported">%1$d таних мэдээлэл импортоллоо</string>
     <string name="libre3_managed_identity_import_failed">Холболтын мэдээллийг ачаалж чадсангүй: %1$s</string>
-    <string name="libre3_managed_identity_missing">Холболтын өгөгдлийг татахын тулд Мэдрэгч хэсгээс Мэдрэгч нэмэх → Libre → Libre 3-ыг нээнэ үү.</string>
+    <string name="libre3_managed_identity_missing">Холболтын мэдээллийг тохируулахын тулд Мэдрэгч → Мэдрэгч нэмэх → Libre → Libre 3 хэсгийг нээнэ үү.</string>
     <string name="libre3_status_services_missing">Мэдрэгчийн үйлчилгээ дутуу; дахин оролдож байна</string>
     <string name="libre3_lingo_identity_missing">Уншуулахын өмнө Lingo таних файлыг импортлохын тулд Мэдрэгч хэсгээс Мэдрэгч нэмэх → Libre → Libre 3-ыг нээнэ үү.</string>
     <string name="libre3_lingo_version_unsupported">Энэ Lingo мэдрэгчийн ашиглаж буй аюулгүй байдлын протоколын хувилбарыг дэмжихгүй.</string>
     <string name="libre3_status_certificate_rejected">Мэдрэгчийн гэрчилгээ танигдсангүй; дахин уншуулна уу</string>
+    <string name="libre3_status_data_quality">Уншилт алга (өгөгдлийн чанар)</string>
     <string name="libre3_status_identity_missing">Libre 3 аппын таних мэдээлэл импортлоогүй</string>
     <string name="libre3_status_lingo_identity_missing">Lingo аппын таних мэдээлэл импортлоогүй</string>
     <string name="libre3_status_identity_rejected">Мэдрэгч аппын таних мэдээллийг зөвшөөрсөнгүй</string>
+    <string name="libre3_status_rescan_nfc">Хосолсон утсаар автомат горимд мэдрэгчийг NFC-ээр дахин уншуулна уу</string>
     <string name="libre3_managed_receiver_save_failed">Хүлээн авагчийн ID-г хадгалж чадсангүй. Төхөөрөмжийн санах ойг шалгаад дахин оролдоно уу. ID хадгалагдах хүртэл NFC холболт хаалттай байна.</string>
 
     <string name="font_weight_light">Нимгэн</string>
@@ -3862,6 +3874,8 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="health_connect_section_import">Импорт</string>
     <string name="health_connect_manage_permissions_title">Зөвшөөрөл удирдах</string>
     <string name="health_connect_manage_permissions_with_count">Зөвшөөрөл удирдах (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG одоо Glucy нэртэй боллоо</string>
+    <string name="glucy_rename_body">Шинэ нэр, шинэ дүрс. Таны мэдрэгч, хэмжилт, тохиргоо хэвээрээ.</string>
     <string name="wear_open_status_title">Төлөв ба тохиргоо</string>
     <string name="wear_reset_defaults_confirm">Энэ цагийн Wear OS чиглүүлэлтийг шинэчилж, мэдрэгчийн холболтыг утас руу буцаах уу?</string>
     <string name="wear_route_via_phone">Утсаар дамжуулан</string>

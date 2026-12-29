@@ -2,6 +2,7 @@
     <string name="language">pl</string>
     <string name="languagename">Język</string>
 
+
     <string name="ok">OK</string>
     <string name="cancel">Anuluj</string>
 
@@ -234,7 +235,7 @@
 
  <string name="finish">Rozłącz</string>
  <string name="finishsensormessage">Przestać używać tego sensora do przesyłania strumieniowego?</string>
- 
+
  <string name="email">E-Mail:</string>
  <string name="getaccountid">Uzyskaj identyfikator konta Libreview</string>
 
@@ -388,10 +389,10 @@
     <string name="overwrite">Nadpisać?</string>
     <string name="autoqr">Auto QR</string>
     <string name="autoqrmessage">Prześlij dane z tego telefonu do innego telefonu w sieci domowej. Naciśnięcie przycisku OK spowoduje wygenerowanie połączenia na tym telefonie i wyświetlenie kodu QR, który można zeskanować za pomocą innego urządzenia z systemem Android. Zeskanowanie kodu QR za pomocą lewego menu→Zdjęcie na drugim telefonie spowoduje wygenerowanie połączenia, dzięki któremu telefon będzie odbierał wszystkie dane z tego telefonu.</string>
-    
+
     <string name="googlescan">Skanowanie Google</string>
     <string name="usedweight">UWAGA: waga (%.1f) większa niż 0</string>
- 
+
  <string name="verylowglucose">" Poziom bardzo NISKI!"</string>
  <string name="veryhighglucose">" Poziom bardzo WYSOKI!"</string>
 
@@ -484,7 +485,7 @@
     <string name="amounts">Ilości</string>
     <string name="scans">Skany</string>
     <string name="stream">Strumień</string>
-    
+
     <string name="exchanges">Wyślij/Odbierz</string>
     <string name="duration_days">dni</string>
     <string name="sensor_state">Status</string>
@@ -511,10 +512,10 @@
     <string name="transmitter_id_label">ID Nadajnika</string>
     <string name="transmitter_id_supporting">8-12 znaków z etykiety nadajnika</string>
     <string name="scan_sensor_title">Zeskanuj Kod QR</string>
-    <string name="scan_sensor_instruction">Zeskanuj kod QR na pudełku sensora Sibionics.</string>
-    <string name="scan_sensor_instruction_sibionics2">Zeskanuj kod połączenia na nadajniku Sibionics 2 lub wybierz nadajnik przez Bluetooth poniżej.</string>
-    <string name="scan_sensor_instruction_gs1procn">Zeskanuj kod etykiety GS1 Pro lub wybierz sensor przez Bluetooth poniżej.</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Chiny) paruje się przez Bluetooth. Trzymaj sensor blisko i wybierz go z listy poniżej.</string>
+    <string name="scan_sensor_instruction">Zeskanuj kod QR na opakowaniu sensora</string>
+    <string name="scan_sensor_instruction_sibionics2">Zeskanuj kod połączenia na nadajniku Sibionics 2 lub wybierz go przez Bluetooth poniżej</string>
+    <string name="scan_sensor_instruction_gs1procn">Zeskanuj kod QR z opakowania GS1 Pro, aby aktywować nowy sensor\nBluetooth i ręczne wprowadzanie działają tylko dla już aktywowanego sensora</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Chiny) paruje się przez Bluetooth — trzymaj sensor blisko i wybierz go z listy poniżej</string>
     <string name="scan_qr_button">Skanuj QR</string>
     <string name="select_gallery_button">Wybierz z Galerii</string>
     <string name="skip_fake_sensor">Pomiń (Użyj fałszywego sensora)</string>
@@ -748,6 +749,7 @@
     <string name="time_range_summary">%1$s - %2$s</string>
     <string name="volume_vibration_profile">Profil glosnosci/wibracji</string>
     <string name="ICE">ICE</string>
+    <string name="glucy_former_name">Dawniej JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Fork of Juggluco</string>
     <string name="accuchek_scan_instruction">Zeskanuj matrycę danych na czujniku Accu-Chek SmartGuide</string>
     <string name="accuchek_setup_title">Konfiguracja Accu-Chek</string>
@@ -1511,6 +1513,8 @@
     <string name="wear_auto_sensor_switch_on_desc">Telefon i zegarek same przekazują sobie czujnik, więc odczytuje go to urządzenie, które jest w zasięgu.</string>
     <string name="wear_auto_sensor_switch_off_desc">Czujnik odczytuje tylko wybrane przez Ciebie urządzenie.</string>
     <string name="wear_direct_sensor_on_watch">Bezpośredni sensor na zegarku</string>
+    <string name="wear_sensor_setup_rejected">Nie udało się przygotować sensora %1$s. Sprawdź, czy został skonfigurowany na zegarku, i spróbuj ponownie.</string>
+    <string name="wear_medtrum_setup_rejected">Nie udało się przygotować Medtrum %1$s. Zegarek obsługuje tylko jedną konfigurację Medtrum. Jeśli nie używasz już poprzedniego nadajnika, naciśnij go i przytrzymaj na ekranie Sensorów zegarka, a następnie wybierz Zapomnij. Jego pomiary również zostaną usunięte z zegarka. Spróbuj ponownie.</string>
     <string name="wear_direct_sensor_watch_desc">Zegarek wyszukuje sensor i przejmuje Bluetooth po pierwszym zaakceptowanym odczycie.</string>
     <string name="wear_direct_sensor_phone_desc">Tryb towarzyszący: telefon skanuje i wysyła odczyty.</string>
     <string name="wear_claim_state_phone_owns">Telefon obsługuje sensor</string>
@@ -1768,8 +1772,12 @@
     <string name="journal_show_tab_desc">Dodaj Dziennik do dolnej nawigacji</string>
     <string name="journal_type_temp_basal">Tymczasowa baza</string>
     <string name="journal_dashboard_types_title">Pokaż na ekranie głównym</string>
-    <string name="journal_dashboard_types_desc">Ukryte wpisy znikają tylko z głównego wykresu i listy odczytów. Nadal liczą się do IOB, COB, prognozy i podpowiedzi dawki.</string>
-    <string name="journal_entry_types_order_desc">Menu + i menu dodawania na wykresie pokazują je w tej kolejności. Przeciągnij uchwyt, aby przenieść.</string>
+    <string name="journal_hide_markers">Ukryj znaczniki</string>
+    <string name="journal_show_markers">Pokaż znaczniki</string>
+    <string name="journal_chart_shortcut">Skrót do znaczników</string>
+    <string name="journal_chart_shortcut_desc">Dodaj opcję pokazywania i ukrywania znaczników w menu wykresu</string>
+    <string name="journal_dashboard_types_desc">Przełączniki dotyczą tylko wykresu i listy odczytów. Ukryte wpisy nadal są uwzględniane w obliczeniach.</string>
+    <string name="journal_entry_types_order_desc">Przeciągnij, aby zmienić kolejność w obu menu dodawania.</string>
     <string name="journal_import_health_activity_desc">Dodawaj treningi i kroki do dziennika</string>
     <string name="journal_section_main_screen">Ekran główny</string>
     <string name="journal_section_dosing">Dawkowanie</string>
@@ -3104,6 +3112,8 @@
     <string name="aidex_adaptive_v2_desc">Adaptacyjne oszacowanie surowego sygnału z prawdopodobnym zakresem</string>
     <string name="aidex_algorithm_rebuilding">Ponowne przeliczanie historii czujnika</string>
     <string name="aidex_algorithm_failed">Nie udało się przeliczyć historii czujnika</string>
+    <string name="voice_sensor_connection_sound">Dźwięk połączenia z sensorem</string>
+    <string name="voice_sensor_connection_desc">Przy pierwszym połączeniu lub po dłuższej przerwie</string>
     <string name="voice_chime_title">Sygnał przed glukozą</string>
     <string name="voice_chime_desc">Najpierw krótki dźwięk, aby zdążyć się wsłuchać w wartość</string>
     <string name="voice_speak_twice_title">Czytaj dwukrotnie</string>
@@ -3586,9 +3596,9 @@
     <string name="libre3_managed_settings_desc">ID odbiornika i dane połączenia</string>
     <string name="libre3_managed_receiver_account">Używaj ID konta LibreView</string>
     <string name="libre3_managed_receiver_desc">ID odbiornika %1$s</string>
-    <string name="libre3_managed_identity_none">Niepobrane</string>
+    <string name="libre3_managed_identity_none">Nie skonfigurowano</string>
     <string name="libre3_managed_identity_list">Zestaw tożsamości %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">Glucy zwykle pobiera te dane podczas skanowania sensora Libre 3.</string>
+    <string name="libre3_managed_identity_desc">Feejig używa tych danych do łączenia się z sensorami Libre 3.</string>
     <string name="libre3_managed_receiver_own">ID odbiornika telefonu %1$s</string>
     <string name="libre3_managed_receiver_help">Użyj tego samego ID odbiornika podczas przenoszenia aktywnego sensora.</string>
     <string name="libre3_managed_credentials">Dane uwierzytelniające połączenia</string>
@@ -3597,7 +3607,7 @@
     <string name="libre3_managed_remove_title">Usunąć dane uwierzytelniające połączenia?</string>
     <string name="libre3_managed_remove_desc">Połączone sensory mogą przestać przesyłać odczyty do czasu przywrócenia danych uwierzytelniających.</string>
     <string name="libre3_managed_identity_source">Źródło %1$s (sha256 %2$s…) z %3$s</string>
-    <string name="libre3_managed_identity_download">Pobierz tożsamości</string>
+    <string name="libre3_managed_identity_download">Skonfiguruj dane połączenia</string>
     <string name="libre3_managed_source_url">URL źródła tożsamości (https)</string>
     <string name="libre3_managed_source_digest">SHA-256 pliku tożsamości</string>
     <string name="libre3_managed_source_save">Użyj tego źródła</string>
@@ -3607,14 +3617,16 @@
     <string name="libre3_managed_identity_remove">Usuń</string>
     <string name="libre3_managed_identity_imported">Zaimportowano tożsamości: %1$d</string>
     <string name="libre3_managed_identity_import_failed">Nie udało się wczytać danych połączenia: %1$s</string>
-    <string name="libre3_managed_identity_missing">W sekcji Sensory otwórz Dodaj sensor → Libre → Libre 3, aby pobrać dane uwierzytelniające połączenia.</string>
+    <string name="libre3_managed_identity_missing">Aby skonfigurować dane połączenia, otwórz Sensory → Dodaj sensor → Libre → Libre 3.</string>
     <string name="libre3_status_services_missing">Brak usług sensora; ponawianie próby</string>
     <string name="libre3_lingo_identity_missing">W sekcji Sensory otwórz Dodaj sensor → Libre → Libre 3, aby przed skanowaniem zaimportować plik tożsamości Lingo.</string>
     <string name="libre3_lingo_version_unsupported">Ten sensor Lingo używa nieobsługiwanej wersji protokołu zabezpieczeń.</string>
     <string name="libre3_status_certificate_rejected">Nie rozpoznano certyfikatu sensora; zeskanuj sensor ponownie</string>
+    <string name="libre3_status_data_quality">Brak odczytu (jakość danych)</string>
     <string name="libre3_status_identity_missing">Nie zaimportowano tożsamości aplikacji Libre 3</string>
     <string name="libre3_status_lingo_identity_missing">Nie zaimportowano tożsamości aplikacji Lingo</string>
     <string name="libre3_status_identity_rejected">Sensor nie zaakceptował tożsamości aplikacji</string>
+    <string name="libre3_status_rescan_nfc">Zeskanuj czujnik ponownie przez NFC w trybie automatycznym na sparowanym telefonie</string>
     <string name="libre3_managed_receiver_save_failed">Nie udało się zapisać ID odbiornika. Sprawdź pamięć urządzenia i spróbuj ponownie. Parowanie NFC jest zablokowane do czasu zapisania ID.</string>
 
     <string name="font_weight_light">Lekka</string>
@@ -3822,6 +3834,8 @@
     <string name="health_connect_section_import">Import</string>
     <string name="health_connect_manage_permissions_title">Zarządzaj uprawnieniami</string>
     <string name="health_connect_manage_permissions_with_count">Zarządzaj uprawnieniami (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG to teraz Glucy</string>
+    <string name="glucy_rename_body">Nowa nazwa i ikona. Twoje czujniki, odczyty i ustawienia pozostają bez zmian.</string>
     <string name="wear_open_status_title">Stan i ustawienia</string>
     <string name="wear_reset_defaults_confirm">Zresetować routing Wear OS na tym zegarku i przywrócić połączenie z sensorem na telefonie?</string>
     <string name="wear_route_via_phone">Przez telefon</string>

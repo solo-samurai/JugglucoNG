@@ -62,10 +62,41 @@ class WatchReleaseTests {
         assertNull(WatchRelease.match(listing, hash, "1.2", "$pkg.debug"))
     }
 
+    @Test fun matchesRenamedGlucyReleaseAssetsWithoutCrossingBrandOrVariant() {
+        for (prefix in listOf("Glucy", "JugglucoNG")) {
+            for ((variant, packageId) in listOf("" to pkg, "-dub" to "$pkg.dub")) {
+                for (nightlyBuild in listOf(false, true)) {
+                    val stem = if (nightlyBuild) "$prefix-nightly-2026-12-21-012345abcdef" else "$prefix-1.2"
+                    val phone = stem + (if (nightlyBuild) "-phone" else "") + variant
+                    val watch = "$stem-wear$variant"
+                    val listing = JSONArray("[${release(phone, watch)}]")
+                    assertEquals("$watch.apk", WatchRelease.match(listing, hash, "1.2", packageId)?.artifact?.fileName)
+                    val wrongPrefix = if (prefix == "Glucy") "JugglucoNG" else "Glucy"
+                    assertNull(WatchRelease.match(JSONArray("[${release(phone, watch.replace(prefix, wrongPrefix))}]"), hash, "1.2", packageId))
+                }
+            }
+        }
+    }
+
+    @Test fun forkReleaseOnlyAcceptsItsConfiguredRepository() {
+        val official = release("Glucy-1.2", "Glucy-1.2-wear")
+        val fork = "example/GlucyFork"
+        fun match(json: String, repository: String) = WatchRelease.match(JSONArray("[$json]"), hash, "1.2", pkg, repository)
+        val forkRelease = official.replace("ctqvva/JugglucoNG", fork)
+        assertNotNull(match(forkRelease, fork))
+        assertNull(match(official, fork))
+        assertNull(match(official.replace("ctqvva/JugglucoNG", "ctqvva/Glucy"), fork))
+        assertNull(match(forkRelease, "ctqvva/Glucy"))
+        assertNotNull(match(official, "ctqvva/Glucy"))
+        assertNotNull(match(official.replace("ctqvva/JugglucoNG", "ctqvva/Glucy"), "ctqvva/JugglucoNG"))
+    }
+
     @Test fun rejectsOtherBuildsAndMissingOrRedirectedAssets() {
         val named = release("JugglucoNG-1.2", "JugglucoNG-1.2-wear")
         fun match(json: String) = WatchRelease.match(JSONArray("[$json]"), hash, "1.2", pkg)
         assertNotNull(match(named))
+        assertNotNull(match(named.replace("ctqvva/JugglucoNG", "ctqvva/Glucy")))
+        assertNull(match(named.replace("ctqvva/JugglucoNG", "other/Glucy")))
         assertNull(match(named.replace("github.com", "example.org")))
         assertNull(match(named.replace(wearHash, "")))
         assertNull(match(named.replace("1.2", "1.3")))

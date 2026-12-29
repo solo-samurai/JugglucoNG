@@ -111,6 +111,7 @@ struct Info {
     struct { int len; } ident{}, info{};
     bool temporaryStreamStart = false;
     CaliPara caliPara[1];
+    struct { int streamstart, rawstreamstart; bool changedstreamstart, sendstreaming; } update[1]{};
     /* SET STREAM START */
 };
 template<class T> struct Readall : vector<T> {
@@ -178,7 +179,7 @@ struct SensorGlucoseData {
     bool isLibre2() const { return libre2Patch; }
     bool hasLibrePatchInfo() const { return libre2Patch; }
     void clearSensorError() {}
-    void rebaseDirectStreamWindow(uint32_t) { assert(false); }
+    /* REBASE STREAM WINDOW */
     int dexSlotFor(uint32_t) const { noteRead(); return dexSlot; }
     bool hasStreamID(int i) const { noteRead(); return polls[i].getmgdL() > 0; }
     int getRawForPoll(const ScanData *poll) const {
@@ -251,6 +252,11 @@ void copyfixedsensorname(char *out, size_t size, const sensorname_t *name) {
             ("INIT INFO FILE", "static void initInfoFile("),
             ("TEMPORARY STREAM ORIGIN", "bool hasTemporaryStreamOrigin() const")):
         code = code.replace(f"/* {token} */", extract("SensorGlucoseData.hpp", signature))
+    # The fixture backs the mapped poll files with fixed arrays.
+    rebase = extract("SensorGlucoseData.hpp", "void rebaseDirectStreamWindow(")
+    rebase = re.sub(r"(\w*polls)\.data\(\)", r"std::data(\1)", rebase)
+    rebase = re.sub(r"(\w*polls)\.count\(\)", r"std::size(\1)", rebase)
+    code = code.replace("/* REBASE STREAM WINDOW */", rebase)
     code = code.replace("/* NIGHTSCOUT_HISTORY */", "\n".join(
         (CPP / name).read_text().replace("#pragma once", "")
         for name in ("nightscouthistoryprogress.hpp", "net/watchserver/nightscoutbacklog.hpp")
@@ -529,6 +535,36 @@ int main() {
         assert(libre3.info.healthconnectiter == 101);
     }
 
+    {
+        SensorGlucoseData aidex{"X-reset"};
+        aidexstream stream(0, &aidex);
+        const auto ptr = reinterpret_cast<jlong>(&stream);
+        const auto start = aidex.getstarttime();
+        aidex.info.pollcount = 100;
+        aidex.info.pollstart = 10;
+        aidex.info.nightiter = 90;
+        const auto old = beginNightHistory(&aidex, 0);
+        NightscoutHistoryProgress::takeWindowRevisit();
+        recentNightUploads.remember(0, start + 99*60, 0);
+        aidexSetStartTime(&env, nullptr, ptr, (start + 120*60LL) * 1000);
+        assert(aidex.pollcount() == 0 && aidex.info.nightiter == 0);
+        assert(NightscoutHistoryProgress::takeWindowRevisit());
+        advanceNightiter(&aidex, old, 91);
+        assert(aidex.savepollallIDsQuiet<60>(start + 120*60, 0, 120, 0, NAN, 0));
+        const auto fresh = beginNightHistory(&aidex, 0);
+        assert(fresh.start == 0 && aidex.getPolldata().size() == 1);
+        assert(aidex.getPolldata()[fresh.start].getmgdL() == 120);
+        assert(!recentNightUploads.covered(0, start + 99*60));
+        advanceNightiter(&aidex, fresh, 1);
+        assert(aidex.info.nightiter == 1);
+
+        // A first upload can still be in flight when the cursor is zero.
+        aidex.info.nightiter = 0;
+        const auto first = beginNightHistory(&aidex, 0);
+        aidexSetStartTime(&env, nullptr, ptr, (start + 240*60LL) * 1000);
+        advanceNightiter(&aidex, first, 1);
+        assert(aidex.info.nightiter == 0 && nightHistoryChanged(&aidex, first));
+    }
     static_assert(sizeof(ScanData) == 20);
     {
         // What LibreView is sent for a minute is the class the sensor gave it in its live frame.

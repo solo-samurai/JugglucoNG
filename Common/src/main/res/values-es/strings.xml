@@ -2,6 +2,7 @@
     <string name="language">es</string>
     <string name="languagename">Idioma</string>
 
+
     <string name="ok">OK</string>
     <string name="cancel">Cancelar</string>
 
@@ -248,7 +249,7 @@
 
   <string name="finish">Desconectar</string>
   <string name="finishsensormessage">¿Dejar de usar este sensor para transmitir?</string>
-  
+
   <string name="email">Email:</string>
   <string name="getaccountid">Obtener ID de cuenta</string>
 
@@ -411,7 +412,7 @@
      <string name="autoqrmessage">
 Envía datos de este teléfono a otro teléfono en tu red doméstica.
 Al tocar OK se generará una conexión en este teléfono y se mostrará un código QR que puede escanear otro dispositivo Android. Escanear el código QR con menú izquierdo→Foto en el otro teléfono generará una conexión, por la que recibirá todos los datos de este teléfono.</string>
-     
+
      <string name="googlescan">Escaneo de Google</string>
      <string name="usedweight">ADVERTENCIA: peso (%.1f) no es 0</string>
 
@@ -618,7 +619,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="scans">Escaneos</string>
      <string name="stream">Transmisión</string>
      <string name="exchanges">Intercambiar datos</string>
-     
+
      <!-- Main UI Strings -->
      <string name="dashboard">Panel</string>
      <string name="stats">Estadísticas</string>
@@ -632,7 +633,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="add_sensor">Añadir sensor</string>
      <string name="sensors_title">Sensores</string>
      <string name="add_sensor_title">Añadir sensor</string>
-     
+
      <!-- Sensor Screen Strings -->
      <string name="calibration_algorithm">Algoritmo de calibración</string>
      <string name="restart_autocal_title">¿Reiniciar autocalibración?</string>
@@ -649,23 +650,23 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="trend_rising">La tendencia está subiendo un %1$s por ciento.</string>
      <string name="trend_falling">La tendencia está bajando un %1$s por ciento.</string>
      <string name="trend_unchanged">La tendencia no cambia.</string>
-     
+
      <!-- Duration Strings (ViewModel) -->
      <string name="in_use">%1$s en uso</string>
      <string name="remaining">%1$s restante</string>
      <string name="expired">Caducado</string>
      <string name="days_short">%1$dd</string>
      <string name="hours_short">%1$dh</string>
-     
+
      <!-- Settings Strings -->
      <string name="theme_title">Tema</string>
      <string name="theme_system">Predeterminado del sistema</string>
      <string name="theme_light">Claro</string>
      <string name="theme_dark">Oscuro</string>
-     
+
      <string name="advanced_title">Avanzado</string>
      <string name="debug_logs">Registros de depuración</string>
-     
+
      <!-- LibreView Settings -->
      <string name="libreview_config">LibreView</string>
      <string name="libreview_desc">Sincronizar con Abbott LibreView</string>
@@ -685,10 +686,10 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="libreview_russia">Región Rusia</string>
      <string name="libreview_official_end">Detener al final oficial del sensor</string>
      <string name="libreview_official_end_desc">Omitir las horas extra después del final oficial de un sensor Libre 2</string>
-     
+
      <string name="low_label">Bajo</string>
      <string name="high_label">Alto</string>
-     
+
      <!-- Sensor Management Strings -->
      <string name="disconnect_sensor_title">¿Desconectar sensor?</string>
      <string name="disconnect_sensor_desc">Esto detendrá permanentemente la sesión del sensor.</string>
@@ -708,21 +709,21 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="reconnect_sensor_desc">Esto restablecerá la conexión e intentará reconectar.</string>
      <string name="reconnect">Reconectar</string>
      <string name="ican_reset_bluetooth_binding">Restablecer emparejamiento Bluetooth (conserva datos)</string>
-     
+
      <string name="forget_sensor_title">¿Olvidar sensor?</string>
      <string name="forget_sensor_desc">Esto eliminará el sensor de la lista. Puede reaparecer si se escanea de nuevo.</string>
-     
+
      <string name="reset_sensor_title">¿Restablecer sensor?</string>
      <string name="reset_sensor_desc">Esto restablecerá el sensor Sibionics 2. ¿Continuar?</string>
      <string name="reset_sensor">Restablecer sensor</string>
-     
+
      <string name="reset_all_title">¿Restablecer todo?</string>
      <string name="reset_all_desc">¿Borrar todos los datos antiguos, calibraciones y restablecer el sensor?</string>
      <string name="reset_all">Restablecer todo</string>
-     
+
      <string name="unified_reset_desc">Esto reiniciará el sensor y restablecerá el algoritmo de autocalibración.</string>
      <string name="keep_auto_calibration">Conservar datos de autocalibración</string>
-     
+
      <string name="enabled_status">Activado</string>
      <string name="disabled_status">Desactivado</string>
      <string name="last_ble_status">Último estado BLE</string>
@@ -736,12 +737,12 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="auto_reset_title">Restablecimiento automático</string>
      <string name="auto_reset_days">%1$d días</string>
      <string name="auto_reset_never">Nunca</string>
-     
+
      <!-- Sensor Onboarding Strings -->
      <string name="no_sensor_title">Sin sensor conectado</string>
      <string name="no_sensor_description">Conecta un monitor continuo de glucosa para empezar a seguir tus niveles de glucosa.</string>
 
-     
+
      <!-- Sibionics Setup Wizard -->
      <string name="sibionics_setup_title">Configuración de Sibionics</string>
      <string name="scan_sensor_qr">Escanear código QR del sensor</string>
@@ -751,7 +752,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
 
      <string name="connecting">Conectando…</string>
      <string name="setup_complete">Configuración completa</string>
-     
+
      <!-- Libre Setup Wizard -->
      <string name="libre_setup_title">Configuración de Libre</string>
      <string name="libre_nfc_instruction">Acerca el teléfono al sensor para escanear</string>
@@ -780,7 +781,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="libreview_account_missing_desc">Introduce las credenciales y solicita el ID de cuenta para sensores Libre 3</string>
      <string name="libre_setup_account_id_obtained">ID de cuenta obtenido</string>
      <string name="libre_setup_account_id_timeout">Tiempo de espera agotado. Comprueba las credenciales e inténtalo de nuevo.</string>
-     
+
      <!-- Dexcom Setup Wizard -->
      <string name="dexcom_setup_title">Configuración de Dexcom</string>
      <string name="dexcom_scan_instruction">Escanea la matriz de datos de tu sensor Dexcom</string>
@@ -892,7 +893,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="patient_id_label">ID del paciente</string>
      <string name="patient_dob_label">Fecha de nacimiento</string>
      <string name="patient_clinician_label">Equipo de atención</string>
-     
+
      <string name="danger_zone">Zona de peligro</string>
      <string name="clear_history">Borrar historial</string>
      <string name="factory_reset">Restablecer de fábrica</string>
@@ -908,7 +909,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="clear_history_scope_both">Elimina todas las lecturas de glucosa y entradas del diario, también de Nightscout si se enviaron allí. No se puede deshacer. Los sensores, los tipos de insulina y los ajustes se conservan.</string>
      <string name="clear_history_done">Historial borrado</string>
      <string name="clear_history_failed">No se pudo borrar el historial</string>
-     
+
      <string name="graph_smoothing_title">Suavizado de datos</string>
      <string name="graph_smoothing_desc">Suaviza los datos del gráfico y, salvo que esté activado Solo suavizar gráfico, los valores de glucosa resueltos</string>
      <string name="graph_smoothing_none">Desactivado</string>
@@ -931,7 +932,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="preview_window_never">Nunca</string>
      <string name="debug_logs_desc">Ver trace.log y logcat</string>
 
-     
+
      <string name="unit_mg">mg/dL</string>
      <string name="unit_mmol">mmol/L</string>
      <string name="alert_mode">Modo de alerta</string>
@@ -990,7 +991,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="select_sensor">Seleccionar tipo de sensor</string>
      <string name="or_divider">"  o  "</string>
      <string name="no_sensors_connected">Sin sensores conectados</string>
-     
+
      <string name="enter_sensor_codes">Introducir códigos del sensor</string>
      <string name="enter_sensor_label_desc">Introduce los códigos impresos en la etiqueta del sensor</string>
      <string name="batch_code_label">Código de lote (10)</string>
@@ -998,24 +999,24 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="serial_number_label">Número de serie</string>
      <string name="serial_number_supporting">Segundo código (10-20 caracteres), p. ej. %1$s</string>
      <string name="confirm">Confirmar</string>
-     
+
      <string name="enter_transmitter_code">Introducir código del transmisor</string>
      <string name="enter_transmitter_desc">Introduce el ID del transmisor de la etiqueta</string>
      <string name="transmitter_id_label">ID del transmisor</string>
      <string name="transmitter_id_supporting">8-12 caracteres de la etiqueta del transmisor</string>
-     
+
      <string name="scan_sensor_title">Escanear código QR</string>
-     <string name="scan_sensor_instruction">Escanea el código QR de la caja de tu sensor Sibionics genérico.</string>
-     <string name="scan_sensor_instruction_sibionics2">Escanea el código de conexión del transmisor Sibionics 2 o elige el transmisor por Bluetooth a continuación.</string>
-    <string name="scan_sensor_instruction_gs1procn">Escanea el código de la etiqueta GS1 Pro o selecciona el sensor por Bluetooth abajo.</string>
-     <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (China) se vincula por Bluetooth. Mantén el sensor cerca y selecciónalo en la lista de abajo.</string>
+     <string name="scan_sensor_instruction">Escanea el código QR del envase del sensor</string>
+     <string name="scan_sensor_instruction_sibionics2">Escanea el código de conexión del transmisor Sibionics 2 o elígelo por Bluetooth a continuación</string>
+    <string name="scan_sensor_instruction_gs1procn">Escanea el código QR del envase de GS1 Pro para activar un sensor nuevo\nBluetooth y la entrada manual solo funcionan si el sensor ya está activado</string>
+     <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (China) se vincula por Bluetooth — mantén el sensor cerca y selecciónalo en la lista de abajo</string>
      <string name="scan_qr_button">Escanear código QR</string>
      <string name="select_gallery_button">Seleccionar de la galería</string>
      <string name="skip_fake_sensor">Omitir (usar sensor falso)</string>
      <string name="enter_code_manually">Introducir código manualmente</string>
-     
+
      <string name="continue_action">Continuar</string>
-     
+
      <string name="sensor_init_failed">Error al inicializar el sensor</string>
      <string name="sensor_lost_restart">Error: sensor perdido. Reinicia la configuración.</string>
      <string name="invalid_device_name">Nombre de dispositivo no válido:</string>
@@ -1027,7 +1028,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="sibionics_code_not_for_type">Este código no pertenece a %1$s. Vuelve atrás y elige el tipo de sensor correspondiente.</string>
      <string name="sibionics_serial_wrong_type">Este número de serie no coincide con %1$s. Vuelve atrás y elige el tipo de sensor correspondiente.</string>
      <string name="no_qr_found">No se encontró código QR en la imagen</string>
-     
+
      <!-- ComposeHost Strings -->
      <string name="go">Ir</string>
      <string name="filter_by_date">Filtrar por fecha</string>
@@ -1041,13 +1042,14 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="export_history_sub">Guardar lecturas de glucosa en archivo CSV o texto</string>
      <string name="import_history_title">Importar historial</string>
      <string name="import_history_sub">Restaurar lecturas de glucosa desde una exportación de Glucy o un archivo CSV</string>
-     
+
      <string name="delete_reading_title">¿Eliminar lectura?</string>
      <string name="delete_reading_confirmation">Elimina esta lectura de glucosa del historial local. Esta acción no se puede deshacer.</string>
-     
-     
-     
+
+
+
      <string name="alert_sound">Sonido de alerta</string>
+     <string name="glucy_former_name">Antes JugglucoNG</string>
      <string name="about_text">GPL-3.0 • Bifurcación de Juggluco</string>
      <string name="refreshing">Actualizando…</string>
      <!-- Missing UI Strings -->
@@ -1063,7 +1065,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="juggluco_native">Nativo de Juggluco</string>
      <string name="window_label">ventana</string>
      <string name="auto_restart_algorithm">Reiniciar algoritmo automáticamente</string>
-     
+
      <string name="status_bluetooth_off">Bluetooth desactivado</string>
      <string name="status_connection_failed">Conexión fallida</string>
      <string name="status_connected">Conectado</string>
@@ -1085,7 +1087,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="sensor_waiting_for_reading">Esperando una lectura</string>
      <string name="status_raw_values_received">Conectado, valores brutos recibidos</string>
      <string name="status_invalid_glucose_from_sensor">Glucosa inválida del sensor</string>
-     
+
      <string name="select_sensor_type">Seleccionar tipo de sensor</string>
      <string name="choose_theme">Elegir tema</string>
      <string name="libre_sensor" translatable="false">FreeStyle Libre</string>
@@ -1333,7 +1335,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="aidex_not_recognized">%1$s • no reconocido como AiDex</string>
      <string name="aidex_selectable_unrecognized">%1$s • dispositivo seleccionable de la familia AiDex</string>
      <string name="aidex_detected_via_ff30">%1$s • seleccionable mediante detección FF30</string>
-     
+
      <!-- Statistics Screen Strings -->
      <string name="statistics_title">Estadísticas</string>
      <string name="statistics_subtitle">Tu analítica de glucosa</string>
@@ -1366,14 +1368,14 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="range">Rango</string>
      <string name="start_tracking">Empieza a seguir tu glucosa para ver estadísticas</string>
      <string name="loading_data">Cargando…</string>
-     
+
      <!-- Variability Labels -->
      <string name="variability_excellent">Excelente</string>
      <string name="variability_very_good">Muy bueno</string>
      <string name="variability_good">Bueno</string>
      <string name="variability_moderate">Moderado</string>
      <string name="variability_high">Alto</string>
-     
+
      <!-- Insight Messages -->
      <string name="insight_excellent_control">¡Control excelente!</string>
      <string name="insight_excellent_control_desc">¡Pasas el %1$d%% del tiempo en rango — por encima del objetivo del 70%%!</string>
@@ -1389,7 +1391,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="insight_great_a1c_desc">A1C estimada (GMI): %1$.1f%% — ¡dentro del rango objetivo!</string>
      <string name="insight_a1c_estimate">Estimación de A1C</string>
      <string name="insight_a1c_estimate_desc">GMI: %1$.1f%%. Ligeramente por encima del objetivo del 7%%.</string>
-     
+
      <!-- GVI and PSG (xDrip-style metrics) -->
      <string name="gvi_title">Índice de variabilidad de glucosa</string>
      <string name="gvi_description">Índice de variabilidad de glucosa: combina la dispersión y la rapidez con que cambian las lecturas. Valores más bajos indican mayor estabilidad.</string>
@@ -1404,7 +1406,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="psg_elevated">Elevada</string>
      <string name="psg_low">Baja</string>
      <string name="psg_unstable">Inestable</string>
-     
+
      <!-- Time Range Labels -->
      <string name="range_1d">1D</string>
      <string name="range_3d">3D</string>
@@ -1412,19 +1414,19 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="range_14d">14D</string>
      <string name="range_30d">30D</string>
      <string name="range_90d">90D</string>
-     
+
      <string name="range_all">TODO</string>
      <!-- Time Labels -->
      <string name="time_12am">12 AM</string>
      <string name="time_6am">6 AM</string>
      <string name="time_12pm">12 PM</string>
      <string name="time_6pm">6 PM</string>
-     
+
      <!-- Detail Modal -->
      <string name="view_details">Ver detalles</string>
      <string name="percentage_format">%1$d%%</string>
      <string name="value_with_unit">%1$s %2$s</string>
-     
+
      <!-- Additional Statistics Strings -->
      <string name="low">Bajo</string>
      <string name="high">Alto</string>
@@ -1442,7 +1444,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="tir">TIR</string>
      <string name="total_readings">Lecturas totales</string>
      <string name="cv">CV</string>
-     
+
      <!-- Stats Screen Redesign -->
      <string name="lowest">Más bajo</string>
      <string name="highest">Más alto</string>
@@ -1899,6 +1901,8 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="wear_auto_sensor_switch_on_desc">El teléfono y el reloj entregan el sensor por su cuenta, así que el que esté al alcance lo lee.</string>
      <string name="wear_auto_sensor_switch_off_desc">Solo el dispositivo que elijas lee el sensor.</string>
      <string name="wear_direct_sensor_on_watch">Sensor directo en el reloj</string>
+    <string name="wear_sensor_setup_rejected">No se pudo preparar el sensor %1$s. Comprueba que esté configurado en el reloj y vuelve a intentarlo.</string>
+    <string name="wear_medtrum_setup_rejected">No se pudo preparar Medtrum %1$s. El reloj solo admite una configuración de Medtrum. Si ya no utilizas el transmisor anterior, mantenlo pulsado en Sensores en el reloj y elige Olvidar. También se eliminarán sus lecturas del reloj. Vuelve a intentarlo.</string>
      <string name="wear_direct_sensor_watch_desc">El reloj escanea el sensor y toma el control del Bluetooth tras la primera lectura aceptada.</string>
      <string name="wear_direct_sensor_phone_desc">Modo compañero: el teléfono escanea y envía lecturas.</string>
      <string name="wear_claim_state_phone_owns">El teléfono posee el sensor</string>
@@ -2265,8 +2269,12 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="journal_show_tab_title">Mostrar pestaña Diario</string>
      <string name="journal_show_tab_desc">Añadir Diario a la navegación inferior</string>
      <string name="journal_dashboard_types_title">Mostrar en la pantalla principal</string>
-     <string name="journal_dashboard_types_desc">Las entradas ocultas dejan solo el gráfico principal y la lista de lecturas. Siguen contando para IOB, COB, la predicción y las sugerencias de dosis.</string>
-     <string name="journal_entry_types_order_desc">El menú \'+\' y el menú para añadir del gráfico muestran estos elementos en este orden. Arrastra un tirador para moverlo.</string>
+     <string name="journal_hide_markers">Ocultar marcas</string>
+    <string name="journal_show_markers">Mostrar marcas</string>
+    <string name="journal_chart_shortcut">Acceso rápido a las marcas</string>
+    <string name="journal_chart_shortcut_desc">Añadir la opción de mostrar u ocultar marcas al menú del gráfico</string>
+    <string name="journal_dashboard_types_desc">Estos ajustes solo afectan al gráfico y a la lista de lecturas. Las entradas ocultas siguen contando en los cálculos.</string>
+     <string name="journal_entry_types_order_desc">Arrastra para reordenar ambos menús de registro.</string>
      <string name="journal_import_health_activity_desc">Añadir entrenamientos y pasos al diario</string>
      <string name="journal_section_main_screen">Pantalla principal</string>
      <string name="journal_section_dosing">Dosificación</string>
@@ -3298,6 +3306,8 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
      <string name="aidex_adaptive_v2_desc">Estimación adaptativa de la señal bruta con un rango probable</string>
      <string name="aidex_algorithm_rebuilding">Reconstruyendo historial del sensor</string>
      <string name="aidex_algorithm_failed">No se pudo reconstruir el historial del sensor</string>
+    <string name="voice_sensor_connection_sound">Sonido de conexión del sensor</string>
+    <string name="voice_sensor_connection_desc">Cuando el sensor se conecta por primera vez o tras una interrupción prolongada</string>
      <string name="voice_chime_title">Carillón antes de la glucosa</string>
      <string name="voice_chime_desc">Un tono corto primero, para que estés escuchando cuando se diga el valor</string>
     <string name="voice_speak_twice_title">Leer dos veces</string>
@@ -3794,9 +3804,9 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="libre3_managed_settings_desc">ID del receptor y credenciales de conexión</string>
     <string name="libre3_managed_receiver_account">Usar el ID de cuenta de LibreView</string>
     <string name="libre3_managed_receiver_desc">ID del receptor %1$s</string>
-    <string name="libre3_managed_identity_none">Sin descargar</string>
+    <string name="libre3_managed_identity_none">Sin configurar</string>
     <string name="libre3_managed_identity_list">Conjunto de identidades de la aplicación %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">Normalmente, Glucy descarga estas credenciales al escanear un sensor Libre 3.</string>
+    <string name="libre3_managed_identity_desc">Feejig usa estas credenciales para conectarse a los sensores Libre 3.</string>
     <string name="libre3_managed_receiver_own">ID del receptor del teléfono %1$s</string>
     <string name="libre3_managed_receiver_help">Usa el mismo ID del receptor al transferir un sensor activo.</string>
     <string name="libre3_managed_credentials">Credenciales de conexión</string>
@@ -3805,7 +3815,7 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="libre3_managed_remove_title">¿Quitar las credenciales de conexión?</string>
     <string name="libre3_managed_remove_desc">Los sensores conectados podrían dejar de enviar lecturas hasta que se restauren las credenciales.</string>
     <string name="libre3_managed_identity_source">Fuente %1$s (sha256 %2$s…) de %3$s</string>
-    <string name="libre3_managed_identity_download">Descargar identidades</string>
+    <string name="libre3_managed_identity_download">Configurar credenciales</string>
     <string name="libre3_managed_source_url">URL de la fuente de identidades (https)</string>
     <string name="libre3_managed_source_digest">SHA-256 del archivo de identidades</string>
     <string name="libre3_managed_source_save">Usar esta fuente</string>
@@ -3815,12 +3825,14 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="libre3_managed_identity_remove">Eliminar</string>
     <string name="libre3_managed_identity_imported">Se han importado %1$d identidades de la aplicación</string>
     <string name="libre3_managed_identity_import_failed">No se han podido cargar las credenciales de conexión: %1$s</string>
-    <string name="libre3_managed_identity_missing">En Sensores, abre Añadir sensor → Libre → Libre 3 para descargar las credenciales de conexión.</string>
+    <string name="libre3_managed_identity_missing">Para configurar las credenciales de conexión, abre Sensores → Añadir sensor → Libre → Libre 3.</string>
     <string name="libre3_status_services_missing">Faltan servicios del sensor; reintentando</string>
     <string name="libre3_status_certificate_rejected">No se reconoce el certificado del sensor; vuelve a escanearlo</string>
+    <string name="libre3_status_data_quality">Sin lectura (calidad de los datos)</string>
     <string name="libre3_status_identity_missing">No se ha importado ninguna identidad de aplicación para Libre 3</string>
     <string name="libre3_status_lingo_identity_missing">No se ha importado ninguna identidad de la aplicación Lingo</string>
     <string name="libre3_status_identity_rejected">El sensor no ha aceptado la identidad de la aplicación</string>
+    <string name="libre3_status_rescan_nfc">Vuelve a escanear el sensor por NFC en modo automático con el teléfono vinculado</string>
     <string name="libre3_managed_receiver_save_failed">No se ha podido guardar el ID del receptor. Comprueba el almacenamiento del dispositivo y vuelve a intentarlo. El emparejamiento NFC está bloqueado hasta que se guarde el ID.</string>
 
     <string name="font_weight_light">Ligera</string>
@@ -4029,6 +4041,8 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="health_connect_manage_permissions_title">Gestionar permisos</string>
     <string name="health_connect_manage_permissions_with_count">Gestionar permisos (%1$d/%2$d)</string>
     <string name="reading_deleted">Lectura eliminada</string>
+    <string name="glucy_rename_title">JugglucoNG ahora es Glucy</string>
+    <string name="glucy_rename_body">Nuevo nombre e icono. Tus sensores, lecturas y ajustes se mantienen.</string>
     <string name="wear_open_status_title">Estado y ajustes</string>
     <string name="wear_reset_defaults_confirm">¿Restablecer el enrutamiento de Wear OS en este reloj y devolver la conexión del sensor al teléfono?</string>
     <string name="wear_route_via_phone">Vía teléfono</string>

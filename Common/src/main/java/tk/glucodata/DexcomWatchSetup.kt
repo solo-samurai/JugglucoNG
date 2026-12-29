@@ -33,21 +33,24 @@ object DexcomWatchSetup {
     fun phoneSetupFor(sensorId: String?): JSONObject? {
         if (Applic.isWearable || sensorId.isNullOrBlank()) return null
         val callback = dexcomCallbackFor(sensorId) ?: return null
-        val dataptr = callback.dataptr.takeIf { it != 0L } ?: return null
-        val scan = runCatching { Natives.dexScanPayload(dataptr) }.getOrNull()
-            ?.takeIf { it.isNotEmpty() } ?: return null
-        // Every slot is counted from the sensor's start, which only a reading
-        // establishes. Until the phone has one the watch would count from the
-        // moment it was handed the sensor, and the phone's readings it is then
-        // sent would land on other slots than its own. The newest reading and
-        // its slot travel too: they pin the grid the copies are placed on.
-        val anchor = runCatching { Natives.dexPeerAnchor(dataptr) }.getOrNull()
-            ?.takeIf { it.size >= ANCHOR_SIZE && it[0] > 0L } ?: return null
-        return JSONObject()
-            .put(KEY_SCAN, scan)
-            .put(KEY_ANCHOR, JSONArray().apply { anchor.forEach { put(it) } })
-            .put(KEY_SERIAL, callback.SerialNumber)
-            .put(KEY_PHONE_SLOT, DexcomBluetoothSlot.forSensor(callback.SerialNumber))
+        // free() and discard() use this same driver monitor.
+        return synchronized(callback) {
+            val dataptr = callback.dataptr.takeIf { it != 0L } ?: return null
+            val scan = runCatching { Natives.dexScanPayload(dataptr) }.getOrNull()
+                ?.takeIf { it.isNotEmpty() } ?: return null
+            // Every slot is counted from the sensor's start, which only a reading
+            // establishes. Until the phone has one the watch would count from the
+            // moment it was handed the sensor, and the phone's readings it is then
+            // sent would land on other slots than its own. The newest reading and
+            // its slot travel too: they pin the grid the copies are placed on.
+            val anchor = runCatching { Natives.dexPeerAnchor(dataptr) }.getOrNull()
+                ?.takeIf { it.size >= ANCHOR_SIZE && it[0] > 0L } ?: return null
+            JSONObject()
+                .put(KEY_SCAN, scan)
+                .put(KEY_ANCHOR, JSONArray().apply { anchor.forEach { put(it) } })
+                .put(KEY_SERIAL, callback.SerialNumber)
+                .put(KEY_PHONE_SLOT, DexcomBluetoothSlot.forSensor(callback.SerialNumber))
+        }
     }
 
     /** Phone: whether [sensorId] is a Dexcom whose setup can be sent to the watch. */
@@ -76,10 +79,19 @@ object DexcomWatchSetup {
      * can change is the phone's slot, so a driver that has ended up on it is
      * moved to the slot the phone left.
      */
-    internal fun applyOnWatch(root: JSONObject): Boolean {
-        if (!Applic.isWearable) return false
-        val part = root.optJSONObject(KEY) ?: return false
-        val scan = part.optString(KEY_SCAN, "").takeIf { it.isNotEmpty() } ?: return false
+    internal enum class Result { ALREADY_SET_UP, SET_UP }
+
+    // Do not treat a plain native Wear history shell as locally provisioned.
+    // Unlike managed sensors, native Dexcom setup persists in its record header.
+    internal fun hasNativeRecord(serial: String): Boolean? = runCatching {
+        Natives.getSensorUiSnapshot(serial)?.getOrNull(0) == SensorSourceResolver.SENSOR_KIND_DEXCOM.toLong() &&
+            !Natives.sensorFinishedById(serial)
+    }.getOrNull()
+
+    internal fun applyOnWatch(root: JSONObject, directPreparation: Boolean = false): Result? {
+        if (!Applic.isWearable) return null
+        val part = root.optJSONObject(KEY) ?: return null
+        val scan = part.optString(KEY_SCAN, "").takeIf { it.isNotEmpty() } ?: return null
         val serial = part.optString(KEY_SERIAL, "")
         val anchor = part.optJSONArray(KEY_ANCHOR)
             ?.takeIf { it.length() >= ANCHOR_SIZE }
@@ -89,29 +101,57 @@ object DexcomWatchSetup {
         val existing = serial.takeIf { it.isNotEmpty() }?.let { dexcomCallbackFor(it) }
         if (existing != null) {
             if (existing.authSlot == phoneSlot) moveToSlot(existing, slot)
-            return true
+            return Result.ALREADY_SET_UP
         }
         if (anchor == null || anchor[0] <= 0L) {
             Log.w(LOG_ID, "Dexcom $serial setup has no sensor start; not set up")
-            return false
+            return null
         }
+        // The native scan can create a BLE-capable record even with the radio
+        // stopped. Persist standby provenance before it can materialize on
+        // a running radio or at process restart, without fencing a previously
+        // provisioned standalone Dexcom when no callback currently exists.
+        val context = Applic.app ?: return null
+        val priorDexcomRecords = if (directPreparation) {
+            runCatching { Natives.activeSensors().orEmpty().filter { hasNativeRecord(it) ?: return null } }
+                .getOrNull() ?: return null
+        } else emptyList()
+        val wasPrepared = directPreparation && WearDirectSetup.isPreparedLane(serial)
+        val mark = directPreparation && (hasNativeRecord(serial) ?: return null) == false && !wasPrepared
+        if (mark && !WearDirectSetup.rememberPreparedLane(context, serial)) return null
         val name = runCatching { Natives.addDexcomScanFromPeer(scan, anchor) }
             .onFailure { Log.stack(LOG_ID, "addDexcomScanFromPeer", it) }
             .getOrNull()
         if (name.isNullOrEmpty()) {
+            if (mark) WearDirectSetup.forgetPreparedLane(context, serial)
             Log.w(LOG_ID, "could not set up Dexcom $serial on this watch")
-            return false
+            return null
         }
+        // A native scan may reuse an older local directory name. Keep a
+        // genuinely pre-existing local record independent of this request.
+        if (directPreparation && !SensorIdentity.matches(name, serial) &&
+            priorDexcomRecords.none { SensorIdentity.matches(it, name) }) {
+            if (!WearDirectSetup.rememberPreparedLane(context, name)) return null
+        }
+        if (mark && !SensorIdentity.matches(name, serial)) WearDirectSetup.forgetPreparedLane(context, serial)
         // Before the driver exists: its constructor reads the slot.
         DexcomBluetoothSlot.pin(name, slot)
         if (serial.isNotEmpty() && serial != name) DexcomBluetoothSlot.pin(serial, slot)
-        if (runCatching { Natives.getusebluetooth() }.getOrDefault(false)) {
-            Applic.updateDevices()
+        val blue = SensorBluetooth.blueone
+        if (blue != null) {
+            // The converted mirror kept its identity but changed record and
+            // driver kind. Do not reuse the mirror's pointer or restart peers.
+            if (!blue.prepareDexcomCallback(name)) return null
+            UiRefreshBus.requestStatusRefresh()
         } else {
             runCatching { Natives.updateUsedSensors() }
         }
+        // Direct alone must wait for route activation. An already-enabled
+        // Auto setting can arm a cold radio through its existing owner gate;
+        // keepWatchRadioArmed is a no-op on a running radio.
+        if (AutoSensorSwitch.isEnabled()) AutoSensorSwitch.keepWatchRadioArmed("Dexcom standby setup")
         Log.i(LOG_ID, "set up Dexcom $name on this watch, Bluetooth slot $slot")
-        return true
+        return Result.SET_UP
     }
 
     /**

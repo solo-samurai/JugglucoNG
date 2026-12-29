@@ -11,7 +11,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.Resetter
 import tk.glucodata.Applic
+import tk.glucodata.Natives
 
 class MedtrumSensorLifeTest {
 
@@ -118,7 +122,6 @@ class MedtrumIdentityAliasTest {
         context = RuntimeEnvironment.getApplication()
         Applic.app = context as Applic
         MedtrumPersistence.clear(context)
-        MedtrumTestNatives.fullNames.clear()
         MedtrumPersistence.setSensorId(context, "2329895446")
     }
 
@@ -127,20 +130,6 @@ class MedtrumIdentityAliasTest {
         assertTrue(MedtrumIdentityAdapter.hasPersistedManagedRecord("95446"))
         assertTrue(MedtrumIdentityAdapter.hasPersistedManagedRecord("2329895446"))
         assertFalse(MedtrumIdentityAdapter.hasPersistedManagedRecord("3MH01M0MWYR"))
-    }
-
-    @Test
-    fun aShortNameNativeGivesToAnotherSensorIsNotClaimed() {
-        // A nine-digit serial leaves a four-digit name, which another sensor can end with too.
-        MedtrumPersistence.setSensorId(context, "177195435")
-        MedtrumTestNatives.fullNames["5435"] = "177195435"
-        assertTrue(MedtrumIdentityAdapter.hasPersistedManagedRecord("5435"))
-        assertTrue(MedtrumIdentityAdapter.matchesCallbackId("5435", "177195435"))
-
-        MedtrumTestNatives.fullNames["5435"] = "880015435"
-        assertFalse(MedtrumIdentityAdapter.hasPersistedManagedRecord("5435"))
-        assertFalse(MedtrumIdentityAdapter.matchesCallbackId("5435", "177195435"))
-        assertFalse(MedtrumIdentityAdapter.matchesCallbackId("177195435", "5435"))
     }
 
     @Test
@@ -182,6 +171,47 @@ class MedtrumIdentityAliasTest {
         } finally {
             driver.terminateManagedSensor(wipeData = true)
         }
+    }
+}
+
+/** This identity-only sandbox must not share native state with live BLE driver fixtures. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = MedtrumTestApplication::class, shadows = [MedtrumAliasLookupNatives::class])
+class MedtrumNativeAliasOwnershipTest {
+    @Test
+    fun aShortNameNativeGivesToAnotherSensorIsNotClaimed() {
+        val context = RuntimeEnvironment.getApplication()
+        Applic.app = context as Applic
+        MedtrumPersistence.clear(context)
+        // A nine-digit serial leaves a four-digit name, which another sensor can end with too.
+        MedtrumPersistence.setSensorId(context, "177195435")
+        MedtrumAliasLookupNatives.owner = "177195435"
+        assertEquals("persisted owner", "177195435", MedtrumPersistence.getSensorId(context))
+        // The production fallback accepts an unknown native name, so verify that the shadow
+        // really supplied a known owner instead of silently passing the positive assertions.
+        assertEquals("initial native owner", "177195435", Natives.resolveFullSensorName("5435"))
+        assertTrue(MedtrumIdentityAdapter.hasPersistedManagedRecord("5435"))
+        assertTrue(MedtrumIdentityAdapter.matchesCallbackId("5435", "177195435"))
+
+        MedtrumAliasLookupNatives.owner = "880015435"
+        assertEquals("updated native owner", "880015435", Natives.resolveFullSensorName("5435"))
+        assertFalse(MedtrumIdentityAdapter.hasPersistedManagedRecord("5435"))
+        assertFalse(MedtrumIdentityAdapter.matchesCallbackId("5435", "177195435"))
+        assertFalse(MedtrumIdentityAdapter.matchesCallbackId("177195435", "5435"))
+    }
+}
+
+@Implements(value = Natives::class, callThroughByDefault = false)
+class MedtrumAliasLookupNatives {
+    companion object {
+        @Volatile var owner: String? = null
+
+        @JvmStatic @Implementation fun __staticInitializer__() {}
+
+        @JvmStatic @Implementation fun resolveFullSensorName(sensorId: String?): String? =
+            if (sensorId == "5435") owner else null
+
+        @JvmStatic @Resetter fun reset() { owner = null }
     }
 }
 

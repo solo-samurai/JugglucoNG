@@ -128,6 +128,10 @@ class MedtrumBleManager(
         }
     }
 
+    // Nano CGM_DATA notifications, not the readState keepalive:
+    // https://www.medtrum.com/product/nano-cgm-system (MD3658).
+    override fun getReadingIntervalMinutes(): Int = 2
+
     // ---- State machine ----
 
     enum class Phase { IDLE, CONNECTING, DISCOVERING, SUBSCRIBING, AUTH, SYNCING, STREAMING, ERROR }

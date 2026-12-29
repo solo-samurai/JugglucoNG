@@ -2,6 +2,7 @@
     <string name="language">uk</string>
     <string name="languagename">Мова</string>
 
+
     <string name="ok">OK</string>
     <string name="cancel">Скасувати</string>
 
@@ -232,7 +233,7 @@
 
  <string name="finish">Припинити</string>
  <string name="finishsensormessage">Припиніть використовувати цей датчик для потокового передавання?</string>
- 
+
  <string name="email">E-Mail:</string>
  <string name="getaccountid">Отримати ID</string>
 
@@ -419,7 +420,7 @@
     <string name="amounts">Кількості</string>
     <string name="scans">Скани</string>
     <string name="stream">Потік</string>
-    
+
     <string name="exchanges">Надіслати/Отримати</string>
     <string name="duration_days">днів</string>
     <string name="sensor_state">Status</string>
@@ -446,10 +447,10 @@
     <string name="transmitter_id_label">ID Передавача</string>
     <string name="transmitter_id_supporting">8-12 символів з етикетки передавача</string>
     <string name="scan_sensor_title">Сканувати QR-код</string>
-    <string name="scan_sensor_instruction">Скануйте QR-код на коробці вашого сенсора Sibionics.</string>
-    <string name="scan_sensor_instruction_sibionics2">Відскануйте код підключення на передавачі Sibionics 2 або виберіть передавач через Bluetooth нижче.</string>
-    <string name="scan_sensor_instruction_gs1procn">Відскануйте код етикетки GS1 Pro або виберіть датчик через Bluetooth нижче.</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Китай) підключається через Bluetooth. Тримайте датчик поруч і виберіть його зі списку нижче.</string>
+    <string name="scan_sensor_instruction">Відскануйте QR-код на упаковці сенсора</string>
+    <string name="scan_sensor_instruction_sibionics2">Відскануйте код підключення на передавачі Sibionics 2 або виберіть його через Bluetooth нижче</string>
+    <string name="scan_sensor_instruction_gs1procn">Відскануйте QR-код з упаковки GS1 Pro, щоб активувати новий датчик\nBluetooth і ручне введення працюють лише для вже активованого датчика</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Китай) підключається через Bluetooth — тримайте датчик поруч і виберіть його зі списку нижче</string>
     <string name="scan_qr_button">Сканувати QR</string>
     <string name="select_gallery_button">Вибрати з Галереї</string>
     <string name="skip_fake_sensor">Пропустити (Вик. фіктивний сенсор)</string>
@@ -683,6 +684,7 @@
     <string name="time_range_summary">%1$s - %2$s</string>
     <string name="volume_vibration_profile">Профіль гучності/вібрації</string>
     <string name="ICE">ICE</string>
+    <string name="glucy_former_name">Раніше JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Fork of Juggluco</string>
     <string name="accuchek_scan_instruction">Відскануйте матрицю даних на датчику Accu-Chek SmartGuide</string>
     <string name="accuchek_setup_title">Налаштування Accu-Chek</string>
@@ -1490,6 +1492,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_auto_sensor_switch_on_desc">Телефон і годинник самі передають датчик один одному, тож його зчитує той пристрій, що в зоні дії.</string>
     <string name="wear_auto_sensor_switch_off_desc">Датчик зчитує лише вибраний вами пристрій.</string>
     <string name="wear_direct_sensor_on_watch">Прямий датчик на годиннику</string>
+    <string name="wear_sensor_setup_rejected">Не вдалося підготувати датчик %1$s. Переконайтеся, що його налаштовано на годиннику, і спробуйте ще раз.</string>
+    <string name="wear_medtrum_setup_rejected">Не вдалося підготувати Medtrum %1$s. На годиннику можна налаштувати лише один Medtrum. Якщо ви більше не користуєтеся старим передавачем, натисніть і утримуйте його в розділі «Датчики» на годиннику та виберіть «Забути». Його показники також буде видалено з годинника. Потім спробуйте ще раз.</string>
     <string name="wear_direct_sensor_watch_desc">Годинник шукає датчик і перебирає Bluetooth після першого прийнятого показання.</string>
     <string name="wear_direct_sensor_phone_desc">Режим компаньйона: телефон сканує й надсилає показання.</string>
     <string name="wear_claim_state_phone_owns">Датчиком керує телефон</string>
@@ -1815,8 +1819,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="journal_show_tab_desc">Додає Журнал до нижньої навігації</string>
     <string name="journal_type_temp_basal">Тимчасовий базал</string>
     <string name="journal_dashboard_types_title">Показувати на головній</string>
-    <string name="journal_dashboard_types_desc">Приховані записи зникають лише з графіка та списку показів на головній. В IOB, COB, прогнозі та підказках дози вони й далі враховуються.</string>
-    <string name="journal_entry_types_order_desc">Меню + і меню додавання на графіку показують їх у цьому порядку. Перетягніть маркер, щоб перемістити.</string>
+    <string name="journal_hide_markers">Сховати позначки</string>
+    <string name="journal_show_markers">Показати позначки</string>
+    <string name="journal_chart_shortcut">Керування позначками</string>
+    <string name="journal_chart_shortcut_desc">Додати до меню графіка кнопку показу й приховування позначок</string>
+    <string name="journal_dashboard_types_desc">Перемикачі впливають лише на графік і список показів. Приховані записи враховуються в розрахунках.</string>
+    <string name="journal_entry_types_order_desc">Перетягуйте рядки, щоб змінити порядок в обох меню додавання.</string>
     <string name="journal_import_health_activity_desc">Додавати тренування та кроки до журналу</string>
     <string name="journal_section_main_screen">Головний екран</string>
     <string name="journal_section_dosing">Дозування</string>
@@ -3141,6 +3149,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="aidex_adaptive_v2_desc">Адаптивна оцінка за сирим сигналом з імовірним діапазоном</string>
     <string name="aidex_algorithm_rebuilding">Перерахунок історії датчика</string>
     <string name="aidex_algorithm_failed">Не вдалося перерахувати історію датчика</string>
+    <string name="voice_sensor_connection_sound">Звук підключення сенсора</string>
+    <string name="voice_sensor_connection_desc">Під час першого підключення або після тривалої перерви</string>
     <string name="voice_chime_title">Сигнал перед глюкозою</string>
     <string name="voice_chime_desc">Короткий звук перед значенням, щоб встигнути прислухатися</string>
     <string name="voice_speak_twice_title">Озвучувати двічі</string>
@@ -3622,9 +3632,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_settings_desc">ID приймача і дані для підключення</string>
     <string name="libre3_managed_receiver_account">Використовувати ID облікового запису LibreView</string>
     <string name="libre3_managed_receiver_desc">ID приймача %1$s</string>
-    <string name="libre3_managed_identity_none">Не завантажено</string>
+    <string name="libre3_managed_identity_none">Не налаштовано</string>
     <string name="libre3_managed_identity_list">Набір ключів %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">Зазвичай Glucy завантажує ці дані під час сканування датчика Libre 3.</string>
+    <string name="libre3_managed_identity_desc">Feejig використовує ці дані для підключення до сенсорів Libre 3.</string>
     <string name="libre3_managed_receiver_own">ID приймача телефону %1$s</string>
     <string name="libre3_managed_receiver_help">Переносячи активний датчик, використовуйте той самий ID приймача.</string>
     <string name="libre3_managed_credentials">Дані для підключення</string>
@@ -3633,7 +3643,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_remove_title">Видалити дані для підключення?</string>
     <string name="libre3_managed_remove_desc">Підключені датчики можуть припинити передавати показники, доки дані не буде відновлено.</string>
     <string name="libre3_managed_identity_source">Джерело %1$s (sha256 %2$s…) з %3$s</string>
-    <string name="libre3_managed_identity_download">Завантажити ключі</string>
+    <string name="libre3_managed_identity_download">Налаштувати дані підключення</string>
     <string name="libre3_managed_source_url">URL джерела ключів (https)</string>
     <string name="libre3_managed_source_digest">SHA-256 файлу ключів</string>
     <string name="libre3_managed_source_save">Використовувати джерело</string>
@@ -3643,14 +3653,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_identity_remove">Видалити</string>
     <string name="libre3_managed_identity_imported">Імпортовано ключів: %1$d</string>
     <string name="libre3_managed_identity_import_failed">Не вдалося завантажити дані для підключення: %1$s</string>
-    <string name="libre3_managed_identity_missing">У розділі «Датчики» відкрийте «Додати датчик → Libre → Libre 3», щоб завантажити дані для підключення.</string>
+    <string name="libre3_managed_identity_missing">Щоб налаштувати дані підключення, відкрийте «Сенсори → Додати сенсор → Libre → Libre 3».</string>
     <string name="libre3_status_services_missing">Немає потрібних служб сенсора; повторюємо спробу</string>
     <string name="libre3_lingo_identity_missing">У розділі «Датчики» відкрийте «Додати датчик → Libre → Libre 3», щоб імпортувати файл ідентифікації Lingo перед скануванням.</string>
     <string name="libre3_lingo_version_unsupported">Цей сенсор Lingo використовує непідтримувану версію протоколу безпеки.</string>
     <string name="libre3_status_certificate_rejected">Сертифікат сенсора не розпізнано; відскануйте сенсор знову</string>
+    <string name="libre3_status_data_quality">Немає показань (якість даних)</string>
     <string name="libre3_status_identity_missing">Ключі застосунку Libre 3 не імпортовані</string>
     <string name="libre3_status_lingo_identity_missing">Ключі застосунку Lingo не імпортовані</string>
     <string name="libre3_status_identity_rejected">Сенсор не прийняв ключі застосунку</string>
+    <string name="libre3_status_rescan_nfc">Повторно відскануйте сенсор через NFC в автоматичному режимі на сполученому телефоні</string>
     <string name="libre3_managed_receiver_save_failed">Не вдалося зберегти ID приймача. Перевірте пам’ять пристрою й повторіть спробу. Сполучення через NFC заблоковано до збереження ID.</string>
 
     <string name="font_weight_light">Світлий</string>
@@ -3858,6 +3870,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_section_import">Імпорт</string>
     <string name="health_connect_manage_permissions_title">Керування дозволами</string>
     <string name="health_connect_manage_permissions_with_count">Керування дозволами (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG тепер Glucy (Глюсі)</string>
+    <string name="glucy_rename_body">Нова назва й піктограма. Ваші сенсори, показники й налаштування залишилися.</string>
     <string name="wear_open_status_title">Стан і налаштування</string>
     <string name="wear_reset_defaults_confirm">Скинути маршрутизацію Wear OS на цьому годиннику та повернути підключення сенсора на телефон?</string>
     <string name="wear_route_via_phone">Через телефон</string>

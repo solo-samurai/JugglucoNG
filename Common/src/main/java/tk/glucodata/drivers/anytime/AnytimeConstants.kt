@@ -538,6 +538,8 @@ object AnytimeConstants {
         FamilyEntry("SN91", Family.CT3_ULTRASONIC, 10, 6740),
         FamilyEntry("SN96", Family.CT3_ULTRASONIC, 12, 6740),
         FamilyEntry("SN98", Family.CT3_ULTRASONIC, 12, 6740),
+        // Not in the vendor catalog; classified by its SN96/SN98 siblings.
+        FamilyEntry("SN99", Family.CT3_ULTRASONIC, 12, 6740),
         // ---- CT4 (voltage-switching) ----
         FamilyEntry("SN72", Family.CT4, 10, 7220),
         FamilyEntry("SN76", Family.CT4, 10, 7220),

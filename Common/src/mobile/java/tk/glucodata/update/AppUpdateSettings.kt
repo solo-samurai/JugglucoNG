@@ -15,8 +15,12 @@ object AppUpdateSettings {
 
     private const val PREFS = "app_updates"
 
+    internal const val FEEJIG_MANIFEST = "https://marfash.com/feejig/stable.json"
     private const val KEY_AUTO_CHECK = "auto_check"
-    private const val KEY_INTRO_ANSWERED = "intro_answered"
+    private const val KEY_INTRO_ANSWERED = "intro_answered" // Read only: preserve legacy choices.
+    private const val KEY_DEFAULT_CHECK_AT = "default_auto_check_at" // Legacy test builds, migrate enrollment only.
+    private const val KEY_DEFAULT_AUTO_CHECK = "default_auto_check"
+    private const val KEY_CHECK_INTERVAL_HOURS = "check_interval_hours"
     private const val KEY_SOURCE = "update_source"
     private const val KEY_LAST_CHECK_AT = "last_check_at"
     private const val KEY_LAST_ERROR = "last_error"
@@ -37,30 +41,49 @@ object AppUpdateSettings {
     fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /**
-     * Whether the one-time "JugglucoNG can check for updates" card has been answered.
-     * Unanswered means the card is still owed to the user — including to users upgrading from a
-     * build that had no updater at all.
-     */
-    fun isIntroAnswered(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_INTRO_ANSWERED, false)
-
-    fun setIntroAnswered(context: Context, answered: Boolean) {
-        prefs(context).edit().putBoolean(KEY_INTRO_ANSWERED, answered).apply()
+    /** Pin the fresh-install default, so it survives subsequent app upgrades. */
+    fun pinAutoCheckDefault(context: Context) {
+        val prefs = prefs(context)
+        if (prefs.contains(KEY_AUTO_CHECK) || prefs.contains(KEY_DEFAULT_AUTO_CHECK) ||
+            prefs.getBoolean(KEY_INTRO_ANSWERED, false)
+        ) return
+        val enabled = if (prefs.contains(KEY_DEFAULT_CHECK_AT)) {
+            prefs.getLong(KEY_DEFAULT_CHECK_AT, 0L) > 0L
+        } else {
+            @Suppress("DEPRECATION")
+            val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+            UpdateAutoCheckPolicy.defaultEnabled(
+                firstInstallMillis = info?.firstInstallTime ?: 0L,
+                lastUpdateMillis = info?.lastUpdateTime ?: 0L,
+            )
+        }
+        prefs.edit().putBoolean(KEY_DEFAULT_AUTO_CHECK, enabled).apply()
     }
 
-    /**
-     * Off until the user says yes. An update check is an outbound request that reveals the
-     * device's IP to the update source, so it is opt-in rather than opt-out.
-     */
-    fun isAutoCheckEnabled(context: Context): Boolean =
+    fun isAutoCheckEnabled(context: Context, source: String = updateSource(context)): Boolean {
+        val prefs = prefs(context)
+        val choice = prefs.getBoolean(KEY_AUTO_CHECK, false).takeIf { prefs.contains(KEY_AUTO_CHECK) }
+        return UpdateAutoCheckPolicy.enabled(
+            explicitChoice = choice,
+            legacyIntroAnswered = prefs.getBoolean(KEY_INTRO_ANSWERED, false),
+            freshInstallDefault = prefs.getBoolean(KEY_DEFAULT_AUTO_CHECK, false),
+            officialDefaultSource = source == defaultUpdateSource && UpdateAutoCheckPolicy.isOfficialSource(source),
+        )
+    }
+
+    fun autoCheckIntervalHours(context: Context): Int = UpdateAutoCheckPolicy.intervalHours(
+        prefs(context).getInt(KEY_CHECK_INTERVAL_HOURS, UpdateAutoCheckPolicy.DEFAULT_INTERVAL_HOURS)
+    )
+
+    fun setAutoCheckIntervalHours(context: Context, hours: Int) {
+        prefs(context).edit().putInt(KEY_CHECK_INTERVAL_HOURS, UpdateAutoCheckPolicy.intervalHours(hours)).apply()
+    }
+
+    fun isAutoCheckExplicitlyEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AUTO_CHECK, false)
 
     fun setAutoCheckEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit()
-            .putBoolean(KEY_AUTO_CHECK, enabled)
-            .putBoolean(KEY_INTRO_ANSWERED, true)
-            .apply()
+        prefs(context).edit().putBoolean(KEY_AUTO_CHECK, enabled).apply()
     }
 
     /** The https URL releases are read from. Defaults to this build's hosted manifest. */
@@ -69,7 +92,7 @@ object AppUpdateSettings {
         return stored?.takeIf { UpdateSource.isValid(it) } ?: defaultUpdateSource
     }
 
-    val defaultUpdateSource: String get() = "https://marfash.com/feejig/stable.json"
+    val defaultUpdateSource: String get() = FEEJIG_MANIFEST
 
     fun isDefaultUpdateSource(context: Context): Boolean =
         updateSource(context) == defaultUpdateSource

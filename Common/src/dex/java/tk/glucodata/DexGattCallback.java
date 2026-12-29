@@ -108,6 +108,21 @@ private int authSlot;
         showtime=6*60*1000L;
     }
 
+    // A real first sample pins the shared Dexcom grid. Keep the phone collecting
+    // through the normal warmup and one reading opportunity instead of exporting
+    // its provisional start or interpreting absent setup as a native-only lane.
+    @Override public synchronized long watchSetupWaitMillis(long now) {
+        if (dataptr == 0L) return 0L;
+        final long start = Natives.getSensorStartmsec(dataptr);
+        if (start <= 0L || start > now) return 0L;
+        final long remaining = warmupMsec() + getReadingIntervalMinutes() * 60_000L - (now - start);
+        if (remaining <= 0L || Natives.dexScanPayload(dataptr) == null ||
+                Natives.dexPeerAnchor(dataptr) != null) return 0L;
+        return remaining;
+    }
+
+    @Override public int getReadingIntervalMinutes() { return 5; }
+
     /** A G7/ONE+ connects for a few seconds per 5-minute reading, then hangs up. */
     @Override
     public boolean connectsPerReading() {
@@ -403,6 +418,7 @@ private boolean connected=false;
             return;
         }
         if (!acceptConnectionAttemptCallback(bluetoothGatt, newState)) return;
+        noteConnectionForChime(bluetoothGatt, status, newState);
         long tim = System.currentTimeMillis();
         final var bondstate = bluetoothGatt.getDevice().getBondState();
         if (doLog) {

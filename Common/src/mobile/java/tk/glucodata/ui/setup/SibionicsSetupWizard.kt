@@ -928,8 +928,8 @@ fun ScanSensorStep(
             )
             Text(
                 text = scanRejection
-                    // The split generation needs the transmitter connection code; the generic
-                    // text sends the user to the sensor box, whose code is then rejected.
+                    // Each setup flow has its own copy; Sibionics 2 needs the transmitter code,
+                    // while the generic string points at the sensor packaging.
                     ?: when {
                         isSibionics2 -> sibionics2Instruction(newSensor, probeCode != null, transmitterName)
                         selectedType == SibionicsType.GS1PRO_CN ->

@@ -473,6 +473,7 @@ class SensorBluetooth {
 }
 class PlatformCallback { public void onConnectionStateChange(BluetoothGatt g, int status, int state) {} }
 class SuperGattCallback extends PlatformCallback {
+    final void noteConnectionForChime(BluetoothGatt gatt, int status, int state) {}
   static final String LOG_ID = "test";
   boolean stop, autoconnect;
   long dataptr = 1;

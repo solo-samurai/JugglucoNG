@@ -1,6 +1,7 @@
 <resources>
     <string name="language">hu</string>
     <string name="languagename">Nyelv</string>
+
     <string name="ok">OK</string>
     <string name="cancel">Mégse</string>
     <string name="garmin_initialization_error">"A Garmin connect SDK inicializálása sikertelen: "</string>
@@ -904,10 +905,10 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="transmitter_id_label">Jeladóazonosító</string>
     <string name="transmitter_id_supporting">8-12 karakter a jeladó címkéjéről</string>
     <string name="scan_sensor_title">QR-kód szkennelése</string>
-    <string name="scan_sensor_instruction">Szkennelje be a hagyományos Sibionics szenzor dobozán lévő QR-kódot.</string>
-    <string name="scan_sensor_instruction_sibionics2">Szkennelje be a Sibionics 2 jeladó csatlakozási kódját, vagy válassza ki alább a jeladót a Bluetooth-eszközök közül.</string>
-    <string name="scan_sensor_instruction_gs1procn">Olvassa be a GS1 Pro címkekódot, vagy válassza ki az érzékelőt alább Bluetooth-on.</string>
-    <string name="scan_sensor_instruction_gs3cn">A Sibionics GS3 (Kína) Bluetooth-on keresztül párosítható. Tartsa közel az érzékelőt, és válassza ki az alábbi listából.</string>
+    <string name="scan_sensor_instruction">Szkennelje be a QR-kódot a szenzor csomagolásáról</string>
+    <string name="scan_sensor_instruction_sibionics2">Szkennelje be a csatlakozási kódot a Sibionics 2 jeladón, vagy válassza ki alább a Bluetooth-eszközök közül</string>
+    <string name="scan_sensor_instruction_gs1procn">Szkennelje be a GS1 Pro csomagolásán lévő QR-kódot új szenzor aktiválásához\nA Bluetooth és a kézi bevitel csak már aktivált szenzornál működik</string>
+    <string name="scan_sensor_instruction_gs3cn">A Sibionics GS3 (Kína) Bluetooth-on keresztül párosítható — tartsa közel a szenzort, és válassza ki az alábbi listából</string>
     <string name="scan_qr_button">QR-kód szkennelése</string>
     <string name="select_gallery_button">Kiválasztás a Galériából</string>
     <string name="skip_fake_sensor">Kihagyás (tesztszenzor)</string>
@@ -939,6 +940,7 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="delete_reading_title">Mérés törlése?</string>
     <string name="delete_reading_confirmation">A glükózérték eltávolítása a helyi előzményekből.</string>
     <string name="alert_sound">Riasztási hang</string>
+    <string name="glucy_former_name">Korábban JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Juggluco-változat</string>
     <string name="refreshing">Frissítés...</string>
     <string name="auto_calibration_mode">Szenzoralgoritmus</string>
@@ -1791,6 +1793,8 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="wear_auto_sensor_switch_on_desc">A telefon és az óra automatikusan átadják egymásnak a szenzort, így az olvassa, amelyik a hatótávolságán belül van.</string>
     <string name="wear_auto_sensor_switch_off_desc">Csak a kiválasztott eszköz olvassa a szenzort.</string>
     <string name="wear_direct_sensor_on_watch">Közvetlen szenzorkapcsolat az órán</string>
+    <string name="wear_sensor_setup_rejected">A(z) %1$s szenzor előkészítése sikertelen. Ellenőrizd, hogy be van-e állítva az órán, majd próbáld újra.</string>
+    <string name="wear_medtrum_setup_rejected">A(z) %1$s Medtrum előkészítése sikertelen. Az órán csak egy Medtrum állítható be. Ha a régi jeladót már nem használod, az óra Szenzorok képernyőjén tartsd hosszan lenyomva, majd válaszd az Elfelejtés lehetőséget. Ezzel az óráról a mérései is törlődnek. Ezután próbáld újra.</string>
     <string name="wear_direct_sensor_watch_desc">Az óra szkenneli a szenzort, és az első elfogadott mérés után átveszi a Bluetooth-kapcsolatot.</string>
     <string name="wear_direct_sensor_phone_desc">Társalkalmazás-mód: a telefon szkenneli a szenzort, és küldi a méréseket.</string>
     <string name="wear_claim_state_phone_owns">A telefon kezeli a szenzort</string>
@@ -2152,8 +2156,12 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="journal_show_tab_desc">Napló hozzáadása az alsó navigációhoz</string>
     <string name="journal_type_temp_basal">Ideiglenes bázis</string>
     <string name="journal_dashboard_types_title">Megjelenítés a főképernyőn</string>
-    <string name="journal_dashboard_types_desc">A rejtett bejegyzések csak a fő grafikonról és az értéklistáról tűnnek el. Az IOB, a COB, az előrejelzés és az adagjavaslatok továbbra is számolnak velük.</string>
-    <string name="journal_entry_types_order_desc">A + menü és a diagram hozzáadás menüje ebben a sorrendben mutatja őket. Áthelyezéshez húzza a fogantyút.</string>
+    <string name="journal_hide_markers">Jelölők elrejtése</string>
+    <string name="journal_show_markers">Jelölők mutatása</string>
+    <string name="journal_chart_shortcut">Jelölők gyorskapcsolója</string>
+    <string name="journal_chart_shortcut_desc">A jelölők megjelenítése és elrejtése a grafikon menüjéből</string>
+    <string name="journal_dashboard_types_desc">A kapcsolók csak a grafikont és a mérések listáját érintik. A rejtett bejegyzések is beleszámítanak a számításokba.</string>
+    <string name="journal_entry_types_order_desc">Húzással mindkét hozzáadási menü sorrendjét módosíthatod.</string>
     <string name="journal_import_health_activity_desc">Edzések és lépések hozzáadása a naplóhoz</string>
     <string name="journal_section_main_screen">Főképernyő</string>
     <string name="journal_section_dosing">Adagolás</string>
@@ -3129,6 +3137,8 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="aidex_adaptive_v2_desc">Adaptív becslés a nyers jelből, valószínű tartománnyal</string>
     <string name="aidex_algorithm_rebuilding">Az érzékelő előzményeinek újraszámítása</string>
     <string name="aidex_algorithm_failed">Az érzékelő előzményeit nem sikerült újraszámítani</string>
+    <string name="voice_sensor_connection_sound">Érzékelő csatlakozási hangja</string>
+    <string name="voice_sensor_connection_desc">Az első csatlakozáskor vagy hosszabb szünet utáni újracsatlakozáskor</string>
     <string name="voice_chime_title">Jelzőhang a glükóz előtt</string>
     <string name="voice_chime_desc">Előbb egy rövid hang, hogy figyelj, amikor elhangzik az érték</string>
     <string name="voice_speak_twice_title">Felolvasás kétszer</string>
@@ -3594,9 +3604,9 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="libre3_managed_settings_desc">Vevőazonosító és kapcsolati adatok</string>
     <string name="libre3_managed_receiver_account">LibreView-fiókazonosító használata</string>
     <string name="libre3_managed_receiver_desc">Vevőazonosító: %1$s</string>
-    <string name="libre3_managed_identity_none">Nincsenek letöltve</string>
+    <string name="libre3_managed_identity_none">Nincs beállítva</string>
     <string name="libre3_managed_identity_list">Alkalmazásazonosság-készlet %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">A Glucy általában a Libre 3 érzékelő beolvasásakor tölti le ezeket az adatokat.</string>
+    <string name="libre3_managed_identity_desc">A Feejig ezekkel az adatokkal csatlakozik a Libre 3 szenzorokhoz.</string>
     <string name="libre3_managed_receiver_own">A telefon vevőazonosítója: %1$s</string>
     <string name="libre3_managed_receiver_help">Aktív érzékelő áthelyezésekor használd ugyanazt a vevőazonosítót.</string>
     <string name="libre3_managed_credentials">Kapcsolati hitelesítő adatok</string>
@@ -3605,7 +3615,7 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="libre3_managed_remove_title">Eltávolítod a kapcsolati hitelesítő adatokat?</string>
     <string name="libre3_managed_remove_desc">A csatlakoztatott érzékelők az adatok visszaállításáig leállhatnak a mérések küldésével.</string>
     <string name="libre3_managed_identity_source">Forrás: %1$s (sha256 %2$s…), innen: %3$s</string>
-    <string name="libre3_managed_identity_download">Azonosságok letöltése</string>
+    <string name="libre3_managed_identity_download">Kapcsolati adatok beállítása</string>
     <string name="libre3_managed_source_url">Azonosságforrás URL-je (https)</string>
     <string name="libre3_managed_source_digest">Az azonosságfájl SHA-256 értéke</string>
     <string name="libre3_managed_source_save">Forrás használata</string>
@@ -3615,14 +3625,16 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="libre3_managed_identity_remove">Eltávolítás</string>
     <string name="libre3_managed_identity_imported">Importált azonosságok: %1$d</string>
     <string name="libre3_managed_identity_import_failed">Nem sikerült betölteni a kapcsolati adatokat: %1$s</string>
-    <string name="libre3_managed_identity_missing">Az Érzékelők lapon nyisd meg az Érzékelő hozzáadása → Libre → Libre 3 menüt az adatok letöltéséhez.</string>
+    <string name="libre3_managed_identity_missing">A kapcsolati adatok beállításához nyissa meg a Szenzorok → Szenzor hozzáadása → Libre → Libre 3 menüpontot.</string>
     <string name="libre3_status_services_missing">Hiányoznak a szenzor szolgáltatásai; újrapróbálkozás</string>
     <string name="libre3_lingo_identity_missing">Az Érzékelők lapon nyisd meg az Érzékelő hozzáadása → Libre → Libre 3 menüt a Lingo-azonosítófájl beolvasás előtti importálásához.</string>
     <string name="libre3_lingo_version_unsupported">Ez a Lingo szenzor a biztonsági protokoll nem támogatott verzióját használja.</string>
     <string name="libre3_status_certificate_rejected">A szenzor tanúsítványa nem ismerhető fel; olvassa be újra</string>
+    <string name="libre3_status_data_quality">Nincs mérési érték (adatminőség)</string>
     <string name="libre3_status_identity_missing">Nincs importált Libre 3 alkalmazásazonosság</string>
     <string name="libre3_status_lingo_identity_missing">Nincs importált Lingo alkalmazásazonosság</string>
     <string name="libre3_status_identity_rejected">A szenzor nem fogadta el az alkalmazásazonosságot</string>
+    <string name="libre3_status_rescan_nfc">Olvassa be újra a szenzort NFC-vel a párosított telefonon automatikus módban</string>
     <string name="libre3_managed_receiver_save_failed">Nem sikerült menteni a vevőazonosítót. Ellenőrizze az eszköz tárhelyét, majd próbálja újra. Az NFC-párosítás az azonosító mentéséig le van tiltva.</string>
 
     <string name="font_weight_light">Vékony</string>
@@ -3830,6 +3842,8 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="health_connect_section_import">Importálás</string>
     <string name="health_connect_manage_permissions_title">Engedélyek kezelése</string>
     <string name="health_connect_manage_permissions_with_count">Engedélyek kezelése (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">A JugglucoNG új neve Glucy</string>
+    <string name="glucy_rename_body">Új név és ikon. A szenzoraid, méréseid és beállításaid megmaradtak.</string>
     <string name="wear_open_status_title">Állapot és beállítások</string>
     <string name="wear_reset_defaults_confirm">Visszaállítja a Wear OS útválasztást ezen az órán, és visszaadja a szenzorkapcsolatot a telefonnak?</string>
     <string name="wear_route_via_phone">Telefonon keresztül</string>

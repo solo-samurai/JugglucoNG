@@ -27,13 +27,51 @@ object WearProtocol {
 
     // Optional display metadata. The first line and the repair capability stay
     // intact for older peers. The release name excludes phone/watch suffixes.
-    internal data class Peer(val protocol: Int, val release: String?)
+    internal data class Peer(val protocol: Int, val release: String?, val bareV1: Boolean = false)
     private val reports = MutableStateFlow<Map<String, Peer>>(emptyMap())
+    private val autoReturn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    internal fun autoReturnCapability(nodeId: String): Boolean? = autoReturn[nodeId]
+    internal fun supportsAutoReturn(nodeId: String): Boolean = autoReturnCapability(nodeId) == true
+    private val directSetupAck = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    internal fun directSetupCapability(nodeId: String): Boolean? = directSetupAck[nodeId]
+    private val directSet = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    internal fun directSetCapability(nodeId: String): Boolean? = directSet[nodeId]
+
+    private const val AUTO_READING_LEASE_CAPABILITY = "auto-reading-lease-1"
+    private val autoReadingLease = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    internal fun supportsAutoReadingLease(nodeId: String): Boolean = autoReadingLease[nodeId] == true
+
     internal val peerReports = reports.asStateFlow()
+    // 1.3.3 sent exactly "v:1"; 1.3.4 already advertised repair + app even
+    // though its numeric protocol version was unchanged. Silence is not a version.
+    // An initialized 1.3.3 watch may never send this report again: its version
+    // report is tied to fresh setup, not discovery or a phone's version request.
+    // Do not persist the old report across a lost session: a Wear node ID survives
+    // APK updates, and an upgraded watch can send indistinguishable unmarked
+    // history before its handshake. Unknown version stays history-only.
+    internal fun sentBareV1(nodeId: String?): Boolean = nodeId != null && reports.value[nodeId]?.bareV1 == true
+
+    internal fun forgetBareV1(removed: Set<String>) {
+        if (removed.isNotEmpty()) reports.update { peers -> peers.filterNot { (id, peer) -> id in removed && peer.bareV1 } }
+    }
+
     private val releasePattern = Regex("[A-Za-z0-9._+-]{1,64}")
 
-    fun handshake(): ByteArray =
-        "${versionLine()}\n${tk.glucodata.wear.WearHistoryRepair.CAPABILITY}\napp:${BuildConfig.BASE_VERSION_NAME}".toByteArray(Charsets.UTF_8)
+    private const val REQUEST_CAPABILITIES = "request:capabilities"
+
+    fun handshake(requestReply: Boolean = false): ByteArray =
+        ("${versionLine()}\n${tk.glucodata.wear.WearHistoryRepair.CAPABILITY}\napp:${BuildConfig.BASE_VERSION_NAME}\n${WearRouteProtocol.AUTO_RETURN_CAPABILITY}\n${WearDirectSetup.CAPABILITY}\n${WearDirectSet.CAPABILITY}\n$AUTO_READING_LEASE_CAPABILITY" +
+            if (requestReply) "\n$REQUEST_CAPABILITIES" else "").toByteArray(Charsets.UTF_8)
+
+    /** Old parsers ignore extra lines. Only requests carry the marker; a reply
+     * is the ordinary report, so a reconnect cannot create a reply loop. The
+     * phone continues its old repair-capability acknowledgement for old watches. */
+    internal fun shouldReplyToHandshake(data: ByteArray?, isWearable: Boolean): Boolean {
+        val text = data?.toString(Charsets.UTF_8) ?: return false
+        if (declaredVersion(text) == null) return false
+        return text.lineSequence().any { it == REQUEST_CAPABILITIES } ||
+            (!isWearable && supportsHistoryRepair(data))
+    }
 
     internal fun supportsHistoryRepair(data: ByteArray?): Boolean {
         val text = data?.toString(Charsets.UTF_8) ?: return false
@@ -98,7 +136,12 @@ object WearProtocol {
         if (!nodeId.isNullOrBlank()) {
             val release = text.lineSequence().firstOrNull { it.startsWith("app:") }
                 ?.removePrefix("app:")?.takeIf(releasePattern::matches)
-            reports.update { it + (nodeId to Peer(version, release)) }
+            reports.update { it + (nodeId to Peer(version, release, bareV1 = text == "v:1")) }
+            autoReturn[nodeId] = text.lineSequence().any { it == WearRouteProtocol.AUTO_RETURN_CAPABILITY }
+            directSetupAck[nodeId] = text.lineSequence().any { it == WearDirectSetup.CAPABILITY }
+            directSet[nodeId] = text.lineSequence().any { it == WearDirectSet.CAPABILITY }
+            autoReadingLease[nodeId] = version == VERSION &&
+                text.lineSequence().any { it == AUTO_READING_LEASE_CAPABILITY }
         }
         peerVersion = version
         if (version != VERSION) {
@@ -110,6 +153,10 @@ object WearProtocol {
     /** Test seam: forget the peer so a case starts from "unknown". */
     internal fun resetForTest() {
         reports.value = emptyMap()
+        autoReturn.clear()
+        directSetupAck.clear()
+        directSet.clear()
+        autoReadingLease.clear()
         peerVersion = null
     }
 }

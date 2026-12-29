@@ -68,6 +68,18 @@ class LocalizationGuardrailTests {
     }
 
     @Test
+    fun watchSetupRejectionIsLocalizedWithTheRejectedSensorIdentity() {
+        for ((language, file) in localeStrings + ("en" to defaultStrings)) {
+            for (key in listOf("wear_sensor_setup_rejected", "wear_medtrum_setup_rejected")) {
+                val phrase = value(file, key)
+                assertNotNull("values-$language: missing $key", phrase)
+                assertEquals("values-$language: $key", listOf("%1\$s"),
+                    Regex("%[0-9]+\\$[ds]").findAll(phrase!!).map { it.value }.toList())
+            }
+        }
+    }
+
+    @Test
     fun dashboardAndJournalInsulinSummaryUseFormattedPercentages() {
         val summaryCall = Regex(
             """R\.string\.journal_active_insulin_summary,\s*summary\.activeEntryCount,\s*(?:totalUnitsLabel|formatJournalDose\(summary\.totalUnits(?:,\s*quantityLocale)?\)),\s*formatUiPercent\(summary\.weightedActivityPercent\.toFloat\(\)\)""",

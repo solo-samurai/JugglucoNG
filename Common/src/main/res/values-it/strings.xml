@@ -2,6 +2,7 @@
     <string name="language">it</string>
     <string name="languagename">Lingua</string>
 
+
     <string name="ok">OK</string>
     <string name="cancel">Annulla</string>
 
@@ -307,10 +308,10 @@
     <string name="transmitter_id_label">ID Trasmettitore</string>
     <string name="transmitter_id_supporting">8-12 caratteri dall\'etichetta del trasmettitore</string>
     <string name="scan_sensor_title">Scansiona Codice QR</string>
-    <string name="scan_sensor_instruction">Scansiona il codice QR sulla scatola del sensore Sibionics generico.</string>
-    <string name="scan_sensor_instruction_sibionics2">Scansiona il codice di connessione sul trasmettitore Sibionics 2 oppure scegli il trasmettitore dal Bluetooth qui sotto.</string>
-    <string name="scan_sensor_instruction_gs1procn">Scansiona il codice dell\'etichetta GS1 Pro o scegli il sensore via Bluetooth sotto.</string>
-    <string name="scan_sensor_instruction_gs3cn">Il Sibionics GS3 (Cina) si associa tramite Bluetooth. Tieni il sensore vicino e sceglilo dall\'elenco qui sotto.</string>
+    <string name="scan_sensor_instruction">Scansiona il codice QR sulla confezione del sensore</string>
+    <string name="scan_sensor_instruction_sibionics2">Scansiona il codice di connessione sul trasmettitore Sibionics 2 oppure sceglilo dal Bluetooth qui sotto</string>
+    <string name="scan_sensor_instruction_gs1procn">Scansiona il codice QR della confezione GS1 Pro per attivare un nuovo sensore\nBluetooth e inserimento manuale funzionano solo se il sensore è già attivato</string>
+    <string name="scan_sensor_instruction_gs3cn">Il Sibionics GS3 (Cina) si associa tramite Bluetooth — tieni il sensore vicino e sceglilo dall\'elenco qui sotto</string>
     <string name="scan_qr_button">Scansiona Codice QR</string>
     <string name="select_gallery_button">Seleziona da Galleria</string>
     <string name="skip_fake_sensor">Salta (Usa sensore falso)</string>
@@ -546,6 +547,7 @@
     <string name="volume_vibration_profile">Profilo volume/vibrazione</string>
     <string name="ICE">ICE</string>
     <string name="USE_ALARM">Alarm is alarm</string>
+    <string name="glucy_former_name">In precedenza JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Fork of Juggluco</string>
     <string name="accuchek_scan_instruction">Scansiona la matrice dei dati sul sensore Accu-Chek SmartGuide</string>
     <string name="accuchek_setup_title">Configurazione Accu-Chek</string>
@@ -1467,6 +1469,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_auto_sensor_switch_on_desc">Telefono e orologio si passano il sensore da soli, così lo legge quello che è nel raggio d\'azione.</string>
     <string name="wear_auto_sensor_switch_off_desc">Solo il dispositivo che scegli legge il sensore.</string>
     <string name="wear_direct_sensor_on_watch">Sensore diretto sull\'orologio</string>
+    <string name="wear_sensor_setup_rejected">Impossibile preparare il sensore %1$s. Verifica che sia configurato sull’orologio e riprova.</string>
+    <string name="wear_medtrum_setup_rejected">Impossibile preparare Medtrum %1$s. L’orologio supporta una sola configurazione Medtrum. Se non usi più il vecchio trasmettitore, tienilo premuto in Sensori sull’orologio e scegli Dimentica. Anche le sue letture verranno rimosse dall’orologio. Poi riprova.</string>
     <string name="wear_direct_sensor_watch_desc">L\'orologio cerca il sensore e assume il controllo del Bluetooth dopo la prima lettura accettata.</string>
     <string name="wear_direct_sensor_phone_desc">Modalità companion: il telefono scansiona e invia le letture.</string>
     <string name="wear_claim_state_phone_owns">Il telefono controlla il sensore</string>
@@ -1724,8 +1728,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="journal_show_tab_desc">Aggiunge Diario alla navigazione inferiore</string>
     <string name="journal_type_temp_basal">Basale temporanea</string>
     <string name="journal_dashboard_types_title">Mostra nella schermata principale</string>
-    <string name="journal_dashboard_types_desc">Le voci nascoste spariscono solo dal grafico principale e dall’elenco delle letture. Continuano a contare per IOB, COB, previsione e suggerimenti di dose.</string>
-    <string name="journal_entry_types_order_desc">Il menu + e il menu di aggiunta del grafico li elencano in quest’ordine. Trascina una maniglia per spostarne uno.</string>
+    <string name="journal_hide_markers">Nascondi indicatori</string>
+    <string name="journal_show_markers">Mostra indicatori</string>
+    <string name="journal_chart_shortcut">Scorciatoia per gli indicatori</string>
+    <string name="journal_chart_shortcut_desc">Aggiungi al menu del grafico un comando per mostrare o nascondere gli indicatori</string>
+    <string name="journal_dashboard_types_desc">Queste opzioni riguardano solo il grafico e la lista delle letture. Le voci nascoste restano incluse nei calcoli.</string>
+    <string name="journal_entry_types_order_desc">Trascina per riordinare entrambi i menu di inserimento.</string>
     <string name="journal_import_health_activity_desc">Aggiungi allenamenti e passi al diario</string>
     <string name="journal_section_main_screen">Schermata principale</string>
     <string name="journal_section_dosing">Dosaggio</string>
@@ -3049,6 +3057,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="aidex_adaptive_v2_desc">Stima adattiva dal segnale grezzo con un intervallo probabile</string>
     <string name="aidex_algorithm_rebuilding">Ricalcolo della cronologia del sensore</string>
     <string name="aidex_algorithm_failed">Impossibile ricalcolare la cronologia del sensore</string>
+    <string name="voice_sensor_connection_sound">Suono di connessione del sensore</string>
+    <string name="voice_sensor_connection_desc">Alla prima connessione o dopo una lunga interruzione</string>
     <string name="voice_chime_title">Segnale prima della glicemia</string>
     <string name="voice_chime_desc">Prima un breve suono, per essere in ascolto quando viene letto il valore</string>
     <string name="voice_speak_twice_title">Leggi due volte</string>
@@ -3516,9 +3526,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_settings_desc">ID ricevitore e credenziali di connessione</string>
     <string name="libre3_managed_receiver_account">Usa l’ID dell’account LibreView</string>
     <string name="libre3_managed_receiver_desc">ID ricevitore %1$s</string>
-    <string name="libre3_managed_identity_none">Non scaricate</string>
+    <string name="libre3_managed_identity_none">Non configurate</string>
     <string name="libre3_managed_identity_list">Set di identità %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">Di norma Glucy scarica queste credenziali quando esegui la scansione di un sensore Libre 3.</string>
+    <string name="libre3_managed_identity_desc">Feejig usa queste credenziali per connettersi ai sensori Libre 3.</string>
     <string name="libre3_managed_receiver_own">ID ricevitore del telefono %1$s</string>
     <string name="libre3_managed_receiver_help">Usa lo stesso ID ricevitore quando trasferisci un sensore attivo.</string>
     <string name="libre3_managed_credentials">Credenziali di connessione</string>
@@ -3527,7 +3537,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_remove_title">Rimuovere le credenziali di connessione?</string>
     <string name="libre3_managed_remove_desc">I sensori collegati potrebbero smettere di inviare letture finché non vengono ripristinate le credenziali.</string>
     <string name="libre3_managed_identity_source">Fonte %1$s (sha256 %2$s…) da %3$s</string>
-    <string name="libre3_managed_identity_download">Scarica identità</string>
+    <string name="libre3_managed_identity_download">Configura credenziali</string>
     <string name="libre3_managed_source_url">URL della fonte delle identità (https)</string>
     <string name="libre3_managed_source_digest">SHA-256 del file delle identità</string>
     <string name="libre3_managed_source_save">Usa questa fonte</string>
@@ -3537,14 +3547,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_identity_remove">Rimuovi</string>
     <string name="libre3_managed_identity_imported">Importate %1$d identità</string>
     <string name="libre3_managed_identity_import_failed">Impossibile caricare le credenziali: %1$s</string>
-    <string name="libre3_managed_identity_missing">In Sensori, apri Aggiungi sensore → Libre → Libre 3 per scaricare le credenziali di connessione.</string>
+    <string name="libre3_managed_identity_missing">Per configurare le credenziali di connessione, apri Sensori → Aggiungi sensore → Libre → Libre 3.</string>
     <string name="libre3_status_services_missing">Servizi del sensore mancanti; nuovo tentativo in corso</string>
     <string name="libre3_lingo_identity_missing">In Sensori, apri Aggiungi sensore → Libre → Libre 3 per importare un file di identità Lingo prima della scansione.</string>
     <string name="libre3_lingo_version_unsupported">Questo sensore Lingo usa una versione del protocollo di sicurezza non supportata.</string>
     <string name="libre3_status_certificate_rejected">Certificato del sensore non riconosciuto; scansiona di nuovo il sensore</string>
+    <string name="libre3_status_data_quality">Nessuna lettura (qualità dei dati)</string>
     <string name="libre3_status_identity_missing">Nessuna identità Libre 3 importata</string>
     <string name="libre3_status_lingo_identity_missing">Nessuna identità dell’app Lingo importata</string>
     <string name="libre3_status_identity_rejected">Il sensore non ha accettato l’identità dell’app</string>
+    <string name="libre3_status_rescan_nfc">Scansiona di nuovo il sensore tramite NFC in modalità automatica con il telefono associato</string>
     <string name="libre3_managed_receiver_save_failed">Impossibile salvare l’ID ricevitore. Controlla lo spazio sul dispositivo e riprova. L’associazione NFC resta bloccata finché l’ID non viene salvato.</string>
 
     <string name="font_weight_light">Leggero</string>
@@ -3752,6 +3764,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_section_import">Importa</string>
     <string name="health_connect_manage_permissions_title">Gestisci autorizzazioni</string>
     <string name="health_connect_manage_permissions_with_count">Gestisci autorizzazioni (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG ora si chiama Glucy</string>
+    <string name="glucy_rename_body">Nuovo nome e nuova icona. Sensori, letture e impostazioni restano invariati.</string>
     <string name="wear_open_status_title">Stato e impostazioni</string>
     <string name="wear_reset_defaults_confirm">Ripristinare il routing Wear OS su questo orologio e riportare la connessione del sensore al telefono?</string>
     <string name="wear_route_via_phone">Tramite telefono</string>

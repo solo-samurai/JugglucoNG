@@ -271,6 +271,7 @@ fun DashboardScreen(
     // around an item even when that item renders nothing. An always-emitted banner item would
     // push the whole dashboard down by one gap whenever there is no update to announce.
     val appUpdateBannerVisible = rememberAppUpdateBannerVisible()
+    val dismissGlucyRename = rememberGlucyRenameAnnouncement()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val view = LocalView.current
@@ -538,6 +539,11 @@ fun DashboardScreen(
             )
         }
     }
+    // Only the shortcut is a preference. Leaving the dashboard or losing access to
+    // the menu restores the configured chart without changing the reading list.
+    val markerShortcut by viewModel.journalChartShortcutEnabled.collectAsStateWithLifecycle()
+    val canToggleMarkers = markerShortcut && journalEnabled && journalEditable
+    var markersHidden by remember(canToggleMarkers) { mutableStateOf(false) }
     val showHealthConnectActivity = journalEnabled && healthConnectActivityEnabled &&
         JournalEntryType.ACTIVITY !in journalDashboardHiddenTypes
     val healthConnectExerciseEntries = remember(dashboardJournalEntries) {
@@ -822,6 +828,12 @@ fun DashboardScreen(
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         }
     }
+    val toggleMarkers: (() -> Unit)? = if (canToggleMarkers) {
+        {
+            markersHidden = !markersHidden
+            clearJournalAction()
+        }
+    } else null
     fun openJournalEntry(entry: JournalEntry) {
         if (entry.type == JournalEntryType.BLOOD_PRESSURE) return
         lastJournalType = entry.type
@@ -1148,12 +1160,15 @@ fun DashboardScreen(
             val latestPoint = remember(heroHistory) { heroHistory.maxByOrNull { it.timestamp } }
             val refreshRevision by UiRefreshBus.revision.collectAsStateWithLifecycle(initialValue = 0L)
             // Resolved in composition, on the main thread; how long it took goes to the trace.
-            val (dashboardCurrentSnapshot, dashboardResolveMs) = remember(
+            val (dashboardReading, dashboardResolveMs) = remember(
                 refreshRevision,
                 sensorName,
                 activeSensorList,
                 latestPoint,
-                viewMode
+                viewMode,
+                calibrationRevision,
+                evaluationSmoothingMinutes,
+                evaluationCollapseMinutes
             ) {
                 val startedMs = android.os.SystemClock.elapsedRealtime()
                 CurrentDisplaySource.resolveDashboardCurrent(
@@ -1162,6 +1177,7 @@ fun DashboardScreen(
                     latestStored = latestPoint
                 ) to android.os.SystemClock.elapsedRealtime() - startedMs
             }
+            val dashboardCurrentSnapshot = dashboardReading?.snapshot
             // Diagnostics: the reading the dashboard shows once this composition is applied.
             LaunchedEffect(dashboardCurrentSnapshot?.timeMillis, latestPoint?.timestamp) {
                 tk.glucodata.ReadingPipelineTrace.displayed(
@@ -1576,13 +1592,13 @@ fun DashboardScreen(
             }
             val recentReadingDeltas = remember(
                 dashboardRowsShowDelta, recentReadings, consumerHistory, sensorRows,
-                isMmolUnit, deltaIntervalMinutes, viewMode, multiSensorActive
+                isMmolUnit, deltaIntervalMinutes, viewMode, multiSensorActive, sensorName, calibrationRevision
             ) {
                 when {
                     !dashboardRowsShowDelta || (multiSensorActive && sensorRows.isEmpty()) -> emptyList()
                     sensorRows.isEmpty() -> readingDeltas(
                         recentReadings.map { it.timestamp }, consumerHistory, isMmolUnit,
-                        deltaIntervalMinutes, useRaw = viewMode == 1 || viewMode == 3
+                        deltaIntervalMinutes, useRaw = viewMode == 1 || viewMode == 3, sensorId = sensorName
                     )
                     else -> sensorRows.take(10).map { it.first().delta(isMmolUnit, deltaIntervalMinutes) }
                 }
@@ -1715,6 +1731,9 @@ fun DashboardScreen(
                     .padding(padding),
                 readinessContent = {
                     DashboardCgmReadinessBanner(onOpenReadiness = onNavigateToReadiness)
+                    dismissGlucyRename?.let { dismiss ->
+                        DashboardGlucyRenameAnnouncement(dismiss, Modifier.padding(top = 12.dp))
+                    }
                     if (appUpdateBannerVisible) {
                         DashboardAppUpdateBanner(
                             modifier = Modifier.padding(top = 12.dp),
@@ -1762,7 +1781,7 @@ fun DashboardScreen(
                                 currentDay = currentDay,
                                 history = heroHistory,
                                 calibratedValue = calibratedValue,
-                                currentSnapshot = dashboardCurrentSnapshot,
+                                currentReading = dashboardReading,
                                 dataState = dashboardDataState,
                                 peerReadings = peerCurrentReadings,
                                 lastReadingsBySensor = lastReadingsBySensor,
@@ -1827,25 +1846,6 @@ fun DashboardScreen(
                         }
                     }
 
-
-                    item {
-                        DashboardCgmReadinessBanner(onOpenReadiness = onNavigateToReadiness)
-                    }
-
-                    if (appUpdateBannerVisible) {
-                        item {
-                            DashboardAppUpdateBanner(onOpenAppUpdates = onNavigateToAppUpdates)
-                        }
-                    }
-
-                    if (stateDoseHintProfileNoticeDue) {
-                        item {
-                            StateDoseHintProfileBanner(
-                                onAcknowledge = { viewModel.acknowledgeStateDoseHintProfileNotice() },
-                                onOpenModelProfile = onNavigateToPredictionModelProfile
-                            )
-                        }
-                    }
 
                     item {
                         RecentReadingsCard(
@@ -1971,6 +1971,7 @@ fun DashboardScreen(
                                         mainSensorOwnership = mainSensorOwnership,
                                         peerPredictionSeries = peerPredictionSeries,
                                         journalMarkers = journalChartMarkers,
+                                        journalMarkersHidden = markersHidden,
                                         healthConnectActivity = showHealthConnectActivity,
                                         heartRateView = heartRateChartView,
                                         restingHeartRateEnabled = restingHeartRateEnabled,
@@ -2031,9 +2032,22 @@ fun DashboardScreen(
                                     )
                                 }
                             }
+                            DashboardChartNotices(
+                                modifier = Modifier.align(Alignment.TopCenter).zIndex(1f),
+                                onOpenReadiness = onNavigateToReadiness,
+                                dismissRename = dismissGlucyRename,
+                                showUpdate = appUpdateBannerVisible,
+                                onOpenAppUpdates = onNavigateToAppUpdates,
+                                onAcknowledgeModelProfile = if (stateDoseHintProfileNoticeDue) {
+                                    { viewModel.acknowledgeStateDoseHintProfileNotice() }
+                                } else null,
+                                onOpenModelProfile = onNavigateToPredictionModelProfile,
+                            )
                             JournalFloatingActionMenu(
                                 selectedTimestamp = journalActionTimestamp?.takeIf { journalEnabled },
                                 anchor = journalActionAnchor,
+                                markersHidden = markersHidden,
+                                onToggleMarkers = toggleMarkers,
                                 onDismissRequest = { clearJournalAction() },
                                 onTypeSelected = { type, actionTimestamp ->
                                     lastJournalType = type
@@ -2124,7 +2138,7 @@ fun DashboardScreen(
                                 currentDay = currentDay,
                                 history = heroHistory,
                                 calibratedValue = calibratedValue,
-                                currentSnapshot = dashboardCurrentSnapshot,
+                                currentReading = dashboardReading,
                                 dataState = dashboardDataState,
                                 peerReadings = peerCurrentReadings,
                                 lastReadingsBySensor = lastReadingsBySensor,
@@ -2185,30 +2199,6 @@ fun DashboardScreen(
                     }
                 }
 
-                item(key = "dashboard_readiness", contentType = "dashboard_banner") {
-                    DashboardCgmReadinessBanner(
-                        modifier = Modifier.padding(
-                            start = contentHorizontalPadding,
-                            top = dashboardItemSpacing,
-                            end = contentHorizontalPadding
-                        ),
-                        onOpenReadiness = onNavigateToReadiness
-                    )
-                }
-
-                if (appUpdateBannerVisible) {
-                    item(key = "dashboard_app_update", contentType = "dashboard_banner") {
-                        DashboardAppUpdateBanner(
-                            modifier = Modifier.padding(
-                                start = contentHorizontalPadding,
-                                top = dashboardItemSpacing,
-                                end = contentHorizontalPadding
-                            ),
-                            onOpenAppUpdates = onNavigateToAppUpdates
-                        )
-                    }
-                }
-
                 item(key = "dashboard_chart", contentType = "dashboard_chart") {
                     // Isolate scroll- and boost-driven animations inside DashboardPortraitChartSlot
                     // so neither DashboardChartSection nor PinnedStatsStrip below it recomposes
@@ -2241,6 +2231,7 @@ fun DashboardScreen(
                                     mainSensorOwnership = mainSensorOwnership,
                                     peerPredictionSeries = peerPredictionSeries,
                                     journalMarkers = journalChartMarkers,
+                                    journalMarkersHidden = markersHidden,
                                     healthConnectActivity = showHealthConnectActivity,
                                     heartRateView = heartRateChartView,
                                     restingHeartRateEnabled = restingHeartRateEnabled,
@@ -2305,9 +2296,18 @@ fun DashboardScreen(
                                 )
                             }
                         }
+                        DashboardChartNotices(
+                            modifier = Modifier.align(Alignment.TopCenter).zIndex(1f),
+                            onOpenReadiness = onNavigateToReadiness,
+                            dismissRename = dismissGlucyRename,
+                            showUpdate = appUpdateBannerVisible,
+                            onOpenAppUpdates = onNavigateToAppUpdates,
+                        )
                         JournalFloatingActionMenu(
                             selectedTimestamp = journalActionTimestamp?.takeIf { journalEnabled },
                             anchor = journalActionAnchor,
+                            markersHidden = markersHidden,
+                            onToggleMarkers = toggleMarkers,
                             onDismissRequest = { clearJournalAction() },
                             onTypeSelected = { type, actionTimestamp ->
                                 lastJournalType = type
@@ -2598,6 +2598,45 @@ fun DashboardScreen(
         }
     }
 
+}
+
+/** Notices float over the chart, not the live glucose header or the range picker layout. */
+@Composable
+private fun DashboardChartNotices(
+    modifier: Modifier = Modifier,
+    onOpenReadiness: () -> Unit,
+    dismissRename: (() -> Unit)?,
+    showUpdate: Boolean,
+    onOpenAppUpdates: () -> Unit,
+    onAcknowledgeModelProfile: (() -> Unit)? = null,
+    onOpenModelProfile: () -> Unit = {},
+) {
+    // The enclosing chart box has a fixed viewport height. On short screens or when
+    // several notices coincide, their actions remain reachable by scrolling the notices.
+    val cardPadding = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
+    Column(
+        modifier = modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        DashboardCgmReadinessBanner(modifier = cardPadding, onOpenReadiness = onOpenReadiness)
+        AnimatedVisibility(
+            visible = dismissRename != null,
+            enter = fadeIn() + slideInVertically { -it / 3 },
+            exit = fadeOut() + slideOutVertically { -it / 3 },
+        ) {
+            DashboardGlucyRenameAnnouncement(onDismiss = { dismissRename?.invoke() }, modifier = cardPadding)
+        }
+        if (showUpdate) {
+            DashboardAppUpdateBanner(modifier = cardPadding, onOpenAppUpdates = onOpenAppUpdates)
+        }
+        onAcknowledgeModelProfile?.let {
+            StateDoseHintProfileBanner(
+                modifier = cardPadding,
+                onAcknowledge = it,
+                onOpenModelProfile = onOpenModelProfile,
+            )
+        }
+    }
 }
 
 /**

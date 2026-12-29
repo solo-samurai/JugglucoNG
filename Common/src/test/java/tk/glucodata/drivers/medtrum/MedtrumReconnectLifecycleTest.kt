@@ -43,6 +43,7 @@ class MedtrumReconnectLifecycleTest {
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
         Applic.app = context as Applic
+        clearBluetoothRegistry()
         MedtrumPersistence.clear(context)
         MedtrumTestNatives.finished = false
         manager = MedtrumBleManager("2329895446", 0L)
@@ -50,7 +51,24 @@ class MedtrumReconnectLifecycleTest {
 
     @After
     fun tearDown() {
-        manager.terminateManagedSensor(wipeData = true)
+        try {
+            if (::manager.isInitialized) {
+                SensorBluetooth.gattcallbacks.remove(manager)
+                manager.terminateManagedSensor(wipeData = true)
+            }
+        } finally {
+            clearBluetoothRegistry()
+        }
+    }
+
+    private fun clearBluetoothRegistry() {
+        // Robolectric reuses process globals. addSensor() can register its own
+        // driver, distinct from the fixture's manager, when blueone exists.
+        val registered = SensorBluetooth.gattcallbacks.filterIsInstance<MedtrumBleManager>()
+        SensorBluetooth.gattcallbacks.clear()
+        SensorBluetooth.blueone?.stopScan(false)
+        SensorBluetooth.blueone = null
+        registered.forEach { it.terminateManagedSensor(wipeData = false) }
     }
 
     @Test
@@ -148,11 +166,18 @@ class MedtrumReconnectLifecycleTest {
 
     @Test
     fun reAddingTheSamePatchKeepsItsAddress() {
+        // Exercise the real registration path even if no earlier test left a Bluetooth holder.
+        SensorBluetooth.blueone = SensorBluetooth()
         MedtrumPersistence.setSerialNumber(context, 0x8ADF6216L)
         MedtrumPersistence.setLastBtAddress(context, address)
 
         MedtrumRegistry.addSensor(context, 0x8ADF6216L)
-
+        val registered = MedtrumRegistry.findDriver("2329895446")
+        assertNotNull("registration with an available Bluetooth holder creates a callback", registered)
+        MedtrumRegistry.addSensor(context, 0x8ADF6216L)
+        assertSame("re-adding the same serial reuses that callback", registered, MedtrumRegistry.findDriver("2329895446"))
+        assertEquals(1, SensorBluetooth.gattcallbacks.filterIsInstance<MedtrumBleManager>()
+            .count { it.SerialNumber == "2329895446" })
         assertEquals(address, MedtrumPersistence.getLastBtAddress(context))
     }
 
@@ -439,11 +464,9 @@ class MedtrumTestNatives {
             return true
         }
 
-        /** Native's short name -> full name; a name absent here is one native does not know. */
-        val fullNames: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
-
+        // Lifecycle tests have no native alias owner. The identity test has its own shadow.
         @JvmStatic @Implementation
-        fun resolveFullSensorName(sensorId: String?): String? = sensorId?.let { fullNames[it] }
+        fun resolveFullSensorName(sensorId: String?): String? = null
 
         /** The slot's native finished flag, as a removal by the user leaves it. */
         @Volatile var finished = false

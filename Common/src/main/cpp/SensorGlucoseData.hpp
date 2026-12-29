@@ -3119,6 +3119,11 @@ void setbackuptime(int ind,uint32_t starttime) {
       return;
     const std::lock_guard<std::recursive_mutex> rebasing(pollWriteMutex());
 
+    // Nightscout indexes getPolldata() relative to pollstart. The old
+    // offset is meaningless after clearing the polls. Rewind even at zero
+    // so a late acknowledgement cannot skip the new window.
+    nightscoutHistoryProgress.rewind(0, info->nightiter);
+
     // The Health Connect cursor is a poll index, and direct-stream indices
     // count minutes from starttime. Left alone it points into the old window:
     // past pollcount the export stalls, and once pollcount catches up it

@@ -27,6 +27,25 @@ object ICanHealthRegistry {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    internal fun importHandoffCoveredEdge(context: Context, sensorId: String, sequence: Int, timestampMs: Long): Boolean {
+        val callback = SensorBluetooth.mygatts().filterIsInstance<ICanHealthBleManager>()
+            .firstOrNull { it.SerialNumber.equals(sensorId, ignoreCase = true) }
+        return callback?.acceptHandoffCoveredEdge(context, sensorId, sequence, timestampMs)
+            ?: mergeHandoffCoveredEdgePreferences(context, sensorId, sequence, timestampMs)
+    }
+
+    internal fun mergeHandoffCoveredEdgePreferences(context: Context, sensorId: String, sequence: Int, timestampMs: Long): Boolean {
+        val prefs = prefs(context)
+        val seqKey = ICanHealthConstants.PREF_HISTORY_EDGE_SEQUENCE_PREFIX + sensorId
+        val timeKey = ICanHealthConstants.PREF_HISTORY_EDGE_TIMESTAMP_PREFIX + sensorId
+        return synchronized(prefs) {
+            // Same sequence is the same measurement. Keep the receiver's date,
+            // even if the incoming peer uses a different timestamp phase.
+            if (prefs.getInt(seqKey, -1) >= sequence && prefs.getLong(timeKey, 0L) > 0L) true
+            else prefs.edit().putInt(seqKey, sequence).putLong(timeKey, timestampMs).commit()
+        }
+    }
+
     private fun parseRecord(entry: String?): SensorRecord? {
         if (entry.isNullOrBlank()) return null
         val parts = entry.split('|')

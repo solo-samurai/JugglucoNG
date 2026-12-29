@@ -8,8 +8,8 @@
 // set is selected.
 //
 // The default download metadata matches xDrip4iOS Libre3IdentityStore.swift at f7447f1c.
-// Only metadata ships in the APK. HTTPS downloads may be plain JSON or XZ-compressed JSON;
-// both are bounded, and the uncompressed bytes must match the pinned digest before parsing.
+// Distribution APKs contain the verified JSON. Custom sources and builds without the asset
+// can fetch plain JSON or XZ-compressed JSON. Every path checks the pin before parsing.
 
 package tk.glucodata.drivers.libre3
 
@@ -49,6 +49,7 @@ data class Libre3IdentitySource(val version: String, val sha256: String, val url
 }
 
 object Libre3IdentityProvisioning {
+    const val BUNDLED_ASSET = "libre3-app-identities-1.json"
     val defaultSource = Libre3IdentitySource(
         "app-identities-1",
         "ab18ce8bcb978526e102cc5e16440f06d2aee19426c26a15dd0013d66e9995ed",
@@ -122,16 +123,20 @@ object Libre3IdentityProvisioning {
         if (it.protocol != "https") throw ProvisioningException("redirected off https")
     }
 
-    fun httpsGet(url: String): ByteArray {
+    fun httpsGet(url: String): ByteArray = httpsGet(url) { it.openConnection() as HttpURLConnection }
+
+    internal fun httpsGet(url: String, openConnection: (URL) -> HttpURLConnection): ByteArray {
         var target = URL(url)
         repeat(5) {
             if (target.protocol != "https") throw ProvisioningException("source is not https")
-            val connection = target.openConnection() as HttpURLConnection
+            val connection = openConnection(target)
             try {
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 15_000
                 connection.instanceFollowRedirects = false
-                connection.setRequestProperty("Accept", "application/json, application/x-xz, */*")
+                // Arweave negotiates a JSON redirect response without a Location header if JSON
+                // is requested. Accept the opaque archive (or plain JSON) and verify its pin below.
+                connection.setRequestProperty("Accept", "*/*")
                 val code = connection.responseCode
                 if (code in listOf(301, 302, 303, 307, 308)) {
                     val location = connection.getHeaderField("Location") ?: throw ProvisioningException("redirect without location")

@@ -36,6 +36,7 @@ import tk.glucodata.BuildConfig
 import tk.glucodata.R
 import tk.glucodata.WatchInterop.WearNodeInfo
 import tk.glucodata.WearProtocol
+import tk.glucodata.WearDirectSet
 import tk.glucodata.WearSensorClaimState
 import tk.glucodata.ui.components.SettingsSearchReveal
 import tk.glucodata.ui.symbols.Symbols
@@ -60,6 +61,46 @@ class WearOsSettingsTests {
         assertEquals(R.string.wear_claim_state_connected, pending.copy(claimState = WearSensorClaimState.CONNECTED).sensorStatus)
         assertEquals(R.string.wear_route_via_phone, watch.sensorStatus)
         assertEquals(R.string.unknown, watch.copy(claimState = null, directSensorMode = 1).sensorStatus)
+    }
+
+    @Test
+    fun confirmedPhoneFallbackDoesNotPretendTheWatchIsActivelyRequesting() {
+        val fallback = watch.copy(directRequested = true, directFallbackOnPhone = true)
+        for (claim in listOf(null, WearSensorClaimState.REQUESTING, WearSensorClaimState.CONNECTED)) {
+            val effective = fallback.copy(claimState = claim)
+            assertTrue(effective.directChecked) // keep Direct intent for the next retry
+            assertEquals(false, effective.directPending)
+            assertEquals(R.string.wear_route_via_phone, effective.sensorStatus)
+        }
+        // Once the phone releases again the actual new handover remains visible.
+        val retry = fallback.copy(directFallbackOnPhone = false, claimState = WearSensorClaimState.REQUESTING)
+        assertTrue(retry.directPending)
+        assertEquals(R.string.wear_claim_state_requesting, retry.sensorStatus)
+    }
+
+    @Test
+    fun globalDirectStateOverridesStaleLegacyClaimAfterCompleteFallback() {
+        val stale = watch.copy(claimState = WearSensorClaimState.CONNECTED, directSensorMode = 1,
+            globalDirectStatus = WearDirectSet.STATUS_OFF)
+        assertFalse(stale.directChecked)
+        assertFalse(stale.directPending)
+        assertEquals(R.string.unknown, stale.sensorStatus)
+        val warming = stale.copy(globalDirectStatus = WearDirectSet.STATUS_WARMUP, directFallbackOnPhone = true)
+        assertTrue(warming.directChecked)
+        assertTrue(warming.directPending)
+        assertEquals(R.string.sensor_warming_up, warming.sensorStatus)
+        val pending = stale.copy(directRequested = true, globalDirectStatus = WearDirectSet.STATUS_PENDING)
+        assertTrue(pending.directChecked)
+        assertTrue(pending.directPending)
+        assertEquals(R.string.wear_claim_state_requesting, pending.sensorStatus)
+        val fallback = pending.copy(directFallbackOnPhone = true)
+        assertTrue(fallback.directChecked)
+        assertFalse(fallback.directPending)
+        assertEquals(R.string.wear_route_via_phone, fallback.sensorStatus)
+        val acquired = pending.copy(globalDirectStatus = WearDirectSet.STATUS_WATCH)
+        assertTrue(acquired.directChecked)
+        assertFalse(acquired.directPending)
+        assertEquals(R.string.wear_claim_state_connected, acquired.sensorStatus)
     }
 
     @Test
@@ -295,13 +336,17 @@ class WearOsSettingsTests {
         assertEquals(1, wearOpen)
         assertEquals(0, wearToggles)
         val switch = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
-        compose.onAllNodes(switch).assertCountEquals(2)[0].performClick()
+        compose.onAllNodes(switch).assertCountEquals(4)
+        compose.onNodeWithText("Watchdrip").assert(switch).assertIsOn()
+        compose.onNodeWithText("GadgetBridge").assert(switch).assertIsOff()
+        compose.onNodeWithContentDescription("Wear OS").assert(switch).assertIsOn().performClick()
         assertEquals(1, wearToggles)
         assertEquals(1, wearOpen)
         compose.onNodeWithText("Garmin Connect IQ").performClick()
         assertFalse(garminEnabled.value)
         assertEquals(1, garminOpen)
-        compose.onAllNodes(switch)[1].performClick()
+        compose.onNodeWithContentDescription("Garmin Connect IQ")
+            .assert(switch).assertIsOff().performClick().assertIsOn()
         assertTrue(garminEnabled.value)
         assertEquals(1, garminOpen)
         compose.onNodeWithText("Notification forwarding").performClick()

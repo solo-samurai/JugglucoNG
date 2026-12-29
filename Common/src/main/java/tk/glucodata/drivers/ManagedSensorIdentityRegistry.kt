@@ -128,6 +128,11 @@ object ManagedSensorIdentityRegistry {
                         owners.joinToString { it.javaClass.simpleName }
                 )
             }
+            // Refused or incomplete removal must not turn a persisted
+            // phone-prepared standby lane into an independent local collector.
+            if (Applic.isWearable && owners.size <= 1 && resolvePersistedFamily(normalized) == null) {
+                tk.glucodata.WearDirectSetup.forgetPreparedLane(context, normalized)
+            }
         }
         ManagedSensorViewModeStore.clear(context, sensorId)
         SensorIdentity.invalidateCaches()

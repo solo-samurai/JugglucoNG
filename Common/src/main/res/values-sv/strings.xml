@@ -1,6 +1,7 @@
 <resources>
   <string name="language">sv</string>
   <string name="languagename">Språk</string>
+
   <string name="ok">OK</string>
   <string name="cancel">Avbryt</string>
   <string name="garmin_initialization_error">"Misslyckades med att starta Garmin Connect SDK: "</string>
@@ -407,7 +408,7 @@
     <string name="amounts">Mängder</string>
     <string name="scans">Skanningar</string>
     <string name="stream">Ström</string>
-    
+
     <string name="exchanges">Skicka/Ta emot</string>
     <string name="duration_days">dagar</string>
     <string name="sensor_state">Status</string>
@@ -434,10 +435,10 @@
     <string name="transmitter_id_label">Sändar-ID</string>
     <string name="transmitter_id_supporting">8-12 tecken från sändaretiketten</string>
     <string name="scan_sensor_title">Skanna QR-kod</string>
-    <string name="scan_sensor_instruction">Skanna QR-koden på förpackningen till din Sibionics-sensor.</string>
-    <string name="scan_sensor_instruction_sibionics2">Skanna anslutningskoden på Sibionics 2-sändaren, eller välj sändaren via Bluetooth nedan.</string>
-    <string name="scan_sensor_instruction_gs1procn">Skanna GS1 Pro-etikettkoden eller välj sensorn via Bluetooth nedan.</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Kina) paras via Bluetooth. Håll sensorn nära och välj den i listan nedan.</string>
+    <string name="scan_sensor_instruction">Skanna QR-koden på sensorförpackningen</string>
+    <string name="scan_sensor_instruction_sibionics2">Skanna anslutningskoden på Sibionics 2-sändaren, eller välj den via Bluetooth nedan</string>
+    <string name="scan_sensor_instruction_gs1procn">Skanna QR-koden på GS1 Pro-förpackningen för att aktivera en ny sensor\nBluetooth och manuell inmatning fungerar bara för en redan aktiverad sensor</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Kina) paras via Bluetooth — håll sensorn nära och välj den i listan nedan</string>
     <string name="scan_qr_button">Skanna QR</string>
     <string name="select_gallery_button">Välj från Galleri</string>
     <string name="skip_fake_sensor">Hoppa över (Använd falsk sensor)</string>
@@ -672,6 +673,7 @@
     <string name="time_range_summary">%1$s - %2$s</string>
     <string name="volume_vibration_profile">Volym-/vibrationsprofil</string>
     <string name="ICE">ICE</string>
+    <string name="glucy_former_name">Tidigare JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Fork of Juggluco</string>
     <string name="accuchek_scan_instruction">Skanna datamatrisen på din Accu-Chek SmartGuide-sensor</string>
     <string name="accuchek_setup_title">Accu-Chek inställning</string>
@@ -1477,6 +1479,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_auto_sensor_switch_on_desc">Telefonen och klockan lämnar över sensorn själva, så den som är inom räckhåll läser av den.</string>
     <string name="wear_auto_sensor_switch_off_desc">Bara enheten du väljer läser av sensorn.</string>
     <string name="wear_direct_sensor_on_watch">Direkt sensor på klockan</string>
+    <string name="wear_sensor_setup_rejected">Sensor %1$s kunde inte förberedas. Kontrollera att den är konfigurerad på klockan och försök igen.</string>
+    <string name="wear_medtrum_setup_rejected">Medtrum %1$s kunde inte förberedas. Bara en Medtrum kan vara konfigurerad på klockan. Om du inte längre använder den gamla sändaren, tryck länge på den under Sensorer på klockan och välj Glöm. Dess mätvärden tas också bort från klockan. Försök sedan igen.</string>
     <string name="wear_direct_sensor_watch_desc">Klockan söker efter sensorn och tar över Bluetooth efter den första godkända avläsningen.</string>
     <string name="wear_direct_sensor_phone_desc">Följeslagarläge: telefonen skannar och skickar värden.</string>
     <string name="wear_claim_state_phone_owns">Telefonen styr sensorn</string>
@@ -1734,8 +1738,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="journal_show_tab_desc">Lägg till Journal i den nedre navigeringen</string>
     <string name="journal_type_temp_basal">Tillfällig basal</string>
     <string name="journal_dashboard_types_title">Visa på huvudskärmen</string>
-    <string name="journal_dashboard_types_desc">Dolda poster försvinner bara från huvuddiagrammet och avläsningslistan. De räknas fortfarande in i IOB, COB, prognosen och dosförslagen.</string>
-    <string name="journal_entry_types_order_desc">Menyn + och diagrammets lägg till-meny visar dem i den här ordningen. Dra i ett handtag för att flytta en.</string>
+    <string name="journal_hide_markers">Dölj markörer</string>
+    <string name="journal_show_markers">Visa markörer</string>
+    <string name="journal_chart_shortcut">Genväg för markörer</string>
+    <string name="journal_chart_shortcut_desc">Lägg till ett val i diagrammenyn för att visa eller dölja markörer</string>
+    <string name="journal_dashboard_types_desc">Reglagen påverkar bara diagrammet och listan med mätvärden. Dolda poster ingår fortfarande i beräkningarna.</string>
+    <string name="journal_entry_types_order_desc">Dra för att ändra ordningen i båda menyerna för nya poster.</string>
     <string name="journal_import_health_activity_desc">Lägg till träningspass och steg i journalen</string>
     <string name="journal_section_main_screen">Huvudskärm</string>
     <string name="journal_section_dosing">Dosering</string>
@@ -3059,6 +3067,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="aidex_adaptive_v2_desc">Adaptiv uppskattning från råsignalen med ett sannolikt intervall</string>
     <string name="aidex_algorithm_rebuilding">Räknar om sensorhistoriken</string>
     <string name="aidex_algorithm_failed">Kunde inte räkna om sensorhistoriken</string>
+    <string name="voice_sensor_connection_sound">Ljud vid sensoranslutning</string>
+    <string name="voice_sensor_connection_desc">När sensorn ansluts för första gången eller efter ett längre avbrott</string>
     <string name="voice_chime_title">Signal före glukos</string>
     <string name="voice_chime_desc">Först en kort ton, så att du lyssnar när värdet läses upp</string>
     <string name="voice_speak_twice_title">Läs upp två gånger</string>
@@ -3525,9 +3535,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_settings_desc">Mottagar-ID och anslutningsuppgifter</string>
     <string name="libre3_managed_receiver_account">Använd LibreView-kontots ID</string>
     <string name="libre3_managed_receiver_desc">Mottagar-ID %1$s</string>
-    <string name="libre3_managed_identity_none">Inte hämtade</string>
+    <string name="libre3_managed_identity_none">Inte konfigurerade</string>
     <string name="libre3_managed_identity_list">Appidentitetsuppsättning %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">Glucy hämtar normalt uppgifterna när du skannar en Libre 3-sensor.</string>
+    <string name="libre3_managed_identity_desc">Feejig använder dessa uppgifter för att ansluta till Libre 3-sensorer.</string>
     <string name="libre3_managed_receiver_own">Telefonens mottagar-ID %1$s</string>
     <string name="libre3_managed_receiver_help">Använd samma mottagar-ID när du flyttar en aktiv sensor.</string>
     <string name="libre3_managed_credentials">Anslutningsuppgifter</string>
@@ -3536,7 +3546,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_remove_title">Ta bort anslutningsuppgifterna?</string>
     <string name="libre3_managed_remove_desc">Anslutna sensorer kan sluta skicka mätvärden tills uppgifterna har återställts.</string>
     <string name="libre3_managed_identity_source">Källa %1$s (sha256 %2$s…) från %3$s</string>
-    <string name="libre3_managed_identity_download">Hämta identiteter</string>
+    <string name="libre3_managed_identity_download">Ställ in anslutningsuppgifter</string>
     <string name="libre3_managed_source_url">URL till identitetskälla (https)</string>
     <string name="libre3_managed_source_digest">Identitetsfilens SHA-256</string>
     <string name="libre3_managed_source_save">Använd denna källa</string>
@@ -3546,14 +3556,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_identity_remove">Ta bort</string>
     <string name="libre3_managed_identity_imported">%1$d appidentiteter importerade</string>
     <string name="libre3_managed_identity_import_failed">Kunde inte läsa in anslutningsuppgifter: %1$s</string>
-    <string name="libre3_managed_identity_missing">Under Sensorer öppnar du Lägg till sensor → Libre → Libre 3 för att hämta anslutningsuppgifterna.</string>
+    <string name="libre3_managed_identity_missing">Öppna Sensorer → Lägg till sensor → Libre → Libre 3 för att ställa in anslutningsuppgifterna.</string>
     <string name="libre3_status_services_missing">Sensorns tjänster saknas; försöker igen</string>
     <string name="libre3_lingo_identity_missing">Under Sensorer öppnar du Lägg till sensor → Libre → Libre 3 för att importera en Lingo-identitetsfil före skanningen.</string>
     <string name="libre3_lingo_version_unsupported">Den här Lingo-sensorn använder en säkerhetsversion som inte stöds.</string>
     <string name="libre3_status_certificate_rejected">Sensorcertifikatet känns inte igen; skanna sensorn igen</string>
+    <string name="libre3_status_data_quality">Inget mätvärde (datakvalitet)</string>
     <string name="libre3_status_identity_missing">Ingen Libre 3-appidentitet importerad</string>
     <string name="libre3_status_lingo_identity_missing">Ingen Lingo-appidentitet importerad</string>
     <string name="libre3_status_identity_rejected">Sensorn accepterade inte appidentiteten</string>
+    <string name="libre3_status_rescan_nfc">Skanna sensorn igen via NFC i automatiskt läge med den parkopplade telefonen</string>
     <string name="libre3_managed_receiver_save_failed">Mottagar-ID kunde inte sparas. Kontrollera enhetens lagring och försök igen. NFC-parkoppling är blockerad tills ID har sparats.</string>
 
     <string name="font_weight_light">Lätt</string>
@@ -3761,6 +3773,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_section_import">Import</string>
     <string name="health_connect_manage_permissions_title">Hantera behörigheter</string>
     <string name="health_connect_manage_permissions_with_count">Hantera behörigheter (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG heter nu Glucy</string>
+    <string name="glucy_rename_body">Nytt namn och ny ikon. Dina sensorer, mätvärden och inställningar finns kvar.</string>
     <string name="wear_open_status_title">Status och inställningar</string>
     <string name="wear_reset_defaults_confirm">Återställ Wear OS-routning på denna klocka och återgå till sensoranslutning via telefonen?</string>
     <string name="wear_route_via_phone">Via telefon</string>

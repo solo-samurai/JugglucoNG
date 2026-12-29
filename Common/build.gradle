@@ -110,6 +110,7 @@ android {
         // Optional pinned Libre 3 app-identity source, "version|sha256|https://mirror …"
         // (see drivers/libre3/Libre3IdentityProvisioning.kt). Empty uses the built-in pinned source.
         buildConfigField 'String', 'LIBRE3_IDENTITY_SOURCE', groovy.json.JsonOutput.toJson((project.findProperty('libre3IdentitySource') ?: '').toString())
+        buildConfigField 'boolean', 'LIBRE3_BUNDLED', project.hasProperty('libre3IdentityAssets').toString()
         manifestPlaceholders["minSDK"] = "$minSdk"
         manifestPlaceholders["targetSDK"] = "$targetSdk"
 
@@ -124,7 +125,7 @@ android {
         // be compared against a release tag. The in-app updater needs the bare number.
         buildConfigField 'String', 'BASE_VERSION_NAME', "\"$appVersionName\""
         // GitHub repo the in-app updater reads releases from. Forks change it here.
-        buildConfigField 'String', 'UPDATE_REPO', '"ctqvva/JugglucoNG"'
+        buildConfigField 'String', 'UPDATE_REPO', '"ctqvva/Glucy"'
         // Backup for the above, tried only when GitHub itself cannot be reached. A SourceForge
         // project files URL; empty disables the fallback. Forks change or clear it here.
         buildConfigField 'String', 'UPDATE_BACKUP_SOURCE', '"https://sourceforge.net/projects/jugglucong/files/"'
@@ -375,6 +376,17 @@ android {
         // (everything is built in), so its sources belong to main now.
         main {
             java.srcDirs += ['src/dex/java']
+            // Only the isolated asset directory, never the surrounding private build inputs.
+            if (project.hasProperty('libre3IdentityAssets')) {
+                def bundle = file(project.property('libre3IdentityAssets'))
+                def asset = new File(bundle, 'libre3-app-identities-1.json')
+                if (!asset.isFile() || bundle.listFiles().length != 1) {
+                    throw new GradleException('Expected an isolated Libre 3 identity asset directory')
+                }
+                assets.srcDir(bundle)
+            } else if (project.hasProperty('requireProductionSigning')) {
+                throw new GradleException('Distribution requires Libre 3 credentials. Use scripts/build-dist.sh')
+            }
         }
         // These used to hang off the mobileGoogle/wearGoogle flavour combinations.
         // Note `+=`: src/mobile/java and src/mobile/res are the flavour's own
@@ -408,8 +420,8 @@ if (providers.environmentVariable('PR_NUMBER').getOrElse('') ==~ /[1-9][0-9]*/ &
 }
 
 // APK filenames. The default is "Common-mobile-release.apk" -- module name first,
-// no version. Produce JugglucoNG-<version>[-wear][-<build type>].apk instead, e.g.
-// JugglucoNG-1.0.9-Alpha.apk / JugglucoNG-1.0.9-Alpha-dub.apk.
+// no version. Produce Glucy-<version>[-wear][-<build type>].apk instead, e.g.
+// Glucy-1.0.9-Alpha.apk / Glucy-1.0.9-Alpha-dub.apk.
 androidComponents {
     bundledWatchTypes.each { type ->
         def suffix = type.capitalize()

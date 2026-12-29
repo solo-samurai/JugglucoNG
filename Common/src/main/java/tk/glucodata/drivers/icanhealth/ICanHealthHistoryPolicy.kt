@@ -33,6 +33,24 @@ internal object ICanHealthHistoryPolicy {
     private const val RECENT_SLOT_MAX_MS = 5 * 60_000L
     private const val OLD_SLOT_BASE_MS = 30 * 60_000L
     private const val OLD_SLOT_MAX_MS = 24 * 60 * 60_000L
+    // All supported sparse iCan profiles have a 3-minute measurement cadence.
+    // Strictly less than half that period identifies at most one neighboring
+    // sequence. At the midpoint neither sequence has sufficient support.
+    const val SPARSE_PHASE_TOLERANCE_MS = 89_999L
+
+    /**
+     * The recovered reading that should become the driver's current one, or null when the
+     * reading it already holds is as new or the recovered ones are no longer current.
+     */
+    fun newerCurrentReading(
+        recovered: List<ICanHealthHistoryReading>,
+        currentTimestampMs: Long,
+        nowMs: Long,
+        maxAgeMs: Long,
+    ): ICanHealthHistoryReading? = recovered
+        .filter { it.glucoseMgdl.isFinite() && it.glucoseMgdl > 0f && nowMs - it.timestampMs in 0L..maxAgeMs }
+        .maxByOrNull { it.timestampMs }
+        ?.takeIf { it.timestampMs > currentTimestampMs }
 
     /** Sequences are elapsed sensor minutes, so live and recovered records get the same verdict. */
     fun isWarmupSequence(sequence: Int, warmupMinutes: Int): Boolean = sequence in 0 until warmupMinutes
@@ -53,20 +71,6 @@ internal object ICanHealthHistoryPolicy {
         val minutesPast = (sequence - (warmupMinutes - 1)).coerceAtLeast(0)
         return minOf(sampleMs - minutesPast * 60_000L, nowMs).coerceAtLeast(0L)
     }
-
-    /**
-     * The recovered reading that should become the driver's current one, or null when the
-     * reading it already holds is as new or the recovered ones are no longer current.
-     */
-    fun newerCurrentReading(
-        recovered: List<ICanHealthHistoryReading>,
-        currentTimestampMs: Long,
-        nowMs: Long,
-        maxAgeMs: Long,
-    ): ICanHealthHistoryReading? = recovered
-        .filter { it.glucoseMgdl.isFinite() && it.glucoseMgdl > 0f && nowMs - it.timestampMs in 0L..maxAgeMs }
-        .maxByOrNull { it.timestampMs }
-        ?.takeIf { it.timestampMs > currentTimestampMs }
 
     fun nativeSlotFits(originSec: Long, readingSec: Long, capacity: Int): Boolean =
         originSec > 0L && readingSec >= originSec && capacity > 0 &&
@@ -160,9 +164,10 @@ internal object ICanHealthHistoryPolicy {
             (sampleTimeMs > 0L && sampleTimeMs <= coveredTimestampMs)
 
     /**
-     * Keep the established sequence phase for sub-minute disagreements. The
-     * caller validates the covered edge against the counter before using this;
-     * a large discrepancy belongs to the existing timezone/anchor recovery.
+     * Keep the established sequence phase for an unambiguous sparse-cadence
+     * disagreement. The caller validates the covered edge against the counter
+     * before using this; larger discrepancies keep the existing anchor recovery.
+     * One-minute profiles must not inherit the sparse-cadence tolerance.
      */
     fun preferCoveredTimeline(
         sessionCandidateMs: Long,
@@ -175,9 +180,27 @@ internal object ICanHealthHistoryPolicy {
             return sessionCandidateMs
         }
         val projected = coveredTimestampMs + (sequence.toLong() - coveredSequence) * 60_000L
-        return if (projected > 0L && kotlin.math.abs(projected - sessionCandidateMs) < 60_000L) {
+        return if (projected > 0L && kotlin.math.abs(projected - sessionCandidateMs) <= SPARSE_PHASE_TOLERANCE_MS) {
             projected
         } else sessionCandidateMs
+    }
+
+    /** Additional phase evidence is only valid when two independent anchors disagree
+     * by one minute or more, but less than half of a sparse measurement period. */
+    fun sparseAlternatePhaseOffsetMs(intervalMinutes: Int, sessionTimeMs: Long, coveredTimeMs: Long): Long {
+        if (intervalMinutes < 3 || sessionTimeMs <= 0L || coveredTimeMs <= 0L) return 0L
+        val offset = sessionTimeMs - coveredTimeMs
+        return offset.takeIf { kotlin.math.abs(it) in 60_000L..SPARSE_PHASE_TOLERANCE_MS } ?: 0L
+    }
+
+    fun matchesSparsePhase(timestampMs: Long, expectedMs: Long, alternatePhaseOffsetMs: Long): Boolean {
+        val offset = timestampMs - expectedMs
+        // The original coverage rule admits sub-minute timing variation, without
+        // needing a session start. A wider match requires a known second phase.
+        if (kotlin.math.abs(offset) < 60_000L) return true
+        return kotlin.math.abs(offset) <= SPARSE_PHASE_TOLERANCE_MS &&
+            kotlin.math.abs(alternatePhaseOffsetMs) in 60_000L..SPARSE_PHASE_TOLERANCE_MS &&
+            kotlin.math.abs(offset - alternatePhaseOffsetMs) <= 25_000L
     }
 
     fun storedSequencesOnCadence(
@@ -186,6 +209,7 @@ internal object ICanHealthHistoryPolicy {
         anchorTimeMs: Long,
         intervalMinutes: Int,
         throughSequence: Int,
+        alternatePhaseOffsetMs: Long = 0L,
     ): List<Int> {
         val minuteMs = 60_000L
         val intervalMs = intervalMinutes * minuteMs
@@ -196,7 +220,8 @@ internal object ICanHealthHistoryPolicy {
             val expected = sessionStart + sequence * minuteMs
             sequence.takeIf {
                 it in intervalMinutes..throughSequence &&
-                    kotlin.math.abs(timestamp - expected) <= if (intervalMinutes >= 3) 59_999L else 25_000L
+                    if (intervalMinutes >= 3) matchesSparsePhase(timestamp, expected, alternatePhaseOffsetMs)
+                    else kotlin.math.abs(timestamp - expected) <= 25_000L
             }
         }.distinct().sorted().toList()
     }
@@ -209,6 +234,7 @@ internal object ICanHealthHistoryPolicy {
         anchorSequence: Int,
         anchorTimeMs: Long,
         intervalMinutes: Int,
+        alternatePhaseOffsetMs: Long = 0L,
     ): Map<Int, Long> {
         val minuteMs = 60_000L
         val sessionStart = anchorTimeMs - anchorSequence * minuteMs
@@ -217,6 +243,7 @@ internal object ICanHealthHistoryPolicy {
         // A deletion on the old phase must not be re-imported on the new one.
         val deletedSequences = if (intervalMinutes >= 3) storedSequencesOnCadence(
             deletedTimestamps, anchorSequence, anchorTimeMs, intervalMinutes, storedSequences.maxOrNull() ?: anchorSequence,
+            alternatePhaseOffsetMs,
         ).toHashSet() else emptySet()
         val missing = mutableMapOf<Int, Long>()
         for ((left, right) in storedSequences.zipWithNext()) {

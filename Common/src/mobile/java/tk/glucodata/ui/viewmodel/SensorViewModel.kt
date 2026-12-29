@@ -127,6 +127,8 @@ data class SensorInfo(
     val dexcomPairingCode: String = "",  // Dexcom G7: the 4-digit sensor code, blank = not stored
     /** Libre 2: last quality/error code reported by the sensor algorithm, 0 = none. */
     val sensorErrorCode: Int = 0,
+    val recoveryHint: String = "",
+    val keepSubtitleWhenQuiet: Boolean = false,
 ) {
     /** Get the assigned color for this sensor */
     val color: Color get() = Color(assignedColorArgb)
@@ -535,6 +537,8 @@ class SensorViewModel : ViewModel() {
                 snapshot.detailedStatus.ifBlank { snapshot.connectionStatus }
             },
             isActive = snapshot.isActive,
+            keepSubtitleWhenQuiet = handoffStatus == null && snapshot.keepSubtitleWhenQuiet,
+            recoveryHint = if (handoffStatus == null) snapshot.recoveryHint else "",
             isVendorPaired = snapshot.isVendorPaired,
             vendorCalibrations = vendorCalibrations,
             isVendorConnected = snapshot.isVendorConnected,
