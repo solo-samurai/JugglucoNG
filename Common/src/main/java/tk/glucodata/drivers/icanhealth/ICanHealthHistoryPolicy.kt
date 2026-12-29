@@ -45,6 +45,16 @@ internal object ICanHealthHistoryPolicy {
     }
 
     /**
+     * When the latest warm-up sample was taken, from the newest sample known, or 0 when there is
+     * none. Past the warm-up it stays at the warm-up's last minute: later samples are readings.
+     */
+    fun lastWarmupSampleMs(sequence: Int, sampleMs: Long, warmupMinutes: Int, nowMs: Long): Long {
+        if (sequence < 0 || sampleMs <= 0L || warmupMinutes <= 0) return 0L
+        val minutesPast = (sequence - (warmupMinutes - 1)).coerceAtLeast(0)
+        return minOf(sampleMs - minutesPast * 60_000L, nowMs).coerceAtLeast(0L)
+    }
+
+    /**
      * The recovered reading that should become the driver's current one, or null when the
      * reading it already holds is as new or the recovered ones are no longer current.
      */

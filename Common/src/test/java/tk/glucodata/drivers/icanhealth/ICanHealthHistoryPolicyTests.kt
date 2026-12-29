@@ -257,6 +257,20 @@ class ICanHealthHistoryPolicyTests {
         org.junit.Assert.assertNull(ICanHealthHistoryPolicy.warmupRemainingMinutes(0L, start, -1, 120))
     }
 
+    @Test
+    fun theLastWarmupSampleIsNeverALaterReadingOrInTheFuture() {
+        val start = 1_800_000_000_000L
+        val now = start + 600 * 60_000L
+        fun at(minute: Int) = start + minute * 60_000L
+        fun heard(sequence: Int, sampleMs: Long = at(sequence), nowMs: Long = now) =
+            ICanHealthHistoryPolicy.lastWarmupSampleMs(sequence, sampleMs, 120, nowMs)
+        org.junit.Assert.assertEquals(at(60), heard(60))
+        org.junit.Assert.assertEquals(at(119), heard(119))
+        org.junit.Assert.assertEquals("a reading past the warm-up", at(119), heard(480))
+        org.junit.Assert.assertEquals("a clock set back", at(50), heard(60, nowMs = at(50)))
+        org.junit.Assert.assertEquals("nothing received", 0L, heard(-1, sampleMs = 0L))
+    }
+
     private fun recovered(sequence: Int, timestampMs: Long, glucose: Float = 58f) =
         ICanHealthHistoryReading(sequence, timestampMs, glucose)
 

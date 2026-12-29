@@ -721,6 +721,19 @@ class ICanHealthBleManager(
         getStartTimeMs(), System.currentTimeMillis(), currentSequenceNumber, warmupMinutes(),
     )
 
+    override fun warmupStartMs(nowMs: Long): Long {
+        val startMs = getStartTimeMs()
+        val minutes = ICanHealthHistoryPolicy.warmupRemainingMinutes(
+            startMs, nowMs, currentSequenceNumber, warmupMinutes(),
+        )
+        return if (minutes != null) startMs else 0L
+    }
+
+    /** From the saved covered edge, which held warm-up samples move too, so it is known after a restart. */
+    override fun lastWarmupSampleMs(): Long = ICanHealthHistoryPolicy.lastWarmupSampleMs(
+        persistedCoveredSequence, persistedCoveredTimestampMs, warmupMinutes(), System.currentTimeMillis(),
+    )
+
     private fun resolvePersistedViewMode(): Int {
         return 0
     }

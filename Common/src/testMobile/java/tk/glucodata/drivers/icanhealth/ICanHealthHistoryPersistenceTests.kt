@@ -180,6 +180,9 @@ class ICanHealthHistoryPersistenceTests {
         assertTrue(rows.isEmpty())
         assertEquals(context.getString(tk.glucodata.R.string.anytime_status_warming_up_remaining, 60),
             manager.getDetailedBleStatus())
+        val heardMs = manager.lastWarmupSampleMs()
+        assertTrue("the alarms know it was heard", System.currentTimeMillis() - heardMs in 0L..60_000L)
+        assertEquals("also after the app restarts", heardMs, ICanHealthBleManager(sensor, 0L).lastWarmupSampleMs())
     }
 
     @Test fun theFirstLiveReadingAfterTheWarmupIsCurrent() {
