@@ -145,6 +145,15 @@ interface ManagedBluetoothSensorDriver {
 
     fun getManagedUiSnapshot(activeSensorId: String? = null): ManagedSensorUiSnapshot? = null
 
+    /** Start of the warm-up this sensor is in at [nowMs] and gives out no readings for; 0 when it is in none. */
+    fun warmupStartMs(nowMs: Long): Long = 0L
+
+    /**
+     * Time of the latest warm-up sample received but not given out as a reading, or 0. It
+     * proves the sensor was heard, and stays known after the app or the warm-up ends.
+     */
+    fun lastWarmupSampleMs(): Long = 0L
+
     fun isManagedOutsideNativeActiveSet(): Boolean = true
 
     fun shouldShowSearchingStatusWhenIdle(): Boolean = true

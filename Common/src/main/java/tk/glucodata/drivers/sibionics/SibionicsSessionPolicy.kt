@@ -26,6 +26,13 @@ internal object SibionicsSessionPolicy {
         return if (remainingMs > 0L) ((remainingMs + 59_999L) / 60_000L).toInt() else null
     }
 
+    /** When the latest warm-up sample before [nextIndex] was taken, or 0 when there is none. */
+    fun lastWarmupSampleMs(startMs: Long, nextIndex: Int, warmupMinutes: Int, nowMs: Long): Long {
+        if (startMs <= 0L || nextIndex <= 0 || warmupMinutes <= 0) return 0L
+        val index = minOf(nextIndex, warmupMinutes) - 1
+        return minOf(startMs + index * SibionicsConstants.READING_INTERVAL_MS, nowMs)
+    }
+
     /**
      * Whether [samples] come from the session of the probe that was scanned at [scannedAtMs],
      * and not from one the transmitter was already running.

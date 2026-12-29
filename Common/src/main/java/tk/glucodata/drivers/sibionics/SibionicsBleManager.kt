@@ -3207,14 +3207,23 @@ class SibionicsBleManager(
                 "Resetting transmitter. This can take a minute or two.",
             )
         } else {
-            currentStatusText()
+            linkStatusText()
         }
 
+    /**
+     * Feejig: the dashboard drops "Connecting…" and says it waits for a reading, so during the
+     * warm-up it gets the minutes left instead. The sensor card keeps the link's own text.
+     */
     private fun currentStatusText(): String =
         if (newSensorResetShowing()) {
             appString(R.string.sibionics_resetting_transmitter, "Resetting transmitter…")
         } else {
-            linkStatusText()
+            val warmup = if (SibionicsLinkPolicy.showsWarmup(currentLinkView(), paused = uiPaused || stop)) {
+                warmupStatus()
+            } else {
+                null
+            }
+            warmup ?: linkStatusText()
         }
 
     private fun linkStatusText(): String = when (currentLinkView()) {
@@ -3249,6 +3258,25 @@ class SibionicsBleManager(
         ) ?: return null
         return Applic.app?.getString(R.string.anytime_status_warming_up_remaining, minutes)
     }
+
+    override fun warmupStartMs(nowMs: Long): Long {
+        val startMs = startTimeMs
+        val minutes = SibionicsSessionPolicy.warmupRemainingMinutes(
+            startMs = startMs,
+            nowMs = nowMs,
+            latestIndex = lastLiveIndexSeen,
+            warmupMinutes = variant.warmupMinutes,
+        )
+        return if (minutes != null) startMs else 0L
+    }
+
+    /** From the saved session start and cursor, so it is known before the first sample after a restart. */
+    override fun lastWarmupSampleMs(): Long = SibionicsSessionPolicy.lastWarmupSampleMs(
+        startMs = startTimeMs,
+        nextIndex = if (algorithmRehydrating) maxOf(lastIndex, rehydrationTargetIndex) else lastIndex,
+        warmupMinutes = variant.warmupMinutes,
+        nowMs = System.currentTimeMillis(),
+    )
 
     /** Feejig: readings use the standard sensitivity because the probe's box was never scanned. */
     private fun probeScanNeeded(): Boolean {

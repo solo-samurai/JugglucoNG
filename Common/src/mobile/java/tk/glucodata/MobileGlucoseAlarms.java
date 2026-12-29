@@ -23,6 +23,8 @@ package tk.glucodata;
 
 import android.app.Application;
 
+import tk.glucodata.drivers.ManagedSensorWarmup;
+
 import static tk.glucodata.Log.doLog;
 import static tk.glucodata.Natives.hasalarmloss;
 
@@ -64,6 +66,7 @@ public    void handlealarm() {
 
     long nexttime=tryagain;
         if(haslossalarm) {
+            wastime = ManagedSensorWarmup.lastHeardMs(wastime);
             final long afterwait = waitmmsec() + wastime;
             if(afterwait > nu) {
                 if(doLog) {Log.i(LOG_ID, "handlealarm notify");};;

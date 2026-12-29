@@ -12,6 +12,7 @@ import tk.glucodata.Log
 import tk.glucodata.Notify
 import tk.glucodata.R
 import tk.glucodata.SuperGattCallback
+import tk.glucodata.drivers.ManagedSensorWarmup
 
 data class AlertRuntimeEvaluation(
     val standardGlucoseAlertHandled: Boolean = false,
@@ -242,7 +243,9 @@ object AlertRuntimeManager {
         bootstrapLastReadingLocked()
         syncCurrentReadingLocked()
 
-        val glucoseAlertsBlocked = calibrationReadingBarrier.blocks(lastReadingTimeMs)
+        val valueFromBeforeWarmup = lastValueIsFromBeforeWarmupLocked(nowMs)
+        if (valueFromBeforeWarmup) endGlucoseAlertsForWarmupLocked()
+        val glucoseAlertsBlocked = valueFromBeforeWarmup || calibrationReadingBarrier.blocks(lastReadingTimeMs)
         if (!glucoseAlertsBlocked && currentGlucoseValueLocked() != null) {
             sameDirectionSuppression.observeTrend(
                 readingTimeMs = lastDisplaySnapshot?.timeMillis ?: 0L,
@@ -263,6 +266,24 @@ object AlertRuntimeManager {
         evaluateSensorExpiryLocked(nowMs)
         SensorHandoverRuntime.evaluate(nowMs)
         return standardAlertEvaluation
+    }
+
+    /**
+     * The main sensor is warming up and the last value was taken before it started: it says
+     * nothing about glucose now. A fresh value, from another sensor still worn, is not affected.
+     */
+    private fun lastValueIsFromBeforeWarmupLocked(nowMs: Long): Boolean {
+        val valueTimeMs = lastDisplaySnapshot?.timeMillis ?: return false
+        if (nowMs - valueTimeMs <= Notify.glucosetimeout) return false
+        return valueTimeMs < ManagedSensorWarmup.mainSensorStartMs(nowMs)
+    }
+
+    private fun endGlucoseAlertsForWarmupLocked() {
+        standardEpisodes.update(emptySet()).cleared.forEach { clearRuntimeAlert(it, "sensor-warming-up") }
+        if (persistentHighStartedAtMs != 0L) {
+            persistentHighStartedAtMs = 0L
+            clearRuntimeAlert(AlertType.PERSISTENT_HIGH, "sensor-warming-up")
+        }
     }
 
     private fun syncCurrentReadingLocked() {
@@ -688,7 +709,7 @@ object AlertRuntimeManager {
             return
         }
 
-        val missed = nowMs - lastReadingTimeMs >= durationMs
+        val missed = nowMs - ManagedSensorWarmup.lastHeardMs(lastReadingTimeMs) >= durationMs
         if (!missed) {
             clearRuntimeAlert(type, "new-reading-arrived")
             return

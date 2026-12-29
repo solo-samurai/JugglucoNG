@@ -198,6 +198,26 @@ class SibionicsProbeSetupTest {
     }
 
     @Test
+    fun theMinutesLeftStayUpWhileTheLinkComesAndGoes() {
+        val driver = start(add(newProbe, newSensor = true))
+        org.robolectric.Shadows.shadowOf(android.bluetooth.BluetoothAdapter.getDefaultAdapter()).setEnabled(true)
+        SibionicsRegistry.clearNewSensorReset(app, driver.SerialNumber)
+        page(driver, startMs = now() - 58 * MINUTE, indices = 1..58)
+        for (phase in SibionicsLinkPhase.entries - SibionicsLinkPhase.ERROR) {
+            field("phase").set(driver, phase)
+            assertEquals("$phase", "Warming up • 2 min left", driver.getDetailedBleStatus())
+        }
+        field("phase").set(driver, SibionicsLinkPhase.CONNECTING)
+        assertEquals("the sensor's own card still says what the link is doing",
+            app.getString(tk.glucodata.R.string.connecting), driver.getManagedUiSnapshot().subtitleStatus)
+        field("phase").set(driver, SibionicsLinkPhase.ERROR)
+        assertFalse(driver.getDetailedBleStatus().startsWith("Warming up"))
+        driver.softDisconnect()
+        assertEquals("disconnected by the user",
+            app.getString(tk.glucodata.R.string.status_disconnected), driver.getDetailedBleStatus())
+    }
+
+    @Test
     fun readingsStartAtMinuteSixty() {
         val driver = start(add(newProbe, newSensor = true))
         val startMs = now() - 60 * MINUTE

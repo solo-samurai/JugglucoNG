@@ -221,6 +221,23 @@ internal object SibionicsLinkPolicy {
         }
     }
 
+    /**
+     * Whether the minutes of warm-up left may stand in for the link's text. The sensor warms up
+     * whether or not the link is there, so connecting and catching up do not hide them; a link
+     * that failed or was switched off is said instead.
+     */
+    fun showsWarmup(view: SibionicsLinkView, paused: Boolean): Boolean = when (view) {
+        SibionicsLinkView.BLUETOOTH_OFF, SibionicsLinkView.FAILED -> false
+        // Also the moment between two attempts, which is not the user's doing.
+        SibionicsLinkView.DISCONNECTED -> !paused
+        SibionicsLinkView.CONNECTING,
+        SibionicsLinkView.PHASE_STEP,
+        SibionicsLinkView.WAITING_FOR_DATA,
+        SibionicsLinkView.HISTORY,
+        SibionicsLinkView.CONNECTED,
+        -> true
+    }
+
     /** Notices that a successful connection answers; the rest wait for a live reading. */
     fun isTransportNotice(notice: SibionicsLinkNotice): Boolean =
         notice == SibionicsLinkNotice.LINK_STATUS || notice == SibionicsLinkNotice.NOT_FOUND

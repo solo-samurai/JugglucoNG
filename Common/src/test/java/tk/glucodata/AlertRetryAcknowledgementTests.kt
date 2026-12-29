@@ -456,6 +456,7 @@ class AlertRetryAcknowledgementTests {
                         static void stoplossalarm() { onenot.soundingKind = -1; }
                         static void refreshAfterDisplaySourcesChanged() {}
                     }
+                    static class ManagedSensorWarmup { static long lastHeardMs(long lastReading) { return lastReading; } }
                     static class SensorBluetooth { static void reconnectall() {} static void ensureCurrentSensorSelection() {} }
                     static class SensorIdentity {
                         static boolean hasMainSensor() { return true; }
