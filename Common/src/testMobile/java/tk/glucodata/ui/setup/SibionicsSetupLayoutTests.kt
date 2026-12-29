@@ -47,6 +47,10 @@ import tk.glucodata.ui.theme.AppTypography
 class SibionicsSetupLayoutTests {
     @get:Rule val compose = createComposeRule()
 
+    /** Feejig's setup skips the list for now; its layout is still checked with these types. */
+    private val listed =
+        listOf(SibionicsType.EU, SibionicsType.HEMATONIX, SibionicsType.CHINESE, SibionicsType.SIBIONICS2)
+
     @Before
     fun setUpReadinessDependencies() {
         Applic.app = RuntimeEnvironment.getApplication() as Applic
@@ -63,7 +67,7 @@ class SibionicsSetupLayoutTests {
         compose.onNodeWithText("Choose sensor variant").assertDoesNotExist()
         compose.onNodeWithText(string(R.string.continue_action)).assertDoesNotExist()
         // All visible Sibionics variants fit cleanly in one segmented group without scrolling at 704dp.
-        for (type in SibionicsType.entries.filter { it.setupVisible }) {
+        for (type in listed) {
             row(type).assertFullyVisible()
         }
 
@@ -76,7 +80,7 @@ class SibionicsSetupLayoutTests {
 
         compose.runOnIdle { height.intValue = 792 }
 
-        for (type in SibionicsType.entries.filter { it.setupVisible }) {
+        for (type in listed) {
             row(type).assertFullyVisible()
         }
         val (heightAfter, leftAfter, rightAfter) = euMetrics()
@@ -96,7 +100,7 @@ class SibionicsSetupLayoutTests {
         dismissReadiness()
 
         compose.onNodeWithText(string(R.string.continue_action)).assertDoesNotExist()
-        for (type in SibionicsType.entries.filter { it.setupVisible }) {
+        for (type in listed) {
             row(type).performScrollTo().assertFullyVisible()
         }
         capture("portrait-dark-large-text")
@@ -107,7 +111,7 @@ class SibionicsSetupLayoutTests {
         showPicker(width = 408, height = { 704 }, fontScale = 1f, dark = true)
         dismissReadiness()
 
-        for (type in SibionicsType.entries.filter { it.setupVisible }) {
+        for (type in listed) {
             row(type).assertFullyVisible()
         }
         capture("portrait-dark")
@@ -156,6 +160,7 @@ class SibionicsSetupLayoutTests {
                     ) {
                         SelectTypeStep(
                             compact = compact,
+                            visibleTypes = listed,
                             onNavigateToReadiness = {},
                             onTypeSelected = onTypeSelected,
                         )

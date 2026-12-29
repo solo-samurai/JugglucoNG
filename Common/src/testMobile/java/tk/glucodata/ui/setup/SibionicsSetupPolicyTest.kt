@@ -99,11 +99,9 @@ class SibionicsSetupPolicyTest {
     }
 
     @Test
-    fun `feejig offers only its own four types`() {
-        assertEquals(
-            listOf(SibionicsType.EU, SibionicsType.HEMATONIX, SibionicsType.CHINESE, SibionicsType.SIBIONICS2),
-            SibionicsType.entries.filter { it.setupVisible },
-        )
+    fun `feejig offers only the type with a separate transmitter`() {
+        assertEquals(listOf(SibionicsType.SIBIONICS2), SibionicsType.entries.filter { it.setupVisible })
+        assertEquals(SibionicsType.SIBIONICS2, onlySibionicsSetupType())
     }
 
     @Test

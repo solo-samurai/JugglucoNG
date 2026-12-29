@@ -149,6 +149,18 @@ public class PhotoScan {
     }
 
     private static void selectType(String name, long sensorptr, MainActivity act) {
+        final var onlyType = tk.glucodata.ui.setup.SibionicsSetupWizardKt.onlySibionicsSetupType();
+        if (onlyType != null) {
+            // One type to offer, so no list: go on as if it had been picked there. Posted, since
+            // the list's answer also came after the scan had finished adding the sensor.
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                Natives.setSensorptrSiSubtype(sensorptr, onlyType.getSubtype());
+                if (onlyType.getSubtype() == 3) {
+                    asktransmitter(act, name, sensorptr);
+                }
+            });
+            return;
+        }
         int subtype = Natives.getSensorptrSiSubtype(sensorptr);
 
         var group = new RadioGroup(act);

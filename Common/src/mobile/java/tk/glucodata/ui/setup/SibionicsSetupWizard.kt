@@ -70,12 +70,13 @@ enum class SibionicsType(
     val codeSetup: Boolean = true,
     private val managedVariant: SibionicsConstants.Variant? = null,
 ) {
-    EU(R.string.eusibionics, 0),
-    HEMATONIX(R.string.hematonix, 1),
-    CHINESE(R.string.chsibionics, 2),
+    // Feejig supports only the sensor with a separate transmitter for now, so setup offers
+    // Sibionics 2 alone; sensors already added with another type keep working.
+    EU(R.string.eusibionics, 0, setupVisible = false),
+    HEMATONIX(R.string.hematonix, 1, setupVisible = false),
+    CHINESE(R.string.chsibionics, 2, setupVisible = false),
     SIBIONICS2(R.string.sibionics2, 3),
     GS3(R.string.gs3, 4, setupVisible = false),
-    // Feejig does not offer the two Chinese types below in setup; sensors already added keep working.
     GS1PRO_CN(
         R.string.gs1procn,
         subtype = -1,
@@ -93,6 +94,12 @@ enum class SibionicsType(
     internal fun toManagedVariant(): SibionicsConstants.Variant =
         managedVariant ?: SibionicsConstants.Variant.fromLegacySubtype(subtype)
 }
+
+/**
+ * The type setup offers when there is only one, or null when there is a choice to make.
+ * With one, no type list is shown anywhere: setup starts on that type, and Back leaves setup.
+ */
+fun onlySibionicsSetupType(): SibionicsType? = SibionicsType.entries.singleOrNull { it.setupVisible }
 
 /**
  * Sibionics 2 split labels carry the probe identifier in AI (21) (e.g. EU2VCZUQPSHD5Q), not the
@@ -460,19 +467,30 @@ fun SibionicsSetupWizard(
 ) {
     val ui = rememberWizardUiMetrics()
     val context = LocalContext.current
-    var currentStep by remember { mutableStateOf(SibionicsSetupStep.SELECT_TYPE) }
-    var selectedType by remember { mutableStateOf(SibionicsType.EU) }
+    val onlyType = remember { onlySibionicsSetupType() }
+    // Sibionics 2 waits on the empty first step until its question is answered: the camera
+    // behind the question could otherwise add the sensor before the answer.
+    val asksFirst = onlyType == SibionicsType.SIBIONICS2
+    var currentStep by remember {
+        mutableStateOf(
+            if (onlyType == null || asksFirst) SibionicsSetupStep.SELECT_TYPE else SibionicsSetupStep.SCAN_SENSOR
+        )
+    }
+    var selectedType by remember { mutableStateOf(onlyType ?: SibionicsType.EU) }
     var sensorName by remember { mutableStateOf("") }
     // Sibionics 2 only: a yes resets the transmitter on its first link, so a reused
     // transmitter starts a new session instead of sending the old one. Asked here, in
     // setup, because restricted mode hides the sensor card's Reset.
     var newSensor by remember { mutableStateOf(false) }
-    var showNewSensorQuestion by remember { mutableStateOf(false) }
+    var showNewSensorQuestion by remember { mutableStateOf(asksFirst) }
     val scope = rememberCoroutineScope()
 
     if (showNewSensorQuestion) {
         AlertDialog(
-            onDismissRequest = { showNewSensorQuestion = false },
+            onDismissRequest = {
+                showNewSensorQuestion = false
+                if (onlyType != null) onDismiss()
+            },
             title = { Text(stringResource(R.string.sibionics_new_sensor_title)) },
             text = { Text(stringResource(R.string.sibionics_new_sensor_desc)) },
             confirmButton = {
@@ -503,7 +521,8 @@ fun SibionicsSetupWizard(
     val handleBack: () -> Unit = {
         when (currentStep) {
             SibionicsSetupStep.SELECT_TYPE -> handleDismiss()
-            SibionicsSetupStep.SCAN_SENSOR -> currentStep = SibionicsSetupStep.SELECT_TYPE
+            SibionicsSetupStep.SCAN_SENSOR ->
+                if (onlyType != null) handleDismiss() else currentStep = SibionicsSetupStep.SELECT_TYPE
             SibionicsSetupStep.CONNECTING -> handleDismiss()
         }
     }
@@ -535,7 +554,7 @@ fun SibionicsSetupWizard(
             label = "WizardStep"
         ) { step ->
             when (step) {
-                SibionicsSetupStep.SELECT_TYPE -> SelectTypeStep(
+                SibionicsSetupStep.SELECT_TYPE -> if (onlyType == null) SelectTypeStep(
                     compact = ui.compact,
                     pairLead = selectedType == SibionicsType.SIBIONICS2,
                     onNavigateToReadiness = onNavigateToReadiness,
@@ -554,6 +573,8 @@ fun SibionicsSetupWizard(
                     compact = ui.compact,
                     selectedType = selectedType,
                     newSensor = newSensor,
+                    // The type list carries the readiness warning; without the list it goes here.
+                    onNavigateToReadiness = onNavigateToReadiness.takeIf { onlyType != null },
                     onSibionics2Entry = { transmitter, address, probeCode ->
                         val record = SibionicsRegistry.addSibionics2(
                             context = context.applicationContext,
@@ -702,6 +723,8 @@ fun ScanSensorStep(
     newSensor: Boolean = false,
     /** Sibionics 2: transmitter name, its address when seen on Bluetooth, and the probe's code. */
     onSibionics2Entry: (String, String?, String?) -> Unit = { _, _, _ -> },
+    /** Shows the readiness warning above the scanner when set. */
+    onNavigateToReadiness: (() -> Unit)? = null,
 ) {
     val contentPadding = if (compact) 12.dp else 16.dp
     val sectionGap = if (compact) 8.dp else 12.dp
@@ -884,6 +907,9 @@ fun ScanSensorStep(
         verticalArrangement = Arrangement.Top,
         userScrollEnabled = !scannerTouchActive
     ) {
+        if (onNavigateToReadiness != null) item {
+            tk.glucodata.ui.CgmReadinessSetupBanner(onOpenReadiness = onNavigateToReadiness)
+        }
         item {
             Spacer(modifier = Modifier.height(if (compact) 8.dp else 12.dp))
             if (selectedType.codeSetup) InlineQrScannerCard(
@@ -1078,11 +1104,11 @@ fun ScanSensorStep(
 fun SelectTypeStep(
     compact: Boolean,
     pairLead: Boolean = false,
+    visibleTypes: List<SibionicsType> = SibionicsType.entries.filter { it.setupVisible },
     onNavigateToReadiness: () -> Unit,
     onTypeSelected: (SibionicsType) -> Unit,
 ) {
     val horizontalPadding = 16.dp
-    val visibleTypes = remember { SibionicsType.entries.filter { it.setupVisible } }
     var heroShowsSibionics2 by remember(pairLead) { mutableStateOf(pairLead) }
     Column(
         modifier = Modifier
