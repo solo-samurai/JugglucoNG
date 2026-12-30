@@ -76,7 +76,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tk.glucodata.BuildConfig
-import tk.glucodata.DataSmoothing
 import tk.glucodata.GlucoseMeterManager
 import tk.glucodata.Natives
 import tk.glucodata.R
@@ -159,6 +158,7 @@ fun ExpressiveSettingsScreen(
     val unit by viewModel.unit.collectAsStateWithLifecycle()
     val isMmol = tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit)
     val chartSmoothingMinutes by viewModel.chartSmoothingMinutes.collectAsStateWithLifecycle()
+    val dataSmoothingCausal by viewModel.dataSmoothingCausal.collectAsStateWithLifecycle()
     val dataSmoothingTargets by viewModel.dataSmoothingTargets.collectAsStateWithLifecycle()
     val journalEnabled by viewModel.journalEnabled.collectAsStateWithLifecycle()
     val predictiveSimulationEnabled by viewModel.predictiveSimulationEnabled.collectAsStateWithLifecycle()
@@ -351,19 +351,25 @@ fun ExpressiveSettingsScreen(
     val graphSmoothingLabel = if (chartSmoothingMinutes <= 0) {
         stringResource(R.string.settings_smoothing_off_desc)
     } else {
-        val collapseIntervalMinutes = DataSmoothing.collapseIntervalMinutes(chartSmoothingMinutes)
+        val collapseIntervalMinutes = dataSmoothingTargets.intervalMinutes
         buildList {
-            add(stringResource(R.string.minutes_short_format, chartSmoothingMinutes))
             val smoothedScope = dataSmoothingScopeLabel(dataSmoothingTargets)
             val fewerScope = dataSmoothingFewerScopeLabel(dataSmoothingTargets)
-            smoothedScope?.let { add(stringResource(it)) }
+            smoothedScope?.let {
+                add(if (dataSmoothingCausal) stringResource(R.string.data_smoothing_causal_title)
+                    else stringResource(R.string.minutes_short_format, chartSmoothingMinutes))
+                add(stringResource(it))
+            }
             when (fewerScope) {
                 null -> Unit
                 // Fewer readings wherever it is smoothed: the interval says it all.
                 smoothedScope -> add(stringResource(R.string.data_smoothing_collapse_summary_format, collapseIntervalMinutes))
-                else -> add(stringResource(R.string.data_smoothing_fewer_summary_format, stringResource(fewerScope)))
+                else -> {
+                    add(stringResource(R.string.data_smoothing_fewer_summary_format, stringResource(fewerScope)))
+                    add(stringResource(R.string.data_smoothing_collapse_summary_format, collapseIntervalMinutes))
+                }
             }
-        }.joinToString(" · ")
+        }.joinToString(" · ").ifEmpty { stringResource(R.string.settings_smoothing_off_desc) }
     }
     // Names of the apps on this phone that currently receive broadcasts, so the row
     // answers "who gets my glucose?" without opening it.
@@ -452,6 +458,9 @@ fun ExpressiveSettingsScreen(
     }
 
     val settingsListState = rememberLazyListState()
+    val readiness = rememberSettingsReadiness()
+    val readinessSubtitle = readiness.subtitle()
+    val openReadiness = { navController.navigate("settings/cgm-readiness") }
     val settingsCacheWindow = remember {
         LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 1f)
     }
@@ -497,6 +506,7 @@ fun ExpressiveSettingsScreen(
                     themeLabel = themeLabel,
                     languageLabel = currentLangName,
                     alertsSubtitle = alertsSubtitle,
+                    readinessSubtitle = readinessSubtitle,
                     floatingAllowed = floatingOverlayAllowed,
                     lockScreenEnabled = aodServiceEnabled,
                     onTheme = { showThemeDialog = true },
@@ -522,6 +532,8 @@ fun ExpressiveSettingsScreen(
             }
             return@LazyColumn
         }
+
+        readinessShortcut(readiness, onOpen = openReadiness)
 
         // === GENERAL === (no label)
         item(key = "general_theme", contentType = "settings_row") {
@@ -993,12 +1005,12 @@ fun ExpressiveSettingsScreen(
         item(key = "advanced_cgm_readiness", contentType = "settings_row") {
             SettingsItem(
                 title = stringResource(R.string.cgm_readiness_title),
-                subtitle = stringResource(R.string.cgm_readiness_settings_desc),
+                subtitle = readinessSubtitle,
                 icon = Symbols.SecurityFilled,
                 iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                 position = CardPosition.MIDDLE,
                 modifier = rowGapModifier,
-                onClick = { navController.navigate("settings/cgm-readiness") }
+                onClick = openReadiness
             )
         }
         item(key = "advanced_sensor_connection", contentType = "settings_row") {

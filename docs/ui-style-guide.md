@@ -12,9 +12,9 @@ records a deliberate choice; where the code and this guide disagree, fix one of 
 
 ## 1. Principles
 
-1. **One left edge per thought.** Text that reads as one block starts at one x. A settings
-   row's text starts 68dp from the card edge (16 padding + 40 icon tile + 12 gap); anything
-   that sits beside settings rows uses the same inset.
+1. **One left edge per thought.** Align text within each group. With 16dp padding and a
+   12dp gap, text starts 68dp from the edge in settings rows with a 40dp icon tile and
+   52dp in list rows and headings with a 24dp icon slot.
 2. **Everything on the grid.** Spacing is a multiple of 4dp. Radii come from the shape scale.
    An odd number is a bug unless a comment says why it is an optical correction.
 3. **One component per job.** If two screens need the same thing, they use the same
@@ -161,8 +161,9 @@ Reach for these before building a surface by hand.
 | The label and value over a slider | `SliderHeader` + `SliderHeaderStyle`; `SettingsSlider` in a `SettingsControlsCard`; see Sliders | `components/SliderHeader.kt` |
 | A destructive row | `DangerItem` | same |
 | A thing the app is connected to (Clone link, meter) | `DeviceCard` + `DevicePauseButton`; see Device cards | `components/DeviceCard.kt` |
-| Group label | `SectionLabel` (24 above, 8 below) | same |
-| Leading icon of a row/card | `IconTile` | `components/IconTile.kt` |
+| Plain settings group | `SectionLabel` (24 above, 8 below) | `components/SettingsComponents.kt` |
+| Category or status with a meaningful symbol | `IconSectionHeader`, see [Section headings](#section-headings) | `components/SettingsComponents.kt` |
+| Leading tile of a settings row or card | `IconTile` | `components/IconTile.kt` |
 | A sensor family, shown as itself | `SensorArtTile` in a list, `SensorWizardHero` at the top of every wizard's main step; see Sensor art and wizard heroes | `components/SensorArt.kt`, `components/SensorHeroDrawings.kt`, `components/SensorArtTile.kt` |
 | 2–5 exclusive choices | `ConnectedButtonGroup` (material3 `ToggleButton`s, connected shapes) | `util/ConnectedButtonGroup.kt` |
 | Two buttons as one control | `ConnectedButtonShapes` | `components/ConnectedButtonShapes.kt` |
@@ -182,6 +183,24 @@ Waiting: `LoadingIndicator` for a few seconds with nothing to count (a network c
 loading). Work that can run longer or knows its progress keeps a progress indicator. A spinner
 inside a button stays a small `CircularProgressIndicator`; the loading indicator's shapes don't
 read at 18dp.
+
+### Section headings
+
+Use `SectionLabel` for ordinary settings groups. When a symbol helps distinguish peer
+groups, use Glucy's [`IconSectionHeader`](../Common/src/mobile/java/tk/glucodata/ui/components/SettingsComponents.kt)
+throughout that set. Alerts uses trend arrows for High and Low. System check pairs each
+status with a word such as Critical or Ready so the result is clear without colour.
+
+- Place the heading on the page background above the group. Only the rows belong in
+  the segmented stack, with 2dp between them.
+- The component owns the 20dp symbol in a 24dp slot, the `titleMedium` label, 8dp
+  vertical padding and heading semantics. Keep the heading non-interactive. Pass
+  `searchAnchor` when settings search targets the group.
+- Use the default primary colour for categories and a readable semantic colour for
+  statuses. In System check, the heading, row icons and containers carry status.
+  Reserve `bodyLargeEmphasized` and `onErrorContainer` for Critical row titles.
+  All other rows use the regular Material 3 `SegmentedListItem` title and `onSurface`.
+  Check text contrast against the actual container in both cases.
 
 ### Pushed screens
 

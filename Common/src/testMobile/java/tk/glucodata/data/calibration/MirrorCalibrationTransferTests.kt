@@ -93,6 +93,59 @@ class MirrorCalibrationTransferTests {
     }
 
     @Test
+    fun wearCloneUsesStableStoredPointUnitsAcrossDisplayUnitChanges() = runBlocking {
+        fun wearProfile() = requireNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        fun selectUnit(unit: Int) {
+            Applic.unit = unit
+            MirrorCalibrationTransferNatives.savedUnit = unit
+        }
+        val empty = wearProfile()
+        selectUnit(1)
+        assertEquals(empty, wearProfile())
+        selectUnit(0)
+        assertEquals(empty, wearProfile())
+        val dao = CalibrationDatabase.getInstance(Applic.app).calibrationDao()
+        dao.insert(CalibrationEntity(timestamp = 1_000L, sensorId = sensor,
+            sensorValue = 101.234f, sensorValueRaw = 98.76f, userValue = 112.345f, valueUnit = 0))
+        dao.insert(CalibrationEntity(timestamp = 121_000L, sensorId = sensor,
+            sensorValue = 5.1234f, sensorValueRaw = 5.4321f, userValue = 6.3456f, valueUnit = 1))
+        CalibrationManager.loadCalibrations()
+        val mixed = wearProfile()
+        assertEquals("mg/dL", JSONObject(mixed).getString("units"))
+        assertEquals(2, JSONObject(mixed).getJSONArray("calibrations").length())
+        val actualRows = dao.getAllSync()
+        val exportedRows = JSONObject(mixed).getJSONArray("calibrations")
+        actualRows.forEach { stored ->
+            val converted = stored.inUnit(0)
+            val row = (0 until exportedRows.length()).map(exportedRows::getJSONObject)
+                .single { it.getLong("timestamp") == stored.timestamp }
+            assertEquals(converted.sensorValue.toDouble(), row.getDouble("sensorValue"), 0.0)
+            assertEquals(converted.sensorValueRaw.toDouble(), row.getDouble("sensorValueRaw"), 0.0)
+            assertEquals(converted.userValue.toDouble(), row.getDouble("userValue"), 0.0)
+        }
+        repeat(2) {
+            selectUnit(1)
+            assertEquals("mmol/L", JSONObject(exported(sensor)).getString("units"))
+            assertEquals(mixed, wearProfile())
+            selectUnit(0)
+            assertEquals(mixed, wearProfile())
+            assertEquals(actualRows, dao.getAllSync())
+        }
+        // Background cold load while displaying the opposite unit must
+        // reproduce the same profile from Room, not any old display cache.
+        selectUnit(1)
+        CalibrationManager.resetLoadedStateForTests(keepBoundaries = false)
+        assertEquals(mixed, wearProfile())
+        // The immediate session boundary also applies to the canonical rows,
+        // before the asynchronously persisted archive actually moves them.
+        CalibrationManager.declareSessionBoundary(sensor, "archived-WCS-test", 2_000L)
+        val active = JSONObject(wearProfile()).getJSONArray("calibrations")
+        assertEquals(1, active.length())
+        assertEquals(121_000L, active.getJSONObject(0).getLong("timestamp"))
+        assertEquals(actualRows, dao.getAllSync())
+    }
+
+    @Test
     fun deletingLastPointStillOffersAnEmptyNewerProfileAfterReload() = runBlocking {
         CalibrationManager.addCalibration(1_000L, 6f, 5f, 7f, sensorId = sensor)
         val oldProfile = JSONObject(requireNotNull(CalibrationProfileAccess.exportProfileForSensorAsJson(sensor)))
@@ -125,6 +178,37 @@ class MirrorCalibrationTransferTests {
         // restoreAll is a user edit; remove its revision to model journal reconciliation.
         Applic.app.getSharedPreferences("calibration_prefs", Context.MODE_PRIVATE).edit().clear().commit()
         assertTrue(CalibrationProfileAccess.mirrorProfileSensorIds().isEmpty())
+    }
+
+    @Test
+    fun wearCloneRequiresEveryAppliedCalibrationToBeRepresentedByTheManualProfile() = runBlocking {
+        val dao = CalibrationDatabase.getInstance(Applic.app).calibrationDao()
+        dao.insert(CalibrationEntity(
+            timestamp = 1_000L, sensorId = sensor, sensorValue = 100f, sensorValueRaw = 90f,
+            userValue = 110f, journalEntryId = 42L,
+        ))
+        CalibrationManager.loadCalibrations()
+        assertNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        assertEquals(0, JSONObject(exported(sensor)).getJSONArray("calibrations").length())
+        assertNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson("another-sensor"))
+        CalibrationManager.setEnabledForMode(false, false, sensor)
+        // Journal points count in both lanes, regardless of which one was first shown.
+        assertNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        CalibrationManager.setEnabledForMode(true, false, sensor)
+        assertNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        CalibrationManager.setEnabledForMode(false, true, sensor)
+        CalibrationManager.setEnabledForMode(true, true, sensor)
+        val journal = dao.getAllSync().single()
+        dao.update(journal.copy(isEnabled = false))
+        CalibrationManager.loadCalibrations()
+        CalibrationManager.setLockPastHistory(true)
+        CalibrationManager.setKeepDisabledHistory(true)
+        // Retained disabled points don't affect a lane with no active points.
+        assertNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        CalibrationManager.addCalibration(121_000L, 100f, 90f, 120f, sensorId = sensor)
+        assertNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
+        CalibrationManager.setKeepDisabledHistory(false)
+        assertNotNull(CalibrationProfileAccess.exportWearCloneProfileForSensorAsJson(sensor))
     }
 
     @Test

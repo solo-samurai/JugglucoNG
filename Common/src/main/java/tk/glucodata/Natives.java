@@ -200,6 +200,11 @@ public class Natives {
         public static native long getSensorEndTime(long dataptr, boolean official);
 
         public static native long[] getSensorUiSnapshot(String sensorname);
+        public static native long[] getSensorUiSnapshotFromDataPtr(long dataptr);
+        /** Stores source presentation dates only; never changes the native grid. */
+        public static native boolean setManagedPresentationLifecycle(String exactNativeName, int familyCode,
+                        long startMs, long officialEndMs, long expectedEndMs);
+        public static native void clearManagedPresentationLifecycle(String exactNativeName);
         /** Native history grid in seconds, or zero for an uninitialized grid. */
         public static native long getWearStreamOrigin(String sensorname);
         public static native int wearNativeSetupKind(String sensorname);
@@ -808,6 +813,7 @@ public class Natives {
          * while local or unclassified driver history and repairs only fill gaps.
          * The provenance check and import are atomic with local writes. */
         public static native int importWearGlucoseStreamBatchWithRawTemp(long[] times, float[] glucoses, float[] raws, float[] temperatures, String sensorId, boolean localOwner, long sourceOrigin, boolean repairOnly);
+        public static native long importWearCompanionLiveTail(long[] times, float[] glucoses, float[] raws, float[] temperatures, String sensorId, long sourceOrigin);
 
         /** Stores an upstream final primary with persisted per-reading provenance. */
         public static native int addResolvedGlucoseStreamBatchWithRawTemp(long[] times, float[] glucoses, float[] raws, float[] temperatures, String sensorId);
@@ -1175,6 +1181,7 @@ public class Natives {
 
         public static native String mirrorStatus(int allindex);
         public static native int getCloneConnectionTransport(String connectionIdentity);
+        public static native boolean isWearCloneReceiverConnection(String connectionIdentity);
         public static native String getCloneRendezvousHost(int allindex);
         public static native int getCloneRendezvousPort(int allindex);
         public static native int getCloneRendezvousCertificateVerification(int allindex);
@@ -1486,6 +1493,15 @@ public class Natives {
         public static native int makeICESender();
 
         public static native int makeICEReceiver();
+
+        // Watch-local authenticated ordinary Clone sender management, by stable identity.
+        public static native void wakeWearCloneSources();
+
+        public static native String wearCloneSourceList();
+        public static native String wearCloneSourceAdd(boolean hybrid);
+        public static native String wearCloneSourceQr(String id);
+        public static native boolean wearCloneSourceRemove(String id);
+        public static native boolean wearCloneSourceSetEnabled(String id, boolean enabled);
 
         public static native void setGoogleScan(boolean val);
 

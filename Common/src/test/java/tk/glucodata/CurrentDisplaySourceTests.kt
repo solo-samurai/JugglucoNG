@@ -250,7 +250,7 @@ class CurrentDisplaySourceTests {
             smoothAllData = true,
             smoothingMinutes = 10,
             collapseChunks = false
-        )
+        ).processed
 
         assertEquals(15L * minute, processed.last().timestamp)
         assertEquals(130f, processed.last().value, 0.001f)
@@ -291,7 +291,7 @@ class CurrentDisplaySourceTests {
             smoothAllData = false,
             smoothingMinutes = 0,
             collapseChunks = false
-        )
+        ).processed
 
         assertEquals(10L * minute, processed.last().timestamp)
         // Candidate carries auto only; rawValue remains 0/missing so the snapshot
@@ -430,7 +430,7 @@ class CurrentDisplaySourceTests {
             smoothAllData = false,
             smoothingMinutes = 0,
             collapseChunks = false
-        )
+        ).processed
 
         assertEquals(101f, processed.last().value, 0.001f)
         assertEquals(82f, processed.last().rawValue, 0.001f)
@@ -461,7 +461,7 @@ class CurrentDisplaySourceTests {
             smoothAllData = false,
             smoothingMinutes = 0,
             collapseChunks = false
-        )
+        ).processed
 
         assertEquals(liveTimestamp, processed.last().timestamp)
         assertEquals(4.7f, processed.last().value, 0.001f)
@@ -613,6 +613,34 @@ class CurrentDisplaySourceTests {
     )
 
     @Test
+    fun chartFiltersMeasuredTailOnceWhetherAlreadyStoredOrOnlyLive() {
+        val time = 1_790_331_424_000L
+        val live = incoming(LiveReadingLanes.stock(160f, 145f), time)
+        val polls = (15 downTo 0).flatMap {
+            listOf(time / 1000 - it * 60L, if (it == 0) 1600L else 1000L, if (it == 0) 1450L else 950L)
+        }.toLongArray()
+        val measured = NotificationHistorySource.nativePoints(polls, false, SENSOR, wear = false)
+        val history = measured.dropLast(1)
+        for (points in listOf(history, measured)) {
+            val current = requireNotNull(CurrentDisplaySource.resolveSnapshot(
+                live, points, history.first().timestamp, 2, false,
+                CurrentDisplaySource.SmoothingMode(true, 3, false, causal = true),
+                SENSOR, preferIncomingSample = true, nowMillis = time
+            ))
+            assertTrue(current.autoValue < 120f)
+            val chart = DisplayTrendSource.augmentChartHistory(points, current, SENSOR, 0)
+            assertEquals(measured.size, chart.size)
+            assertEquals(160f, chart.last().value, 0f)
+            assertEquals(145f, chart.last().rawValue, 0f)
+            val tail = NotificationChartModelSource.smoothPoints(chart, 3, 0, true, false).last()
+            assertEquals(current.autoValue, tail.value, 0.001f)
+            assertEquals(current.rawValue, tail.rawValue, 0.001f)
+            assertEquals(current.autoValue, DisplayTrendSource.augmentHistory(points, current, SENSOR, 0).last().value, 0f)
+            assertEquals(points, DisplayTrendSource.augmentChartHistory(points, current, "other", 0))
+        }
+    }
+
+    @Test
     fun prepareRecentPointsForCurrent_causalModeDoesNotJumpToALoneLiveSpike() {
         val minute = 60_000L
         val recentPoints = (0 until 19).map { GlucosePoint(it * minute, 100f, 100f) }
@@ -637,7 +665,7 @@ class CurrentDisplaySourceTests {
             collapseChunks = false,
             causal = true,
             mgdlPerUnit = 1f
-        )
+        ).processed
         assertEquals(20L * minute, processed.last().timestamp)
         assertTrue(processed.last().value < 110f)
     }

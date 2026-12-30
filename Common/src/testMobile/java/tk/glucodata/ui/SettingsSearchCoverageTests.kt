@@ -40,7 +40,7 @@ class SettingsSearchCoverageTests {
             "the screen's on/off card: searching its name finds the screen, which opens on it",
             "active", "debug_record_title", "dexcom_share_active", "enable_overlay", "enable_overlay_service",
             "insulin_pens_enable_title", "libreview_active", "clone_network_title", "mq_sync_title",
-            "mq_follower_title", "clarity_send_enabled",
+            "mq_follower_title", "clarity_send_enabled", "wear_alarms_independent_title",
         )
         because(
             "a status line or a list entry, not a setting",
@@ -97,9 +97,13 @@ class SettingsSearchCoverageTests {
             "voice_bt_car_mode_title",
         )
         because(
+            "bulk sound and vibration switches on Watch alarms, which is indexed with those keywords",
+            "soundname", "vibrationname",
+        )
+        because(
             "on a sensor's card or in a setup wizard, outside Settings",
             "calibration", "sibionics_uncertainty_ribbon", "aidex_key_management_title", "libre_setup_step_libreview",
-            "ottai_account_title", "ottai_saved_sensors_title",
+            "libre2_global_nfc", "ottai_account_title", "ottai_saved_sensors_title",
         )
     }
 

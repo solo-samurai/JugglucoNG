@@ -40,6 +40,7 @@ class JournalCalibrationPolicyTests {
         sensorId: String = sensor,
         createNewPoints: Boolean = true,
         historyAvailable: Boolean = true,
+        isAtFloor: (JournalCalibrationPolicy.SensorLanes) -> Boolean = { false },
     ) = JournalCalibrationPolicy.plan(
         entries = entries,
         history = history,
@@ -55,6 +56,7 @@ class JournalCalibrationPolicyTests {
         linkedEntries = linkedEntries,
         createNewPoints = createNewPoints,
         historyAvailable = historyAvailable,
+        isAtFloor = isAtFloor,
     )
 
 
@@ -103,6 +105,30 @@ class JournalCalibrationPolicyTests {
         assertEquals(96f, point.sensorValueRaw, 0.001f)
         assertEquals(120f, point.userValue, 0.001f)
         assertEquals(1L, point.journalEntryId)
+    }
+
+    @Test
+    fun aReadingAtTheSensorsFloorIsNeverPaired() {
+        val floorAt = minutesAgo(60)
+        val history = history().map { if (it.timestamp == floorAt) it.copy(autoValue = 31f) else it }
+        val atFloor = { lanes: JournalCalibrationPolicy.SensorLanes -> lanes.autoValue <= 31f }
+        val good = entry(id = 1L, timestamp = minutesAgo(10), mgdl = 120f)
+        val point = plan(listOf(good), history = history, isAtFloor = atFloor).inserts.single().copy(id = 7)
+
+        // The entry is corrected to the time of the floored reading.
+        val moved = plan(listOf(good.copy(timestamp = floorAt)), listOf(point), history, isAtFloor = atFloor)
+        assertTrue(moved.updates.isEmpty())
+        assertEquals(listOf(7), moved.deleteIds)
+
+        // The same for one too old to be in the checked period.
+        val old = plan(
+            emptyList(), listOf(point), history, isAtFloor = atFloor, checkedSinceMillis = minutesAgo(5),
+            linkedEntries = listOf(good.copy(timestamp = floorAt)),
+        )
+        assertTrue(old.updates.isEmpty())
+        assertEquals(listOf(7), old.deleteIds)
+
+        assertTrue(plan(listOf(good.copy(timestamp = floorAt)), history = history, isAtFloor = atFloor).isEmpty)
     }
 
     @Test

@@ -7,7 +7,7 @@ import org.junit.Test
 import java.util.Calendar
 
 class CloneIceReportTests {
-    private val connected = """<h1>ICE Connection 0: Hybrid Clone</h1><p><b>ICElabel</b>: "x" <b>Side</b>=0<br><b>Send to</b>: Amounts Scans Stream  <b>Running</b>=true <b>Locked</b>=true  <br><b>Receive from</b>: false    3046 wait for commands: true    <b>interpret</b>: false </p><p><b>Phase</b>: Same Connection<br><b>Local:</b> 192.168.1.162:58273 Host<br><b>Remote:</b> 192.168.1.117:48277 Host<br><b>ICE State:</b> completed<br>Connected<br>Wed Nov  8 03:54:36 2026
+    private val connected = """<h1>ICE Connection 0: Hybrid Clone</h1><p><b>ICElabel</b>: "x" <b>Side</b>=0<br><b>Send to</b>: Amounts Scans Stream  <b>Running</b>=true <b>Locked</b>=true  <br><b>Receive from</b>: false    3046 wait for commands: true    <b>interpret</b>: false </p><p><b>Phase</b>: Same Connection<br><b>Local:</b> 192.168.1.162:58273 Host<br><b>Remote:</b> 192.168.1.117:48277 Host<br><b>ICE State:</b> completed<br>Connected<br>Sun Nov  8 03:54:36 2026
 """
 
     @Test
@@ -23,6 +23,16 @@ class CloneIceReportTests {
         assertEquals(8, at.get(Calendar.DAY_OF_MONTH))
         assertEquals(3, at.get(Calendar.HOUR_OF_DAY))
         assertEquals(54, at.get(Calendar.MINUTE))
+    }
+
+    @Test
+    fun unknownConnectionTimeDoesNotHideTheConnection() {
+        for (invalid in listOf("Thu Jan  1 06:03:00 1970", "Fri Feb 30 03:54:36 2024")) {
+            val report = CloneIceReport.parse(connected.replace("Sun Nov  8 03:54:36 2026", invalid))
+            assertNull(invalid, report.connectedAtMs)
+            assertEquals("completed", report.state)
+            assertEquals("192.168.1.117", report.remote)
+        }
     }
 
     @Test

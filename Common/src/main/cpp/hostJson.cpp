@@ -20,7 +20,6 @@
 /*      Fri Jun 20 17:38:03 CEST 2025 */
 
 #include "config.h"
-#if !defined(WEAROS)
 #include "datbackup.hpp"
 #ifdef JUGGLUCO_APP
 #include "net/ICE/ICEConfig.hpp"
@@ -280,6 +279,24 @@ int makeICEBackupReceiver() {
                                label, side, true);
 }
 
+#ifdef WEAROS
+int makeWearCloneBackupSender(const char *label, bool hybrid) {
+  constexpr int passlen = 16;
+  char passstr[passlen];
+  makepass(passstr, passlen);
+  if (hybrid) {
+    char iceLabel[33];
+    makepass(iceLabel, 32);
+    iceLabel[32] = 0;
+    return backup->changeICEhost(iceLabel, -1, false, true, true, false,
+                                 std::string_view(passstr, passlen), 0,
+                                 label, false, true);
+  }
+  return backup->changehost(
+      -1, nullptr, nullptr, 0, true, std::string_view(), false, true, true,
+      false, false, false, std::string_view(passstr, passlen), 0,
+      true, label, false, true, false);
+}
 #endif
 
 #include "net/makerandom.hpp"

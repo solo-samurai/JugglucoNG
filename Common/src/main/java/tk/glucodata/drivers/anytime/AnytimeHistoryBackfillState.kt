@@ -208,6 +208,18 @@ internal class AnytimeHistoryRoomImportBuffer {
         seenPriorities.clear()
     }
 
+    /** Lets a better value for these ids through, although one of the same kind was imported. */
+    @Synchronized
+    fun forget(glucoseIds: Collection<Int>) {
+        glucoseIds.forEach {
+            pending.remove(it)
+            seenPriorities.remove(it)
+        }
+    }
+
+    @Synchronized
+    fun pendingIds(): Set<Int> = pending.keys.toSet()
+
     @Synchronized
     fun drain(): List<AnytimePendingHistoryRoomImport> {
         if (pending.isEmpty()) return emptyList()

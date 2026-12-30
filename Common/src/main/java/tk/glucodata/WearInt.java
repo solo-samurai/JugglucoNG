@@ -29,9 +29,9 @@ import android.os.Bundle;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static tk.glucodata.Natives.getxDripTrendName;
 import static tk.glucodata.Notify.glucosetimeout;
@@ -42,8 +42,10 @@ import com.eveningoutpost.dexdrip.services.broadcastservice.models.Settings;
 public class  WearInt  {
 private static final String LOG_ID="WearInt";
 private static final String ACTION_WATCH_COMMUNICATION_SENDER = "com.eveningoutpost.dexdrip.watch.wearintegration.BROADCAST_SERVICE_SENDER";
+static final String EXTRA_PREDICT_IOB = "predict.IOB";
+static final String EXTRA_PREDICT_IOB_TIMESTAMP = "predict.IOB.timeStamp";
 static private final long oldvalue=glucosetimeout;
-static final Map<String, Settings> mapsettings=new HashMap<>();
+static final Map<String, Settings> mapsettings=new ConcurrentHashMap<>();
 /*
 private static int getBatteryLevel() { //From xDrip
 
@@ -113,7 +115,12 @@ static Intent mksendglucoseintent(Settings settings,double mgdl,float rate, int 
     return mksendglucoseintent(settings, mgdl, rate, getxDripTrendName(rate), alarm, timmsec);
 }
 
-private static Intent mksendglucoseintent(Settings settings,double mgdl,float rate, String trendName, int alarm, long timmsec)  {
+static Intent mksendglucoseintent(Settings settings,double mgdl,float rate, String trendName, int alarm, long timmsec)  {
+    final var now=System.currentTimeMillis();
+    return mksendglucoseintent(settings, mgdl, rate, trendName, alarm, timmsec, now, JournalIobAccess.snapshot(now));
+}
+
+static Intent mksendglucoseintent(Settings settings,double mgdl,float rate, String trendName, int alarm, long timmsec, long now, float[] iob)  {
         Intent intent = new Intent(ACTION_WATCH_COMMUNICATION_SENDER);
     Bundle bundle=new Bundle();
 //    bundle.putInt("phoneBattery",getBatteryLevel()); //Who needs that?
@@ -121,7 +128,6 @@ private static Intent mksendglucoseintent(Settings settings,double mgdl,float ra
         bundle.putDouble("bg.deltaValueMgdl", (double)rate*5.0);
         bundle.putString("bg.deltaName",trendName);
         bundle.putLong("bg.timeStamp", timmsec);
-    final var now=System.currentTimeMillis();
         bundle.putBoolean("bg.isStale", (now-timmsec)>oldvalue);
         bundle.putBoolean("doMgdl", Applic.unit!=1);
     boolean ishigh=false,islow=false;  
@@ -135,12 +141,28 @@ private static Intent mksendglucoseintent(Settings settings,double mgdl,float ra
         bundle.putBoolean("bg.isLow", islow);
 //    bundle.putString("pumpJSON","{\"reservoir\":-1,\"bolusiob\":-1,\"battery\":-1}");
     bundle.putString("pumpJSON","{}");
+    putPredictIobExtras(bundle, iob, now);
 //    bundle.putLong("treatment.timeStamp",timmsec);
         if(settings.isDisplayGraph()) addgraph(settings,bundle,now);
     intent.putExtras(bundle);
     intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
     return intent;
     }
+
+static void putPredictIobExtras(Bundle bundle, float[] iob, long computedAtMillis) {
+    if (iob == null || iob.length == 0 || !Float.isFinite(iob[0])) {
+        return;
+    }
+    bundle.putString(EXTRA_PREDICT_IOB, formatPredictIob(iob[0]));
+    if (computedAtMillis > 0L) {
+        bundle.putLong(EXTRA_PREDICT_IOB_TIMESTAMP, computedAtMillis);
+    }
+}
+
+static String formatPredictIob(float iobUnits) {
+    final String formatted = String.format(Locale.US, "%.2f", iobUnits);
+    return "-0.00".equals(formatted) ? "0.00" : formatted;
+}
 private static final int FUZZER = 30000;
 static private void addgraph(Settings settings,Bundle bundle,long now) {
     long graphStartOffset = settings.getGraphStart();

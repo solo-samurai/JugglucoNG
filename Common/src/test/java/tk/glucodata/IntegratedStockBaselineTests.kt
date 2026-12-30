@@ -1,6 +1,7 @@
 package tk.glucodata
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,5 +52,30 @@ class IntegratedStockBaselineTests {
         IntegratedStockBaseline.record(quiet, base, Float.NaN)
         IntegratedStockBaseline.record(quiet, 0L, 6.4f)
         assertTrue(IntegratedStockBaseline.stockAt(quiet, base).isNaN())
+    }
+
+    @Test
+    fun restoringBringsBackStockAndFloorButNotOverNewerReadings() {
+        val kept = "SIBI:KEPT"
+        IntegratedStockBaseline.record(kept, base, 7f)
+        IntegratedStockBaseline.restore(kept, mapOf(base to 6.4f, base + 180_000L to Float.NaN, base + 360_000L to 6.9f))
+
+        assertEquals(7f, IntegratedStockBaseline.stockAt(kept, base), 0f)
+        assertTrue(IntegratedStockBaseline.isAtFloor(kept, base + 180_000L))
+        assertEquals(6.9f, IntegratedStockBaseline.stockAt(kept, base + 360_000L), 0f)
+        // The floored one is nearest here, but it is another reading.
+        assertFalse(IntegratedStockBaseline.isAtFloor(kept, base + 100_000L, withinMs = 60_000L))
+    }
+
+    @Test
+    fun aFlooredReadingHasNoStockValueAndSaysSo() {
+        val floored = "SIBI:FLOORED"
+        IntegratedStockBaseline.record(floored, base, 6.4f)
+        IntegratedStockBaseline.recordFloor(floored, base + 180_000L)
+        assertTrue(IntegratedStockBaseline.isAtFloor(floored, base + 180_000L))
+        assertTrue(IntegratedStockBaseline.stockAt(floored, base + 180_000L).isNaN())
+        assertFalse(IntegratedStockBaseline.isAtFloor(floored, base))
+        assertFalse(IntegratedStockBaseline.isAtFloor(floored, base + 30 * 60_000L))
+        assertFalse(IntegratedStockBaseline.isAtFloor("SIBI:NEVERSEEN", base))
     }
 }

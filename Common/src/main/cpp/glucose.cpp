@@ -205,6 +205,40 @@ bool Connect::sendScanCheckpoint(crypt_t *pass, std::string_view statePath,
 }
 
 //    int histend=sendStream?getStreamendhistory():getendhistory();
+// A Wear Clone recipient follows readings, never a physical setup or
+// algorithm checkpoint. Reuse the same history/scan data files and cursors,
+// but exclusively the allowlisted native metadata above.
+int SensorGlucoseData::updatescanWearClone(crypt_t *pass, Connect *connect,
+                                          int ind, int sensorindex, int sendstream) {
+  if (!canShareWearCloneReadOnly()) return -1;
+  auto &update = getinfo()->update[ind];
+  const int histend = std::max<int>(getinfo()->endStreamhistory, getScanendhistory());
+  const int written = sendstream
+      ? oldsendhistory(pass, connect, ind, sensorindex, true, histend)
+      : newsendhistory(pass, connect, ind, sensorindex, false, getScanendhistory());
+  if (!written) return 0;
+  bool changed = written == 1;
+  const int scanstart = update.scanstart;
+  const int scanend = std::min<int>({static_cast<int>(getinfo()->scancount),
+                                    static_cast<int>(scans.size()),
+                                    static_cast<int>(trends.size())});
+  if (scanend > scanstart && scanstart >= 0 && scans.data() && trends.data() &&
+      scanpath && trendspath) {
+    if (!connect->senddata(pass, scanstart, scans.data() + scanstart,
+                           scans.data() + scanend, scanpath) ||
+        !connect->senddata(pass, scanstart, trends.data() + scanstart,
+                           trends.data() + scanend, trendspath)) return 0;
+    update.scanstart = scanend;
+    changed = true;
+  }
+  const bool initial = !update.siScan || update.sendstreaming;
+  if (!initial && !changed) return 2;
+  if (!sendWearCloneMetadata(pass, connect)) return 0;
+  update.siScan = true;
+  update.sendstreaming = false;
+  return initial ? 5 : 1;
+}
+
 int SensorGlucoseData::updatescan(crypt_t *pass, Connect *connect, int ind,
                                   int sensorindex, bool dotoch,
                                   int sendstream) {

@@ -77,6 +77,7 @@ internal data class CloneSendState(
 internal fun CloneSettingsContent(
     cloneEnabled: Boolean,
     controlsEnabled: Boolean,
+    networkBusy: Boolean,
     hasConnections: Boolean,
     listsConnections: Boolean,
     backgroundLiveness: Boolean,
@@ -107,7 +108,7 @@ internal fun CloneSettingsContent(
                 onNavigateBack = onBack,
                 actions = {
                     IconButtonTooltip(stringResource(R.string.mirror_reconnect_all)) {
-                        IconButton(onClick = onRefresh, shapes = IconButtonDefaults.shapes()) {
+                        IconButton(onClick = onRefresh, enabled = !networkBusy, shapes = IconButtonDefaults.shapes()) {
                             Icon(Symbols.RefreshFilled, stringResource(R.string.mirror_reconnect_all))
                         }
                     }
@@ -162,6 +163,7 @@ internal fun CloneSettingsContent(
                 ClonePairButtons(
                     pairMode = pairMode,
                     onPairMode = { mode -> onPairMode(if (mode == pairMode) null else mode) },
+                    enabled = !networkBusy,
                 )
             }
             if (pairMode != null) {
@@ -174,8 +176,8 @@ internal fun CloneSettingsContent(
                         AnimatedContent(targetState = pairMode, label = "pair_panel") { mode ->
                             Column(Modifier.padding(16.dp)) {
                                 when (mode) {
-                                    ClonePairMode.SEND -> CloneSendPanel(send, deviceName, onSendKind)
-                                    ClonePairMode.GET -> CloneGetPanel(nearbyDevices, onScan, onConnectNearby)
+                                    ClonePairMode.SEND -> CloneSendPanel(send, deviceName, onSendKind, enabled = !networkBusy)
+                                    ClonePairMode.GET -> CloneGetPanel(nearbyDevices, onScan, onConnectNearby, enabled = !networkBusy)
                                 }
                             }
                         }
@@ -208,7 +210,7 @@ internal fun CloneSettingsContent(
                     iconTint = MaterialTheme.colorScheme.secondary,
                     position = if (hasConnections) CardPosition.BOTTOM else CardPosition.SINGLE,
                     animatePosition = true,
-                    onClick = onNetworkSettings,
+                    onClick = onNetworkSettings.takeUnless { networkBusy },
                 )
             }
             // A way to connect for those who know the address; Send and Get are the way for
@@ -216,6 +218,7 @@ internal fun CloneSettingsContent(
             item(key = "add_manually") {
                 OutlinedButton(
                     onClick = onAddManually,
+                    enabled = !networkBusy,
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp - CloneListGap).heightIn(min = 48.dp),
                     shapes = ButtonDefaults.shapes(),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -240,13 +243,14 @@ internal fun ClonePairButtons(
     pairMode: ClonePairMode?,
     onPairMode: (ClonePairMode) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val fold by animateFloatAsState(
         targetValue = if (pairMode != null) 1f else 0f,
         animationSpec = ExpressiveMotion.defaultSpatial(),
         label = "pair_fold",
     )
-    ClonePairButtons(pairMode, fold, onPairMode, modifier)
+    ClonePairButtons(pairMode, fold, onPairMode, modifier, enabled)
 }
 
 private val PairRestHeight = 80.dp
@@ -261,6 +265,7 @@ internal fun ClonePairButtons(
     fold: Float,
     onPairMode: (ClonePairMode) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val modes = ClonePairMode.entries
     val labels = modes.map { mode ->
@@ -301,6 +306,7 @@ internal fun ClonePairButtons(
             )
             ToggleButton(
                 checked = selected,
+                enabled = enabled,
                 onCheckedChange = { onPairMode(mode) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 shapes = if (index == 0) {
@@ -378,6 +384,7 @@ private fun CloneSendPanel(
     send: CloneSendState?,
     deviceName: String,
     onKind: (QuickPairKind) -> Unit,
+    enabled: Boolean,
 ) {
     if (send == null) return
     // Once the other phone has joined, the code has done its job; showing it longer only
@@ -400,6 +407,7 @@ private fun CloneSendPanel(
             ConnectedButtonGroup(
                 options = listOf(QuickPairKind.HYBRID, QuickPairKind.LOCAL),
                 selectedOption = send.kind,
+                enabled = enabled,
                 onOptionSelected = { if (it != send.kind) onKind(it) },
                 labelText = kindLabel,
                 label = { kind -> Text(kindLabel(kind)) },
@@ -457,9 +465,11 @@ private fun CloneGetPanel(
     nearbyDevices: List<DiscoveredMirror>,
     onScan: () -> Unit,
     onConnectNearby: (DiscoveredMirror) -> Unit,
+    enabled: Boolean,
 ) {
     Button(
         onClick = onScan,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         shapes = ButtonDefaults.shapes(),
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -498,6 +508,7 @@ private fun CloneGetPanel(
                 Spacer(Modifier.width(12.dp))
                 FilledTonalButton(
                     onClick = { onConnectNearby(device) },
+                    enabled = enabled,
                     shapes = ButtonDefaults.shapes(),
                     contentPadding = ButtonDefaults.ContentPadding,
                 ) {

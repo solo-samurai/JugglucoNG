@@ -1514,7 +1514,7 @@ sendindex); extern bool doend(int sendindex); */
         }
         if (doe) {
           LOGGER("host %d wake\n", i);
-          el->wakebackup(kindfor(i));
+          if (const auto kind = kindfor(i)) el->wakebackup(kind);
         }
       }
     }

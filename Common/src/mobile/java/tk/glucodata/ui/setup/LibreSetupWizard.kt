@@ -6,7 +6,16 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import tk.glucodata.ui.components.IconButtonTooltip
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
+import android.content.Intent
+import android.nfc.NfcAdapter
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import tk.glucodata.LibreNfc
+import tk.glucodata.MainActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -15,6 +24,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tk.glucodata.ui.components.IconTile
+import tk.glucodata.ui.components.IconTileDefaults
 import tk.glucodata.Libre3NfcSettings
 import tk.glucodata.Natives
 import tk.glucodata.R
@@ -87,8 +99,7 @@ import tk.glucodata.ui.symbols.Symbols
 @Composable
 fun LibreSetupWizard(
     onDismiss: () -> Unit,
-    onNavigateToReadiness: () -> Unit = {},
-    onScanNfc: () -> Unit
+    onNavigateToReadiness: () -> Unit = {}
 ) {
     val ui = rememberWizardUiMetrics()
     val restrictedSetup = tk.glucodata.RestrictedMode.state
@@ -276,6 +287,12 @@ fun LibreSetupWizard(
         ) {
             when (currentStep) {
                 0 -> {
+                    val context = LocalContext.current
+                    val activity = LocalActivity.current as? MainActivity
+                    LifecycleResumeEffect(activity) {
+                        activity?.setLibreSetupComplete { onDismiss() }
+                        onPauseOrDispose { activity?.setLibreSetupComplete(null) }
+                    }
                     val accountReady = accountIdValue > 0L
                     Column(
                         modifier = Modifier
@@ -299,7 +316,16 @@ fun LibreSetupWizard(
                         Button(
                             onClick = {
                                 saveSettings()
-                                onScanNfc()
+                                val adapter = NfcAdapter.getDefaultAdapter(context)
+                                if (adapter != null && !adapter.isEnabled) {
+                                    runCatching { context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }
+                                        .onFailure { Toast.makeText(context, R.string.error_nfc_disabled, Toast.LENGTH_LONG).show() }
+                                } else {
+                                    activity?.setnfc()
+                                    val message = if (adapter == null) R.string.error_nfc_device_not_supported
+                                                  else R.string.libre_nfc_instruction
+                                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -352,6 +378,19 @@ fun LibreSetupWizard(
                                 nfcActivateDescription = nfcActivateDescription,
                                 nfcSwitchReceiverDescription = nfcSwitchReceiverDescription
                             )
+                            if (showAdvancedNfc) {
+                                var global by remember(context) { mutableStateOf(LibreNfc.globalEnabled(context)) }
+                                SettingsSwitchItem(
+                                    title = stringResource(R.string.libre2_global_nfc),
+                                    subtitle = stringResource(R.string.libre2_global_nfc_desc),
+                                    checked = global,
+                                    onCheckedChange = {
+                                        LibreNfc.setGlobalEnabled(context, it)
+                                        global = LibreNfc.globalEnabled(context)
+                                    },
+                                    icon = Symbols.NfcFilled,
+                                )
+                            }
                         }
                     }
                 }
@@ -682,16 +721,12 @@ private fun LibreSetupAdvancedSection(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.libre3_nfc_command_title),
+                    text = stringResource(R.string.advanced),
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = libreNfcModeDescription(
-                        mode = selectedMode,
-                        nfcAutoDescription = nfcAutoDescription,
-                        nfcActivateDescription = nfcActivateDescription,
-                        nfcSwitchReceiverDescription = nfcSwitchReceiverDescription
-                    ),
+                    text = stringResource(R.string.libre3_nfc_command_title) + " · " +
+                        libreNfcModeLabel(selectedMode, nfcAutoLabel, nfcActivateLabel, nfcSwitchReceiverLabel),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -730,6 +765,7 @@ private fun LibreSetupAdvancedSection(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .background(
                                 if (isSelected) {
                                     MaterialTheme.colorScheme.inverseOnSurface
@@ -737,20 +773,24 @@ private fun LibreSetupAdvancedSection(
                                     MaterialTheme.colorScheme.onSecondary
                                 }
                             )
-                            .clickable { onModeSelected(mode) }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = { onModeSelected(mode) }
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            modifier = Modifier.width(48.dp),
+                            modifier = Modifier.width(IconTileDefaults.Size),
                             contentAlignment = Alignment.Center
                         ) {
                             RadioButton(
                                 selected = isSelected,
-                                onClick = { onModeSelected(mode) }
+                                onClick = null
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(IconTileDefaults.Gap))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = title,

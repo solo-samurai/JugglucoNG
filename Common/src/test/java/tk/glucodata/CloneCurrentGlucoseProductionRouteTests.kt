@@ -223,6 +223,95 @@ class CloneCurrentGlucoseProductionRouteTests {
     }
 
     @Test
+    fun watchSourceRemainsReadOnlyAfterTimeoutAndStoredRegistrationReload() {
+        val aidex = "X-TESTABC1234"
+        val preferences = Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
+        preferences.edit().putStringSet("aidex_sensors", setOf("$aidex|AA:BB:CC:DD:EE:FF")).commit()
+        assertTrue(CloneSensorRegistry.markCloneSensor(aidex, CloneTransport.UNKNOWN.code, "wear-source:WCS-0123456789a"))
+        registerClone(peer)
+        CloneCurrentNativeInputs.snapshotKind = SensorSourceResolver.SENSOR_KIND_LIBRE2
+        assertFalse(CloneSensorRegistry.canTakeOver(aidex))
+        assertFalse(CloneSensorRegistry.canTakeOver("TESTABC1234"))
+        assertFalse(CloneSensorRegistry.takeOver(aidex))
+        val persisted = preferences.getString("clone_read_only_watch_source_v1", null)
+        assertTrue(CloneSensorConnectionCodec.decode(persisted).values.contains("wear-source:WCS-0123456789a"))
+
+        // An ordinary reconnect cannot erase the prior read-only grant. Reading
+        // it back from prefs is independent of the process's last-seen clock.
+        assertTrue(CloneSensorRegistry.markCloneSensor(aidex, CloneTransport.LOCAL_ICE.code, "ordinary-connection"))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(11))
+        assertTrue(CloneSensorRegistry.isMirrorDelivering(aidex))
+        assertFalse(CloneSensorRegistry.isMirrorDelivering(peer))
+        CloneSensorRegistry.markLocalSensor(aidex)
+        assertTrue(CloneSensorRegistry.isCloneSensor(aidex))
+        assertEquals(persisted, preferences.getString("clone_read_only_watch_source_v1", null))
+        assertTrue(CloneSensorRegistry.canTakeOver(peer))
+        assertTrue(CloneSensorRegistry.takeOver(peer))
+    }
+
+    @Test
+    fun unstampedManagedPresentationShellCannotAcquireNativeTakeover() {
+        val watchSensor = "0102030405060708"
+        val ordinarySensor = "1213141516171819"
+        val preferences = Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
+        val native = CloneCurrentNativeInputs
+        // Native [0] defaults to Libre2 for these unprovisioned shells,
+        // [5] has no local stamp; [7] carries the authoritative source family.
+        native.snapshotKind = SensorSourceResolver.SENSOR_KIND_LIBRE2
+        native.presentationFamilies[watchSensor] = 3
+        native.presentationFamilies[ordinarySensor] = 3
+        assertTrue(CloneSensorRegistry.markCloneSensor(watchSensor, CloneTransport.UNKNOWN.code, "wear-source:WCS-0123456789a"))
+        registerClone(ordinarySensor)
+        registerClone(peer)
+        assertFalse(CloneSensorRegistry.canTakeOver(watchSensor))
+        assertFalse(CloneSensorRegistry.takeOver(watchSensor))
+        assertFalse(CloneSensorRegistry.canTakeOver(ordinarySensor))
+        assertFalse(CloneSensorRegistry.takeOver(ordinarySensor))
+        assertTrue(CloneSensorRegistry.isCloneSensor(ordinarySensor))
+        assertTrue(CloneSensorRegistry.canTakeOver(peer))
+
+        // Actual independently provisioned managed record authorizes normal
+        // Clone takeover, but not a read-only Watch source connection.
+        preferences.edit().putStringSet("icanhealth_sensors", setOf(
+            "$watchSensor|02:00:00:00:00:40|iCan",
+            "$ordinarySensor|02:00:00:00:00:41|iCan",
+        )).commit()
+        SensorIdentity.invalidateCaches()
+        assertTrue(CloneSensorRegistry.canTakeOver(ordinarySensor))
+        assertTrue(CloneSensorRegistry.takeOver(ordinarySensor))
+        assertFalse(CloneSensorRegistry.canTakeOver(watchSensor))
+        assertFalse(CloneSensorRegistry.takeOver(watchSensor))
+    }
+
+    @Test
+    fun existingHybridMappingAcquiresReadOnlyRoleFromExactNativeHostOnly() {
+        registerClone(selected)
+        registerClone(peer)
+        val preferences = Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE)
+        preferences.edit().putString("clone_source_connection_labels_v1", CloneSensorConnectionCodec.encode(
+            mapOf(selected to "old-ice-label", peer to "other-ice-label"),
+        )).commit()
+        CloneCurrentNativeInputs.watchReceiverIdentity = "old-ice-label"
+        CloneCurrentNativeInputs.snapshotKind = SensorSourceResolver.SENSOR_KIND_LIBRE2
+        assertFalse(CloneSensorRegistry.canTakeOver(selected))
+        assertTrue(CloneSensorRegistry.canTakeOver(peer))
+        CloneCurrentNativeInputs.watchReceiverIdentity = null // host absent/restart
+        assertFalse(CloneSensorRegistry.canTakeOver(selected))
+        assertTrue(CloneSensorRegistry.isMirrorDelivering(selected))
+    }
+
+    @Test
+    fun watchSourceDoesNotRetireIndependentlyTakenOverLocalSensor() {
+        registerClone(selected)
+        CloneCurrentNativeInputs.snapshotKind = SensorSourceResolver.SENSOR_KIND_LIBRE2
+        assertTrue(CloneSensorRegistry.takeOver(selected))
+        assertTrue(CloneSensorRegistry.markCloneSensor(selected, CloneTransport.TURN.code, "wear-source:WCS-0123456789a"))
+        assertTrue(CloneSensorRegistry.isTakenOver(selected))
+        assertFalse(CloneSensorRegistry.isCloneSensor(selected))
+        assertTrue(CloneSensorRegistry.canTakeOver(selected))
+    }
+
+    @Test
     fun cloneMgdlValueIsNotConvertedAgain() {
         registerClone(selected)
         CloneCurrentNativeInputs.readings[selected] = nativeReading(value = "49")
@@ -254,9 +343,13 @@ class CloneCurrentNativeInputs {
         val namedReads = mutableListOf<String>()
         var globalReads = 0
         var snapshotKind = SensorSourceResolver.SENSOR_KIND_UNKNOWN
+        val presentationFamilies = mutableMapOf<String, Int>()
+        var watchReceiverIdentity: String? = null
 
         fun reset() {
             snapshotKind = SensorSourceResolver.SENSOR_KIND_UNKNOWN
+            presentationFamilies.clear()
+            watchReceiverIdentity = null
             selected = null
             global = null
             readings.clear()
@@ -289,6 +382,11 @@ class CloneCurrentNativeInputs {
         fun resolveFullSensorName(sensor: String?): String? = null
 
         @JvmStatic @Implementation
-        fun getSensorUiSnapshot(sensor: String?): LongArray = longArrayOf(snapshotKind.toLong(), 0, 0, 0, 0, 0)
+        fun isWearCloneReceiverConnection(identity: String): Boolean = identity == watchReceiverIdentity
+
+        @JvmStatic @Implementation
+        fun getSensorUiSnapshot(sensor: String?): LongArray = longArrayOf(
+            snapshotKind.toLong(), 0, 0, 0, 0, 0, 0, sensor?.let(presentationFamilies::get)?.toLong() ?: 0,
+        )
     }
 }

@@ -306,6 +306,30 @@ class WearCalibrationPayloadTests {
     }
 
     @Test
+    fun exactMirrorProfileIsAnOptionalVersionFiveExtension() {
+        val legacy = WearCalibrationPayload(
+            sensorId = "sensor",
+            revision = 42L,
+            valuesPrecalibrated = false,
+            hideInitialWhenCalibrated = false,
+            auto = WearCalibrationMode(doubleArrayOf(100.0, 115.0, 123.0)),
+            raw = WearCalibrationMode(DoubleArray(0)),
+        )
+        val json = "{\"version\":2,\"sensorId\":\"sensor\",\"revision\":9,\"calibrations\":[]}"
+        val extended = legacy.copy(mirrorProfileJson = json)
+        val oldBytes = WearCalibrationPayload.encode(legacy)
+        val newBytes = WearCalibrationPayload.encode(extended)
+        assertEquals(4, oldBytes[0].toInt())
+        assertEquals(5, newBytes[0].toInt())
+        assertEquals(legacy, WearCalibrationPayload.decode(oldBytes))
+        assertEquals(extended, WearCalibrationPayload.decode(newBytes))
+        assertNull(WearCalibrationPayload.decode(newBytes.copyOf(newBytes.size - 1)))
+        assertNull(WearCalibrationPayload.decode(newBytes + byteArrayOf(0)))
+        // A v4 decoder must never receive the extension under a v4 version byte.
+        assertNull(WearCalibrationPayload.decode(newBytes.copyOf().apply { this[0] = 4 }))
+    }
+
+    @Test
     fun decode_rejectsMalformedOrTrailingData() {
         assertNull(WearCalibrationPayload.decode(null))
         assertNull(WearCalibrationPayload.decode(byteArrayOf(1, 0, 4, 1, 2)))

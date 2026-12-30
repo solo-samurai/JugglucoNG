@@ -82,7 +82,7 @@ class ExchangeCollapseLatencyTests {
                 smoothingMinutes = mode.smoothingMinutes,
                 collapseChunks = mode.collapseChunks,
                 nowMillis = stamp - arrivalLeadMs
-            )
+            ).processed
             val target = CurrentDisplaySource.exchangeTargetTimeMillis(mode.collapseChunks, processed, stamp)
             val snapshot = requireNotNull(
                 CurrentDisplaySource.resolveFromLive(
@@ -133,7 +133,7 @@ class ExchangeCollapseLatencyTests {
             )
             val processed = CurrentDisplaySource.prepareRecentPointsForCurrent(
                 history.toList(), current, 0L, 0, true, 3, true, stamp - arrivalLeadMs
-            )
+            ).processed
             val time = CurrentDisplaySource.exchangeTargetTimeMillis(true, processed, stamp)
             if (k >= steadyState && time != lastSnapshotTime) ages += stamp - time
             lastSnapshotTime = time

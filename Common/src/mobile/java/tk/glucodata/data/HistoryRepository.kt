@@ -1210,8 +1210,12 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
                     // displayed values" is on: the new source belongs in the
                     // preview. Only still-settling records may be released then.
                     if (invalidateAutoDisplayRecords || invalidateRawDisplayRecords) {
-                        val radius = runCatching { tk.glucodata.DataSmoothing.graphSmoothingMinutes(Applic.app) }
-                            .getOrDefault(0) * ReadingDisplay.MINUTE_MS / 2
+                        val radius = runCatching {
+                            val minutes = tk.glucodata.DataSmoothing.graphSmoothingMinutes(Applic.app)
+                            if (minutes > 0 && tk.glucodata.DataSmoothing.useCausalFilter(Applic.app)) {
+                                tk.glucodata.CausalGlucoseFilter.WINDOW_MS
+                            } else minutes * ReadingDisplay.MINUTE_MS / 2
+                        }.getOrDefault(0L)
                         val records = displayDao.getBetween(
                             ReadingDisplay.minuteOf(collapsedReadings.first().timestamp - radius),
                             ReadingDisplay.minuteOf(collapsedReadings.last().timestamp + radius),
@@ -1626,7 +1630,7 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
         return rows
     }
 
-    internal fun hasPreviousSensors() = dao.localSensorIds(0L, Long.MAX_VALUE).map { ids ->
+    internal fun hasPreviousSensors() = dao.allLocalSensorIds().map { ids ->
         val current = PreviousSensors.currentIds()
         ids.any { PreviousSensors.eligible(it, current) }
     }.distinctUntilChanged().flowOn(Dispatchers.IO)

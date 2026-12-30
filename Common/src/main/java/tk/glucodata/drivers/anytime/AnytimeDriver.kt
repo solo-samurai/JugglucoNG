@@ -33,6 +33,15 @@ data class AnytimeReferenceCalibrationRecord(
     val outputMgdlTimes10: Int = 0,
 )
 
+/** The newest [max] to keep. Replays need the applied ones, so those never used are dropped first. */
+internal fun List<AnytimeReferenceCalibrationRecord>.newestReferences(max: Int = 12): List<AnytimeReferenceCalibrationRecord> {
+    val newestFirst = compareByDescending<AnytimeReferenceCalibrationRecord> { it.acceptedAtMs }
+        .thenByDescending { it.targetGlucoseId }
+    val ordered = distinctBy { it.targetGlucoseId }.sortedWith(newestFirst)
+    val latest = ordered.firstOrNull()
+    return ordered.sortedByDescending { it.appliedGlucoseId > 0 || it == latest }.take(max).sortedWith(newestFirst)
+}
+
 interface AnytimeDriver : ManagedBluetoothSensorDriver, ManagedSensorMaintenanceDriver {
 
     override fun canConnectWithoutDataptr(): Boolean = true
@@ -111,7 +120,9 @@ interface AnytimeDriver : ManagedBluetoothSensorDriver, ManagedSensorMaintenance
         val referenceCalibrations = runCatching { getReferenceCalibrationRecords() }.getOrDefault(emptyList())
         return ManagedSensorUiSnapshot(
             serial = sensorSerial,
-            displayName = runCatching { callback.mygetDeviceName() }.getOrDefault(sensorSerial),
+            displayName = runCatching {
+                AnytimeRegistry.bestDeviceName(tk.glucodata.Applic.app, sensorSerial, callback.mygetDeviceName())
+            }.getOrDefault(sensorSerial),
             deviceAddress = callback.mActiveDeviceAddress ?: "Unknown",
             uiFamily = ManagedSensorUiFamily.ANYTIME,
             connectionStatus = passiveStatus,

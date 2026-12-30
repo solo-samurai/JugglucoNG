@@ -4,9 +4,18 @@ import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import tk.glucodata.Applic
@@ -178,6 +187,23 @@ class SensorViewModel : ViewModel() {
 
     private val _sensors = MutableStateFlow<List<SensorInfo>>(emptyList())
     val sensors = _sensors.asStateFlow()
+
+    // Retained across tab switches so SensorsHeader draws the Previous sensors action on frame 1.
+    // A disconnect changes the registered IDs without necessarily writing a Room row.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val hasPreviousSensors: StateFlow<Boolean> = _sensors
+        .map { list -> list.map { it.serial } }
+        .distinctUntilChanged()
+        .flatMapLatest {
+            val app = Applic.app ?: return@flatMapLatest flowOf(false)
+            tk.glucodata.data.HistoryRepository(app).hasPreviousSensors()
+        }
+        .onEach { tk.glucodata.data.PreviousSensors.updateLastKnownAvailable(it) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = tk.glucodata.data.PreviousSensors.lastKnownAvailable,
+        )
 
     // Polling job - only active when screen is visible
     private var pollingJob: Job? = null
@@ -618,9 +644,10 @@ class SensorViewModel : ViewModel() {
                         mapManagedSensorInfo(snapshot)
                     } else {
                         // LEGACY NATIVE SENSOR LOGIC
-                        val officialEndMs = Natives.getSensorEndTime(gatt.dataptr, true)
-                        val expectedEndMs = Natives.getSensorEndTime(gatt.dataptr, false)
-                        val startMs = Natives.getSensorStartmsec(gatt.dataptr)
+                        val nativePresentation = runCatching { Natives.getSensorUiSnapshotFromDataPtr(gatt.dataptr) }.getOrNull()
+                        val officialEndMs = nativePresentation?.getOrNull(4) ?: Natives.getSensorEndTime(gatt.dataptr, true)
+                        val expectedEndMs = nativePresentation?.getOrNull(3) ?: Natives.getSensorEndTime(gatt.dataptr, false)
+                        val startMs = nativePresentation?.getOrNull(2) ?: Natives.getSensorStartmsec(gatt.dataptr)
                         val nativeViewMode = Natives.getViewMode(gatt.dataptr)
                         var autoResetDays = Natives.getAutoResetDays(gatt.dataptr)
                         val isSi2 = Natives.isSibionics2(gatt.dataptr)
@@ -638,7 +665,8 @@ class SensorViewModel : ViewModel() {
                         // record this phone never paired with is not evidence of anything,
                         // so it claims nothing rather than claiming wrongly.
                         val nativeFamily = ManagedSensorUiFamily.fromNativeCode(
-                            runCatching { Natives.getSensorManagedFamily(gatt.dataptr) }.getOrDefault(0)
+                            nativePresentation?.getOrNull(7)?.takeIf { it > 0L }?.toInt()
+                                ?: runCatching { Natives.getSensorManagedFamily(gatt.dataptr) }.getOrDefault(0)
                         )
                         val mirrored = tk.glucodata.CloneSensorRegistry.isCloneSensor(gatt.SerialNumber) ||
                             (gatt.mActiveDeviceAddress == null && !gatt.hasLocallyConnectedGatt())

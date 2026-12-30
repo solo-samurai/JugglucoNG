@@ -41,6 +41,10 @@ object WearProtocol {
     private val autoReadingLease = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     internal fun supportsAutoReadingLease(nodeId: String): Boolean = autoReadingLease[nodeId] == true
 
+    private const val CLONE_PROFILE_CAPABILITY = "clone-calibration-profile-2"
+    private val cloneProfiles = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    internal fun supportsCloneCalibrationProfile(nodeId: String): Boolean = cloneProfiles[nodeId] == true
+
     internal val peerReports = reports.asStateFlow()
     // 1.3.3 sent exactly "v:1"; 1.3.4 already advertised repair + app even
     // though its numeric protocol version was unchanged. Silence is not a version.
@@ -52,6 +56,7 @@ object WearProtocol {
     internal fun sentBareV1(nodeId: String?): Boolean = nodeId != null && reports.value[nodeId]?.bareV1 == true
 
     internal fun forgetBareV1(removed: Set<String>) {
+        removed.forEach(cloneProfiles::remove)
         if (removed.isNotEmpty()) reports.update { peers -> peers.filterNot { (id, peer) -> id in removed && peer.bareV1 } }
     }
 
@@ -60,7 +65,7 @@ object WearProtocol {
     private const val REQUEST_CAPABILITIES = "request:capabilities"
 
     fun handshake(requestReply: Boolean = false): ByteArray =
-        ("${versionLine()}\n${tk.glucodata.wear.WearHistoryRepair.CAPABILITY}\napp:${BuildConfig.BASE_VERSION_NAME}\n${WearRouteProtocol.AUTO_RETURN_CAPABILITY}\n${WearDirectSetup.CAPABILITY}\n${WearDirectSet.CAPABILITY}\n$AUTO_READING_LEASE_CAPABILITY" +
+        ("${versionLine()}\n${tk.glucodata.wear.WearHistoryRepair.CAPABILITY}\napp:${BuildConfig.BASE_VERSION_NAME}\n${WearRouteProtocol.AUTO_RETURN_CAPABILITY}\n${WearDirectSetup.CAPABILITY}\n${WearDirectSet.CAPABILITY}\n$AUTO_READING_LEASE_CAPABILITY\n$CLONE_PROFILE_CAPABILITY" +
             if (requestReply) "\n$REQUEST_CAPABILITIES" else "").toByteArray(Charsets.UTF_8)
 
     /** Old parsers ignore extra lines. Only requests carry the marker; a reply
@@ -142,6 +147,8 @@ object WearProtocol {
             directSet[nodeId] = text.lineSequence().any { it == WearDirectSet.CAPABILITY }
             autoReadingLease[nodeId] = version == VERSION &&
                 text.lineSequence().any { it == AUTO_READING_LEASE_CAPABILITY }
+            cloneProfiles[nodeId] = version == VERSION &&
+                text.lineSequence().any { it == CLONE_PROFILE_CAPABILITY }
         }
         peerVersion = version
         if (version != VERSION) {
@@ -157,6 +164,7 @@ object WearProtocol {
         directSetupAck.clear()
         directSet.clear()
         autoReadingLease.clear()
+        cloneProfiles.clear()
         peerVersion = null
     }
 }

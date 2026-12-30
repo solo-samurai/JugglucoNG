@@ -25,12 +25,14 @@
 #include "net/netstuff.hpp"
 #include <alloca.h>
 #include <cstring>
+#include <format>
 #include <jni.h>
 #include <mutex>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+#include "wearclonesource.hpp"
 extern jclass JNIString;
 extern jstring myNewStringUTF(JNIEnv *env, const std::string_view str);
 extern bool networkpresent;
@@ -159,12 +161,14 @@ bool resetbylabel(const char *label, bool galaxy) {
   if (pos < 0)
     return false;
   const passhost_t &host = backup->getupdatedata()->allhosts[pos];
+  if (!host.wearos) return false;
   const int nr = host.nr;
   if (nr > 0) {
     struct sockaddr_in6 ips[passhost_t::maxip];
     memcpy(ips, host.ips, sizeof(ips));
 
     passhost_t *newhost = getwearoshost(true, label, galaxy, true);
+    if (!newhost) return false;
     memcpy(newhost->ips, ips, sizeof(ips));
     newhost->nr = std::min(nr, passhost_t::maxip);
   } else {
@@ -740,6 +744,142 @@ extern "C" JNIEXPORT void JNICALL fromjava(setHostDeactivated)(JNIEnv *envin,
                                                                jboolean val) {
   backup->deactivateHost(pos, val);
 }
+
+#ifdef WEAROS
+#include "net/makerandom.hpp"
+extern std::string mkbackjson(int pos);
+extern int makeWearCloneBackupSender(const char *label, bool hybrid);
+
+static int wearCloneSourceIndex(std::string_view id) {
+  if (!backup || !isWearCloneSourceLabel(id))
+    return -1;
+  const auto *data = backup->getupdatedata();
+  for (int i = 0; i < data->hostnr; ++i) {
+    const auto &host = data->allhosts[i];
+    if (isWearCloneSourceHost(host) && id == host.getname() &&
+        host.index >= 0 && host.index < data->sendnr && data->tosend[host.index].sendstream)
+      return i;
+  }
+  return -1;
+}
+
+static std::string wearCloneSourceId(JNIEnv *env, jstring id) {
+  if (!id) return {};
+  const char *chars = env->GetStringUTFChars(id, nullptr);
+  if (!chars) return {};
+  std::string result(chars);
+  env->ReleaseStringUTFChars(id, chars);
+  return result;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+fromjava(wearCloneSourceList)(JNIEnv *env, jclass) {
+  const std::lock_guard<std::mutex> lock(change_host_mutex);
+  if (!backup) return nullptr;
+  std::string json = "[";
+  {
+    const auto *data = backup->getupdatedata();
+    for (int i = 0; i < data->hostnr; ++i) {
+      const auto &host = data->allhosts[i];
+      if (!isWearCloneSourceHost(host) || host.index < 0 || host.index >= data->sendnr ||
+          !data->tosend[host.index].sendstream)
+        continue;
+      if (json.size() > 1) json += ',';
+      json += std::format(R"({{"id":"{}","hybrid":{},"enabled":{},"pending":{},"updatedAtMs":{}}})",
+                          host.getname(), bool(host.ICE),
+                          !host.deactivated, bool(host.newconnection), lastuptodate[i] * 1000LL);
+    }
+  }
+  json += ']';
+  return myNewStringUTF(env, json);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+fromjava(wearCloneSourceAdd)(JNIEnv *env, jclass, jboolean hybrid) {
+  const std::lock_guard<std::mutex> lock(change_host_mutex);
+  if (!backup) return nullptr;
+  const auto *data = backup->getupdatedata();
+  // Keep a slot for the companion's native bookkeeping, even on an
+  // otherwise unpaired watch. Never displace a saved peer to create one.
+  if (data->hostnr >= maxallhosts - 1 || data->sendnr >= maxsendtohost)
+    return nullptr;
+  constexpr char hex[] = "0123456789abcdef";
+  char label[16] = "WCS-";
+  for (int attempt = 0; attempt < 8; ++attempt) {
+    uint8_t bytes[11];
+    makerandom(bytes, sizeof(bytes));
+    for (int i = 0; i < 11; ++i) label[4+i] = hex[bytes[i] & 15];
+    label[15] = 0;
+    bool duplicate = false;
+    for (int i = 0; i < data->hostnr; ++i) {
+      const auto &host = data->allhosts[i];
+      if (host.hasname && !strncmp(host.getname(), label, sizeof(label)))
+        duplicate = true;
+    }
+    if (duplicate) continue;
+    const int pos = makeWearCloneBackupSender(label, hybrid);
+    if (pos >= 0 && wearCloneSourceIndex(label) == pos)
+      return myNewStringUTF(env, label);
+    return nullptr;
+  }
+  return nullptr;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+fromjava(wearCloneSourceQr)(JNIEnv *env, jclass, jstring id) {
+  const auto label = wearCloneSourceId(env, id);
+  const std::lock_guard<std::mutex> lock(change_host_mutex);
+  const int pos = wearCloneSourceIndex(label);
+  if (pos < 0) return nullptr;
+  const auto json = mkbackjson(pos);
+  return json.empty() ? nullptr : myNewStringUTF(env, json);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+fromjava(wearCloneSourceRemove)(JNIEnv *env, jclass, jstring id) {
+  const auto label = wearCloneSourceId(env, id);
+  const std::lock_guard<std::mutex> lock(change_host_mutex);
+  const int pos = wearCloneSourceIndex(label);
+  if (pos < 0) return false;
+  backup->deletehost(pos);
+  return true;
+}
+
+// A native write may wake the sender before its Java acceptance receipt
+// exists. Wake only the explicitly authorized additional source hosts after
+// receipt publication, not the companion or unrelated backup connections.
+extern "C" JNIEXPORT void JNICALL fromjava(wakeWearCloneSources)(JNIEnv *, jclass) {
+  if (!backup) return;
+  const std::lock_guard<std::mutex> hostLock(change_host_mutex);
+  const auto *data = backup->getupdatedata();
+  backup->wakeeach([data](int h) {
+    const auto &sender = data->tosend[h];
+    const auto &host = data->allhosts[sender.allindex];
+    if (!isWearCloneSourceHost(host) || host.deactivated || !sender.sendstream)
+      return uintptr_t(0);
+    // A formerly ineligible secondary lane may need its first sensor metadata.
+    // The usual per-sensor cursors make full-update wakes incremental.
+    return uintptr_t(Backup::wakeall);
+  });
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+fromjava(wearCloneSourceSetEnabled)(JNIEnv *env, jclass, jstring id, jboolean enabled) {
+  const auto label = wearCloneSourceId(env, id);
+  const std::lock_guard<std::mutex> lock(change_host_mutex);
+  const int pos = wearCloneSourceIndex(label);
+  if (pos < 0) return false;
+  backup->deactivateHost(pos, !enabled);
+  return true;
+}
+#else
+extern "C" JNIEXPORT void JNICALL fromjava(wakeWearCloneSources)(JNIEnv *, jclass) {}
+extern "C" JNIEXPORT jstring JNICALL fromjava(wearCloneSourceList)(JNIEnv *, jclass) { return nullptr; }
+extern "C" JNIEXPORT jstring JNICALL fromjava(wearCloneSourceAdd)(JNIEnv *, jclass, jboolean) { return nullptr; }
+extern "C" JNIEXPORT jstring JNICALL fromjava(wearCloneSourceQr)(JNIEnv *, jclass, jstring) { return nullptr; }
+extern "C" JNIEXPORT jboolean JNICALL fromjava(wearCloneSourceRemove)(JNIEnv *, jclass, jstring) { return false; }
+extern "C" JNIEXPORT jboolean JNICALL fromjava(wearCloneSourceSetEnabled)(JNIEnv *, jclass, jstring, jboolean) { return false; }
+#endif
 
 #if !defined(WEAROS) && __NDK_MAJOR__ >= 26
 extern std::string mkbackjson(int pos);

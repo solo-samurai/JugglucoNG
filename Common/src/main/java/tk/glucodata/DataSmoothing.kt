@@ -6,6 +6,7 @@ import tk.glucodata.settings.SettingsRegistry
 object DataSmoothing {
     private const val PREFS_NAME = SettingsRegistry.FILE
     private const val LAST_ENABLED_MINUTES_KEY = "dashboard_data_smoothing_last_enabled_minutes"
+    val intervalOptions = 2..5
     private const val MAX_CHUNK_INTERVAL_MINUTES = 5
     private const val DEFAULT_ENABLED_MINUTES = MAX_CHUNK_INTERVAL_MINUTES
 
@@ -46,7 +47,7 @@ object DataSmoothing {
     fun isEnabled(context: Context): Boolean = getMinutes(context) > 0
 
     /**
-     * Whether the newest reading — the one shown as current and the one sent out — is estimated
+     * Whether each selected series is estimated
      * by [CausalGlucoseFilter] instead of the edge of the averaging window. Only the method
      * changes: where smoothing applies is still decided by [targets].
      */
@@ -67,6 +68,8 @@ object DataSmoothing {
         val fewerChart: Boolean = false,
         val fewerCurrent: Boolean = false,
         val fewerSent: Boolean = false,
+        // Stored separately so older watches still understand the six target bits.
+        val intervalMinutes: Int = 0,
     ) {
         internal fun toBits(): Int =
             (if (chart) CHART_BIT else 0) or (if (current) CURRENT_BIT else 0) or (if (sent) SENT_BIT else 0) or
@@ -103,13 +106,17 @@ object DataSmoothing {
     @JvmStatic
     fun targets(context: Context): Targets {
         val bits = SettingsRegistry.SMOOTHING_TARGETS.readInt(context)
-        if (bits in 0..Targets.MAX_BITS) return Targets.fromBits(bits)
-        return legacyTargets(
+        val selection = if (bits in 0..Targets.MAX_BITS) Targets.fromBits(bits) else legacyTargets(
             graphOnly = SettingsRegistry.SMOOTHING_GRAPH_ONLY.readBool(context),
             exchangeOutputsOnly = SettingsRegistry.SMOOTHING_EXCHANGE_OUTPUTS_ONLY.readBool(context),
             collapseChunks = SettingsRegistry.SMOOTHING_COLLAPSE_CHUNKS.readBool(context)
         )
+        return selection.copy(intervalMinutes = configuredInterval(context))
     }
+
+    private fun configuredInterval(context: Context): Int =
+        SettingsRegistry.SMOOTHING_INTERVAL.readInt(context).takeIf { it in intervalOptions }
+            ?: collapseIntervalMinutes(getMinutes(context).takeIf { it > 0 } ?: getLastEnabledMinutes(context))
 
     /**
      * The old switches as targets. "Collapse" kept one *smoothed* reading per interval wherever
@@ -188,23 +195,30 @@ object DataSmoothing {
         exchangeThrottleIntervalMinutes(getMinutes(context), targets(context))
 
     @JvmStatic
-    fun setMinutes(context: Context, minutes: Int) {
+    fun setMinutes(context: Context, minutes: Int) = saveWindow(context, minutes, enabling = false)
+
+    private fun saveWindow(context: Context, minutes: Int, enabling: Boolean) {
         val sanitized = sanitizeMinutes(minutes)
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val previous = getMinutes(context)
+        val editor = prefs.edit()
+            // Capture the old interval before changing the averaging window, including on disable.
+            .putInt(SettingsRegistry.SMOOTHING_INTERVAL.key, configuredInterval(context))
             .putInt(SettingsRegistry.SMOOTHING_MINUTES.key, sanitized)
-            .apply()
-        if (sanitized > 0) {
-            setLastEnabledMinutes(context, sanitized)
+        // Older installs can have a window but no method key. They used moving average.
+        if (enabling && previous == 0 && !prefs.contains(LAST_ENABLED_MINUTES_KEY) &&
+            !prefs.contains(SettingsRegistry.SMOOTHING_CAUSAL_LIVE.key)
+        ) {
+            editor.putBoolean(SettingsRegistry.SMOOTHING_CAUSAL_LIVE.key, true)
         }
+        val lastEnabled = if (sanitized > 0) sanitized else previous
+        if (lastEnabled > 0) editor.putInt(LAST_ENABLED_MINUTES_KEY, lastEnabled)
+        editor.apply()
     }
 
     @JvmStatic
     fun setEnabled(context: Context, enabled: Boolean) {
-        setMinutes(
-            context,
-            if (enabled) getLastEnabledMinutes(context) else 0
-        )
+        saveWindow(context, if (enabled) getLastEnabledMinutes(context) else 0, enabling = enabled)
     }
 
     @JvmStatic
@@ -214,6 +228,8 @@ object DataSmoothing {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putInt(SettingsRegistry.SMOOTHING_TARGETS.key, targets.toBits())
+            .putInt(SettingsRegistry.SMOOTHING_INTERVAL.key,
+                targets.intervalMinutes.takeIf { it in intervalOptions } ?: configuredInterval(context))
             .putBoolean(SettingsRegistry.SMOOTHING_GRAPH_ONLY.key, targets.chart && !targets.current)
             .putBoolean(SettingsRegistry.SMOOTHING_EXCHANGE_OUTPUTS_ONLY.key, !targets.chart)
             .putBoolean(SettingsRegistry.SMOOTHING_COLLAPSE_CHUNKS.key, targets.fewerChart)
@@ -326,7 +342,7 @@ object DataSmoothing {
      * [smoothNativePoints] with [CausalGlucoseFilter] in place of the averaging window: every
      * point is estimated from the past only, so the newest one is not an edge fit and will not be
      * redrawn differently once later readings arrive. [smoothingMinutes] still gates it (0 = off)
-     * and still sets the collapse interval.
+     * and supplies the legacy interval for callers of this overload.
      */
     @JvmStatic
     @JvmOverloads
@@ -436,19 +452,21 @@ object DataSmoothing {
         windowFor(smoothingMinutes, targets.sent)
 
     /** The interval a place is thinned to: [collapseIntervalMinutes] when it asks for fewer readings, otherwise 0. */
-    private fun collapseFor(smoothingMinutes: Int, fewer: Boolean): Int =
-        if (fewer) collapseIntervalMinutes(smoothingMinutes) else 0
+    private fun Targets.collapseFor(smoothingMinutes: Int, fewer: Boolean): Int {
+        if (!fewer || sanitizeMinutes(smoothingMinutes) == 0) return 0
+        return intervalMinutes.takeIf { it in intervalOptions } ?: collapseIntervalMinutes(smoothingMinutes)
+    }
 
     @JvmStatic
     fun graphCollapseMinutes(smoothingMinutes: Int, targets: Targets): Int =
-        collapseFor(smoothingMinutes, targets.fewerChart)
+        targets.collapseFor(smoothingMinutes, targets.fewerChart)
 
     @JvmStatic
     fun localCollapseMinutes(smoothingMinutes: Int, targets: Targets): Int =
-        collapseFor(smoothingMinutes, targets.fewerCurrent)
+        targets.collapseFor(smoothingMinutes, targets.fewerCurrent)
 
     internal fun exchangeThrottleIntervalMinutes(smoothingMinutes: Int, targets: Targets): Int =
-        collapseFor(smoothingMinutes, targets.fewerSent)
+        targets.collapseFor(smoothingMinutes, targets.fewerSent)
 
     internal fun shouldCollapseExchangeOutputs(smoothingMinutes: Int, targets: Targets): Boolean =
         exchangeThrottleIntervalMinutes(smoothingMinutes, targets) > 0
@@ -489,11 +507,4 @@ object DataSmoothing {
         exchangeOutputsOnly: Boolean,
         collapseChunks: Boolean
     ): Int = exchangeThrottleIntervalMinutes(smoothingMinutes, legacyTargets(graphOnly, exchangeOutputsOnly, collapseChunks))
-
-    private fun setLastEnabledMinutes(context: Context, minutes: Int) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(LAST_ENABLED_MINUTES_KEY, minutes)
-            .apply()
-    }
 }

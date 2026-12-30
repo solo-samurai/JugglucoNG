@@ -112,7 +112,7 @@ class ExpressiveAppWidget : GlanceAppWidget() {
         val isMmol = GlucoseFormatter.isMmolApp()
         val chartSensorSerial = currentDisplay?.sensorId ?: activeSensorSerial
         val measuredHistory = WidgetDisplaySource.loadMeasuredHistory(start, isMmol, chartSensorSerial)
-        val chartHistory = DisplayTrendSource.augmentHistory(measuredHistory, currentDisplay, chartSensorSerial, start)
+        val chartHistory = DisplayTrendSource.augmentChartHistory(measuredHistory, currentDisplay, chartSensorSerial, start)
         val resolvedDisplay = WidgetDisplaySource.resolveDisplaySnapshot(currentDisplay, chartHistory, activeSensorSerial)
         val viewMode = resolvedDisplay?.viewMode ?: WidgetDisplaySource.resolveViewMode(activeSensorSerial)
         val dataState = WidgetDisplaySource.resolveDataState(resolvedDisplay, chartHistory, activeSensorSerial)

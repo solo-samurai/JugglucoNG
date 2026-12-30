@@ -175,5 +175,21 @@ object CausalGlucoseFilter {
         return filtered
     }
 
+    /**
+     * Nightscout polls are interleaved unsigned epoch seconds and lane values, oldest first.
+     * Raw polls use tenths of mmol/L. Return in the original unit for the native calibration
+     * bridge. Zero means keep the input, including a missing lane.
+     */
+    @JvmStatic
+    fun estimateUpload(samples: IntArray, raw: Boolean): Int {
+        val count = samples.size / 2
+        if (count < 2 || samples.size % 2 != 0) return 0
+        val scale = if (raw) 18.0182 / 10.0 else 1.0
+        val times = LongArray(count) { (samples[it * 2].toLong() and 0xffffffffL) * 1000L }
+        val values = DoubleArray(count) { samples[it * 2 + 1] * scale }
+        val estimate = estimateAt(times, values, count - 1) ?: return 0
+        return Math.round(estimate.mgdl / scale).toInt()
+    }
+
     private fun isValid(value: Double): Boolean = value.isFinite() && value > 0.0
 }

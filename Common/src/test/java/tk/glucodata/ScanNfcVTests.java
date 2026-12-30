@@ -7,6 +7,15 @@ import org.junit.Test;
 
 public class ScanNfcVTests {
     @Test
+    public void setupRecognizesWarmupWithRemainingMinutes() {
+        assertTrue(ScanNfcV.completesSetup((50 << 8) | 5, 0));
+        assertTrue(ScanNfcV.completesSetup(7, 0));
+        assertTrue(ScanNfcV.completesSetup(0, 123));
+        assertFalse(ScanNfcV.completesSetup(0, 0)); // Activation needs another tap.
+        assertFalse(ScanNfcV.completesSetup(17, 0));
+    }
+
+    @Test
     public void decodedLibreScanRequestsHistorySync() {
         assertTrue(ScanNfcV.shouldSyncDecodedHistory(0, 123));
         assertTrue(ScanNfcV.shouldSyncDecodedHistory(5, 0));

@@ -17,10 +17,11 @@ object CurrentDisplaySource {
         val smoothingMinutes: Int,
         val collapseChunks: Boolean,
         /** Estimate with [CausalGlucoseFilter] instead of the averaging window. */
-        val causal: Boolean = false
+        val causal: Boolean = false,
+        val collapseMinutes: Int = if (collapseChunks) DataSmoothing.collapseIntervalMinutes(smoothingMinutes) else 0
     )
 
-    data class Snapshot(
+    data class Snapshot @JvmOverloads constructor(
         val timeMillis: Long,
         val rate: Float,
         val sensorId: String?,
@@ -33,7 +34,10 @@ object CurrentDisplaySource {
         val sharedDisplayValue: Float,
         val sharedMgdl: Int,
         val isMmol: Boolean,
-        val displayValues: DisplayValues
+        val displayValues: DisplayValues,
+        /** Before current-value smoothing. A chart has its own independent filter. */
+        internal val measuredAuto: Float = autoValue,
+        internal val measuredRaw: Float = rawValue,
     ) {
         val primaryValue: Float get() = displayValues.primaryValue
         val primaryStr: String get() = displayValues.primaryStr
@@ -358,7 +362,7 @@ object CurrentDisplaySource {
         // The enriched live point replaces its minute-aligned source; counting both
         // would give one sensor measurement two votes in the fit.
         val history = if (rawHistory != null) recentPoints.filterNot { it === rawHistory } else recentPoints
-        val processedPoints = prepareRecentPointsForCurrent(
+        val (mergedPoints, processedPoints) = prepareRecentPointsForCurrent(
             recentPoints = if (preferIncomingSample && live != null) {
                 history.filter { it.timestamp <= live.timeMillis }
             } else history,
@@ -368,6 +372,7 @@ object CurrentDisplaySource {
             smoothAllData = smoothingMode.smoothAllData,
             smoothingMinutes = smoothingMode.smoothingMinutes,
             collapseChunks = smoothingMode.collapseChunks,
+            intervalMinutes = smoothingMode.collapseMinutes,
             nowMillis = nowMillis,
             preferIncomingSample = preferIncomingSample,
             causal = smoothingMode.causal,
@@ -409,7 +414,19 @@ object CurrentDisplaySource {
             isMmol = isMmol,
             fallbackRate = live?.rate ?: Float.NaN
         )
-        return ResolvedReading(initialSnapshot.copy(rate = canonicalRate), processedPoints, recentPoints)
+        // Only splice a measurement at its actual time. A nearby point used for
+        // display, or a newer sample in an unfinished bucket, belongs to another time.
+        val measured = mergedPoints.lastOrNull {
+            it.timestamp == initialSnapshot.timeMillis &&
+                (it.sensorSerial == null || matchesSensor(it.sensorSerial, sensorId))
+        }
+        val exactLive = live?.takeIf { it.timeMillis == initialSnapshot.timeMillis && matchesSensor(it.sensorId, sensorId) }
+        val snapshot = initialSnapshot.copy(
+            rate = canonicalRate,
+            measuredAuto = measured?.value ?: exactLive?.numericValue ?: Float.NaN,
+            measuredRaw = measured?.rawValue ?: exactLive?.rawNumericValue ?: Float.NaN,
+        )
+        return ResolvedReading(snapshot, processedPoints, recentPoints)
     }
 
     /** The live value for the lane this view mode shows first. */
@@ -435,6 +452,8 @@ object CurrentDisplaySource {
         liveTimeMillis ?: processedPoints.lastOrNull()?.timestamp ?: 0L
     }
 
+    internal data class PreparedPoints(val merged: List<GlucosePoint>, val processed: List<GlucosePoint>)
+
     internal fun prepareRecentPointsForCurrent(
         recentPoints: List<GlucosePoint>,
         current: CurrentGlucoseSource.Snapshot?,
@@ -446,8 +465,9 @@ object CurrentDisplaySource {
         nowMillis: Long = System.currentTimeMillis(),
         preferIncomingSample: Boolean = false,
         causal: Boolean = false,
-        mgdlPerUnit: Float = 1f
-    ): List<GlucosePoint> {
+        mgdlPerUnit: Float = 1f,
+        intervalMinutes: Int = DataSmoothing.collapseIntervalMinutes(smoothingMinutes)
+    ): PreparedPoints {
         val pointsWithCurrent = mergeLivePoint(recentPoints, current, historyStart, viewMode, preferIncomingSample)
         val smoothed = when {
             !smoothAllData -> pointsWithCurrent
@@ -468,15 +488,16 @@ object CurrentDisplaySource {
         // Chunk collapsing is presentation thinning, smoothed or not. A known incoming
         // sample must remain available at its own timestamp for live publication.
         val collapseMinutes = if (collapseChunks && !preferIncomingSample) {
-            DataSmoothing.collapseIntervalMinutes(smoothingMinutes)
+            intervalMinutes
         } else {
             0
         }
-        return if (collapseMinutes > 0) {
+        val processed = if (collapseMinutes > 0) {
             DataSmoothing.collapsePointsForDisplay(smoothed, collapseMinutes, nowMillis)
         } else {
             smoothed
         }
+        return PreparedPoints(pointsWithCurrent, processed)
     }
 
     internal fun localSmoothingMode(): SmoothingMode {
@@ -496,6 +517,7 @@ object CurrentDisplaySource {
         smoothAllData = DataSmoothing.localSmoothingMinutes(smoothingMinutes, targets) > 0,
         smoothingMinutes = smoothingMinutes,
         collapseChunks = DataSmoothing.localCollapseMinutes(smoothingMinutes, targets) > 0,
+        collapseMinutes = DataSmoothing.localCollapseMinutes(smoothingMinutes, targets),
         causal = causal
     )
 

@@ -39,9 +39,8 @@ class DataSmoothingStringsTests {
         val checked = ArrayList<String>()
         for (file in stringFiles()) {
             val match = value(file, "data_smoothing_collapse_desc_match")
-            val capped = value(file, "data_smoothing_collapse_desc_capped")
+            assertTrue(value(file, "data_smoothing_collapse_desc_capped") == null)
             match?.let { assertTrue("${file.parentFile.name}: _desc_match lost its %1\$d", it.contains("%1\$d")) }
-            capped?.let { assertTrue("${file.parentFile.name}: _desc_capped lost its %1\$d", it.contains("%1\$d")) }
             checked += file.parentFile.name
         }
         assertTrue("expected the default locale and the translations, got $checked", checked.size >= 15)
@@ -49,7 +48,7 @@ class DataSmoothingStringsTests {
 
     @Test
     fun noLocaleStillShowsTheSummaryLinesInEnglish() {
-        val english = listOf("data_smoothing_collapse_desc_match", "data_smoothing_collapse_desc_capped", "data_smoothing_collapse_summary_format")
+        val english = listOf("data_smoothing_collapse_desc_match", "data_smoothing_collapse_summary_format")
             .associateWith { value(File(resDir, "values/strings.xml"), it) }
         for (file in stringFiles().filter { it.parentFile.name != "values" }) {
             for ((key, en) in english) {

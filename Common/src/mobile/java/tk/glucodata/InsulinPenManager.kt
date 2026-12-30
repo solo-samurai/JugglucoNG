@@ -102,6 +102,7 @@ object InsulinPenManager {
         _enabled.value = enabled
         prefs.edit().putBoolean(ENABLED_KEY, enabled).apply()
         syncBackgroundReceiver(Applic.app)
+        MainActivity.refreshNfcReader()
     }
 
     private val _backgroundImportEnabled = MutableStateFlow(prefs.getBoolean(BACKGROUND_IMPORT_KEY, false))

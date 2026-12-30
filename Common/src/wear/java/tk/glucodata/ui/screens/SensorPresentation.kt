@@ -2,6 +2,8 @@ package tk.glucodata.ui.screens
 
 import android.text.format.DateUtils
 import tk.glucodata.Applic
+import tk.glucodata.ManagedPresentationLifecycle
+import tk.glucodata.ManagedPresentationLifecycleSync
 import tk.glucodata.Natives
 import tk.glucodata.Notify
 import tk.glucodata.R
@@ -40,7 +42,17 @@ internal fun resolveWearSensorLifecycle(
     nativeSnapshot: LongArray?,
     nowMs: Long,
     mirroredICan: WearICanLifecycle? = null,
+    mirroredManaged: ManagedPresentationLifecycle? = null,
 ): WearSensorLifecycle {
+    if (mirroredManaged != null) {
+        val summary = ManagedSensorStatusPolicy.resolveLifecycleSummary(
+            startTimeMs = mirroredManaged.startMs, officialEndMs = mirroredManaged.officialEndMs,
+            expectedEndMs = mirroredManaged.expectedEndMs,
+            sensorAgeHours = ((nowMs - mirroredManaged.startMs).coerceAtLeast(0L) / DateUtils.HOUR_IN_MILLIS)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), nowMs = nowMs,
+        )
+        return WearSensorLifecycle(mirroredManaged.startMs, summary.daysText, summary.progress)
+    }
     if (mirroredICan != null) {
         val ageHours = ((nowMs - mirroredICan.startMs).coerceAtLeast(0L) / DateUtils.HOUR_IN_MILLIS).toInt()
         val summary = ManagedSensorStatusPolicy.resolveLifecycleSummary(
@@ -122,7 +134,9 @@ internal fun loadWearSensorPresentation(sensorId: String, nowMs: Long): WearSens
     val readsLocally = SensorOwnershipRuntime.readsLocally(sensorId)
     val mirroredICan = if (!readsLocally)
         WearICanLifecycleStore.lookup(Applic.app, sensorId) else null
-    val lifecycle = resolveWearSensorLifecycle(managed, nativeSnapshot, nowMs, mirroredICan)
+    val mirroredManaged = if (!readsLocally)
+        ManagedPresentationLifecycleSync.lookup(Applic.app, sensorId) else null
+    val lifecycle = resolveWearSensorLifecycle(managed, nativeSnapshot, nowMs, mirroredICan, mirroredManaged)
     val usableTimes = 1L..WearLiveTimeWindow.latestAllowedMs(nowMs)
     val managedReading = runCatching {
         ManagedSensorRuntime.resolveCurrentSnapshot(sensorId, Long.MAX_VALUE)?.timeMillis

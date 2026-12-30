@@ -348,7 +348,7 @@ internal class PeerSensorChartSeries(
 internal fun resolveDashboardChart(inputs: ChartResolutionInputs): ChartResolution {
     fun smooth(points: List<GlucosePoint>) = buildSmoothedChartData(
         tk.glucodata.data.HistoryRepository.withoutReleasedSeals(points),
-        inputs.graphSmoothingMinutes, inputs.graphCollapseMinutes,
+        inputs.graphSmoothingMinutes, inputs.graphCollapseMinutes, inputs.causalSmoothing, inputs.isMmol,
     )
     val renderData = smooth(inputs.safeData)
     val display = inputs.multiSensorDisplay
@@ -543,11 +543,15 @@ internal fun previewCenterTimeContainingViewport(
     }
 }
 
-private fun buildSmoothedChartData(
+internal fun buildSmoothedChartData(
     points: List<GlucosePoint>,
     smoothingMinutes: Int,
-    collapseMinutes: Int
+    collapseMinutes: Int,
+    causal: Boolean,
+    isMmol: Boolean,
 ): List<GlucosePoint> = tk.glucodata.GlucoseSmoothing.smooth(
+    causal = causal,
+    isMmol = isMmol,
     points = points,
     smoothingMinutes = smoothingMinutes,
     collapseMinutes = collapseMinutes,
@@ -925,6 +929,7 @@ fun DashboardChartSection(
     predictionSeries: List<GlucosePredictionSeries> = emptyList(),
     graphSmoothingMinutes: Int = 0,
     graphCollapseMinutes: Int = 0,
+    causalSmoothing: Boolean = false,
     previewWindowMode: Int = 0,
     graphLow: Float,
     graphHigh: Float,
@@ -1045,6 +1050,7 @@ fun DashboardChartSection(
                         predictionSeries = predictionSeries,
                         graphSmoothingMinutes = graphSmoothingMinutes,
                         graphCollapseMinutes = graphCollapseMinutes,
+                        causalSmoothing = causalSmoothing,
                         previewWindowMode = previewWindowMode,
                         graphLow = graphLow,
                         graphHigh = graphHigh,
@@ -1324,6 +1330,7 @@ fun InteractiveGlucoseChart(
     predictionSeries: List<GlucosePredictionSeries> = emptyList(),
     graphSmoothingMinutes: Int = 0,
     graphCollapseMinutes: Int = 0,
+    causalSmoothing: Boolean = false,
     previewWindowMode: Int = 0,
     graphLow: Float,
     graphHigh: Float,
@@ -1457,22 +1464,14 @@ fun InteractiveGlucoseChart(
 
 
     val context = LocalContext.current
-    // 1. Get Vibrator & Check Capabilities ONCE (Performance)
+    // 1. Get Vibrator & Check Capabilities ONCE (cached process-wide to avoid Binder IPC on tab switch)
     val hapticsConfig = remember(context) {
         val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             context.getSystemService(Vibrator::class.java)
         } else {
             context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
-
-        // Check if the device has an advanced haptic engine (Linear Resonant Actuator)
-        // primitive_low_tick is the best proxy for "High Quality Motor"
-        val hasCrispHaptics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            vib?.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK) == true
-        } else {
-            false
-        }
-
+        val hasCrispHaptics = ChartPlatformCache.hasCrispHaptics(vib)
         Triple(vib, hasCrispHaptics, context)
     }
 
@@ -1496,12 +1495,8 @@ fun InteractiveGlucoseChart(
     }
     var isAdjustingScrubLabel by remember { mutableStateOf(false) }
     
-    val graphFont = remember(context) {
-        ResourcesCompat.getFont(context, R.font.ibm_plex_sans_var)
-    }
-    val graphFontBold = remember(graphFont) {
-        if (graphFont != null) android.graphics.Typeface.create(graphFont, android.graphics.Typeface.BOLD) else android.graphics.Typeface.DEFAULT_BOLD
-    }
+    val graphFont = remember(context) { ChartPlatformCache.graphFont(context) }
+    val graphFontBold = remember(graphFont) { ChartPlatformCache.graphFontBold(graphFont) }
 
     // Paints
     // In sp, so the axis follows the system font size like every other label (it was a fixed
@@ -1568,7 +1563,7 @@ fun InteractiveGlucoseChart(
     // whole store. See rememberChartResolution.
     val isMmol = if (unit.isNotEmpty()) tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit) else tk.glucodata.ui.util.GlucoseFormatter.isMmolApp()
     val resolutionInputs = remember(
-        safeData, multiSensorDisplay, graphSmoothingMinutes, graphCollapseMinutes,
+        safeData, multiSensorDisplay, graphSmoothingMinutes, graphCollapseMinutes, causalSmoothing,
         mainSensorOwnership, calibrationRevision, selectionRevision, settlingDisplay, viewMode, inputHasCalibration,
         hideInitialWhenCalibrated, inputPrimarySerial, inputPrimaryIdentityColor, isMmol, historyCalibrationGraceMs,
     ) {
@@ -1577,6 +1572,7 @@ fun InteractiveGlucoseChart(
             multiSensorDisplay = multiSensorDisplay,
             graphSmoothingMinutes = graphSmoothingMinutes,
             graphCollapseMinutes = graphCollapseMinutes,
+            causalSmoothing = causalSmoothing,
             mainSensorOwnership = mainSensorOwnership,
             calibrationRevision = calibrationRevision,
             selectionRevision = selectionRevision,
@@ -7763,6 +7759,48 @@ private fun ChartRecomposeScope(
     content: @Composable () -> Unit,
 ) {
     content()
+}
+
+private object ChartPlatformCache {
+    @Volatile
+    private var fontLoaded = false
+    private var cachedFont: android.graphics.Typeface? = null
+    private var cachedBoldFont: android.graphics.Typeface? = null
+
+    @Volatile
+    private var crispHapticsCached: Boolean? = null
+
+    fun graphFont(context: Context): android.graphics.Typeface? {
+        if (!fontLoaded) {
+            val loaded = ResourcesCompat.getFont(context, R.font.ibm_plex_sans_var)
+            cachedFont = loaded
+            cachedBoldFont = if (loaded != null) {
+                android.graphics.Typeface.create(loaded, android.graphics.Typeface.BOLD)
+            } else {
+                android.graphics.Typeface.DEFAULT_BOLD
+            }
+            fontLoaded = true
+        }
+        return cachedFont
+    }
+
+    fun graphFontBold(font: android.graphics.Typeface?): android.graphics.Typeface =
+        cachedBoldFont ?: if (font != null) {
+            android.graphics.Typeface.create(font, android.graphics.Typeface.BOLD)
+        } else {
+            android.graphics.Typeface.DEFAULT_BOLD
+        }
+
+    fun hasCrispHaptics(vibrator: Vibrator?): Boolean {
+        crispHapticsCached?.let { return it }
+        val supported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            vibrator?.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK) == true
+        } else {
+            false
+        }
+        crispHapticsCached = supported
+        return supported
+    }
 }
 
 private fun resolveGraphRangeDefaults(

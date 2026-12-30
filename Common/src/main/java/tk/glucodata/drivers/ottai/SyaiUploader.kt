@@ -115,7 +115,7 @@ internal class SyaiUploadQueue(saved: JSONObject? = null) {
 
         fun entry(r: OttaiRecord, mmol: Float, sampleMs: Long, receivedAtMs: Long): JSONObject {
             val glucose = mmol.toDouble()
-            return JSONObject().put("runSec", r.runtimeSec).put("voltage", r.voltage)
+            return JSONObject().put("runSec", r.elapsedSec).put("voltage", r.voltage)
                 .put("timeAppReceive", receivedAtMs).put("frontIdx", r.dataNo)
                 .put("glucose", glucose).put("cgmGlucose", glucose).put("adjGlucose", glucose)
                 .put("current", r.rawCurrent).put("time", sampleMs).put("glucoseStatus", 0)

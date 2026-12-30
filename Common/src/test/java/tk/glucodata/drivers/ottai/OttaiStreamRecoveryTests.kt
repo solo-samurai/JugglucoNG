@@ -273,6 +273,202 @@ class OttaiStreamRecoveryTests {
         assertEquals(arrival, manager.getCurrentSnapshot(Long.MAX_VALUE)?.timeMillis)
     }
 
+    private fun nineByteReading(n: Int, start: Long = oldStart): OttaiReading {
+        val record = reading(n).record.copy(sensorElapsedSec = n * 60 + 62)
+        return OttaiReading(record, 7.2, if (start > 0L) start + record.elapsedSec * 1000L else 0L, true)
+    }
+
+    private fun restorePublished(n: Int, timeMs: Long) {
+        val context = RuntimeEnvironment.getApplication() as Applic
+        OttaiRegistry.saveActiveTimeMs(context, sensor, oldStart)
+        OttaiRegistry.saveLastDataNo(context, sensor, n)
+        OttaiRegistry.saveLastPublishedGlucoseAtMs(context, sensor, timeMs)
+        OttaiRegistry.saveContinuityBaseline(context, sensor, n, timeMs, 7.2f, 13_411)
+        val journal = OttaiDatingJournal()
+        journal.note(n, timeMs)
+        OttaiRegistry.saveDatingJournal(context, sensor, journal.serialize())
+        manager.restoreFromPersistence(context)
+    }
+
+    @Test
+    fun earlyNotifyAfterRestartDoesNotLoseAMinute() {
+        val previous = nineByteReading(119).monitorTimeMs
+        restorePublished(119, previous)
+        val r = nineByteReading(120)
+        val arrival = r.monitorTimeMs - 1_000L
+        val emitted = invoke("emitReading", r, true, arrival, listOf(r), 0, true)!!
+        assertEquals(previous + 59_000L, emittedLong(emitted, "sampleMs"))
+        assertTrue(emittedBoolean(emitted, "publishCurrent"))
+        assertTrue(emittedBoolean(emitted, "persist"))
+        assertEquals(Triple(arrival, false, false), liveEmission(r, arrival + 5_000L))
+    }
+
+    @Test
+    fun repeatedPollAfterUpgradeKeepsTheSecondsOfTheOldNotify() {
+        val previous = reading(120).monitorTimeMs + 20_000L
+        restorePublished(120, previous)
+        val (sampleMs, published) = liveEmission(nineByteReading(120), previous + 50_000L)
+        assertEquals(previous, sampleMs)
+        assertFalse(published)
+    }
+
+    @Test
+    fun earlyRepeatCannotMoveTheSavedTimeBackToTheStartOfTheMinute() {
+        val previous = reading(120).monitorTimeMs + 20_000L
+        restorePublished(120, previous)
+        val (sampleMs, published) = liveEmission(nineByteReading(120), previous + 10_000L)
+        assertEquals(previous, sampleMs)
+        assertFalse(published)
+    }
+
+    @Test
+    fun aChangedDelayCannotMoveTheNextCounterBehindTheLastOne() {
+        val previous = nineByteReading(119).monitorTimeMs
+        restorePublished(119, previous)
+        val r = nineByteReading(120)
+        val changed = r.copy(
+            record = r.record.copy(sensorElapsedSec = r.record.elapsedSec + 30),
+            monitorTimeMs = r.monitorTimeMs + 30_000L,
+        )
+        val arrival = previous + 59_000L
+        assertEquals(Triple(arrival, true, true), liveEmission(changed, arrival))
+    }
+
+    @Test
+    fun historyReplayKeepsTheSavedMinuteWhenSensorSecondsChange() {
+        val start = oldStart + 57_000L
+        set("materials", (get("materials") as OttaiRegistry.DeviceMaterials).copy(activeTimeMs = start))
+        val batch = listOf(62, 63, 63).mapIndexed { i, offset ->
+            val n = 119 + i
+            val record = reading(n).record.copy(sensorElapsedSec = n * 60 + offset)
+            OttaiReading(record, 7.2, start + record.elapsedSec * 1000L, true)
+        }
+        val arrival = batch.last().monitorTimeMs + 19_000L
+        val history = batch.mapIndexed { i, r -> invoke("emitReading", r, false, arrival, batch, i, false)!! }
+        invoke("storeDecodedReadings", history, false)
+        assertEquals(batch.map { it.monitorTimeMs }, submitted.single())
+
+        val saved = OttaiRegistry.loadDatingJournal(RuntimeEnvironment.getApplication(), sensor)
+        set("datingJournal", OttaiDatingJournal.parse(saved))
+        val middle = batch[1]
+        assertEquals(0L, middle.monitorTimeMs % 60_000L)
+        val replay = invoke("emitReading", middle, false, arrival, listOf(middle), 0, false)!!
+        invoke("storeDecodedReadings", listOf(replay), false)
+        assertEquals(listOf(middle.monitorTimeMs), submitted.last())
+    }
+
+    @Test
+    fun backfillBeforeAnUpgradeKeepsEachReadingInItsOwnMinute() {
+        val previous = reading(120).monitorTimeMs
+        restorePublished(120, previous)
+        val next = nineByteReading(121)
+        val arrival = next.monitorTimeMs + 19_000L
+        assertEquals(Triple(next.monitorTimeMs, true, true), liveEmission(next, arrival))
+        (get("datingJournal") as OttaiDatingJournal).note(121, next.monitorTimeMs)
+        val batch = (118..121).map { nineByteReading(it) }
+        val history = batch.mapIndexed { i, r -> invoke("emitReading", r, false, arrival, batch, i, false)!! }
+        invoke("storeDecodedReadings", history, false)
+        assertEquals(listOf(previous - 120_000L, previous - 60_000L, previous, next.monitorTimeMs), submitted.single())
+    }
+
+    @Test
+    fun historyFirstDoesNotClaimTheLivePublicationAfterUpgrade() {
+        val previous = reading(120).monitorTimeMs
+        restorePublished(120, previous)
+        val next = nineByteReading(121)
+        val arrival = next.monitorTimeMs + 19_000L
+        val history = invoke("emitReading", next, false, arrival, listOf(next), 0, false)!!
+        assertFalse(emittedBoolean(history, "publishCurrent"))
+        assertEquals(Triple(next.monitorTimeMs, true, false), liveEmission(next, arrival))
+        assertEquals(Triple(next.monitorTimeMs, false, false), liveEmission(next, arrival + 2_000L))
+    }
+
+    @Test
+    fun wireClockDatesHistoryAndNotifyWithoutAdoptingTheArrivalPhase() {
+        set("streamStartTimeMs", oldStart)
+        val r = nineByteReading(120)
+        assertEquals(r.monitorTimeMs, invoke("resolveSampleTimeMs", r, false, 0L))
+        val arrival = r.monitorTimeMs + 19_000L
+        val emitted = invoke("emitReading", r, true, arrival, listOf(r), 0, true)!!
+        assertEquals(r.monitorTimeMs, emittedLong(emitted, "sampleMs"))
+        assertTrue(emittedBoolean(emitted, "publishCurrent"))
+        assertEquals(Triple(r.monitorTimeMs, false, false), liveEmission(r, arrival + 7_000L))
+        assertEquals(nineByteReading(80).monitorTimeMs, invoke("resolveSampleTimeMs", nineByteReading(80), false, 0L))
+        val next = nineByteReading(121)
+        val later = next.copy(record = next.record.copy(sensorElapsedSec = next.record.elapsedSec + 1))
+        assertEquals(next.monitorTimeMs + 1_000L, invoke("resolveSampleTimeMs", later, true, arrival + 60_000L))
+        val wrongSlot = next.copy(record = next.record.copy(sensorElapsedSec = next.record.elapsedSec + 30))
+        assertEquals(next.monitorTimeMs, invoke("resolveSampleTimeMs", wrongSlot, false, 0L))
+        assertEquals(oldStart, manager.getStartTimeMs())
+        assertEquals(oldStart + 62_000L, get("streamStartTimeMs"))
+    }
+
+    @Test
+    fun upgradeDoesNotRepublishTheLastCounterAtTheNewDate() {
+        val n = 120
+        val previous = reading(n).monitorTimeMs
+        set("lastDataNo", n)
+        (get("datingJournal") as OttaiDatingJournal).note(n, previous)
+        (get("currentReadingState") as OttaiCurrentReadingState).restorePublishedHighWater(previous)
+        val r = nineByteReading(n)
+        val first = liveEmission(r, previous + 81_000L)
+        assertEquals(previous, first.first)
+        assertFalse(first.second)
+        assertEquals(previous, liveEmission(r, previous + 88_000L).first)
+        val next = nineByteReading(n + 1)
+        assertEquals(Triple(next.monitorTimeMs, true, true), liveEmission(next, previous + 141_000L))
+    }
+
+    @Test
+    fun activationInferredFromLiveElapsedSecondsDoesNotAbsorbTheOffsetTwice() {
+        set("materials", (get("materials") as OttaiRegistry.DeviceMaterials).copy(activeTimeMs = 0L))
+        val arrival = System.currentTimeMillis() - 60_000L
+        val first = nineByteReading(120, 0L).copy(monitorTimeMs = arrival - 12_000L) // provisional only
+        val activation = arrival - first.record.elapsedSec * 1000L
+        assertEquals(arrival, invoke("resolveSampleTimeMs", first, true, arrival))
+        assertEquals(activation, manager.getStartTimeMs())
+        invoke("resolveSampleTimeMs", nineByteReading(121, 0L), true, arrival + 74_000L) // delayed poll
+        assertEquals(activation, (get("materials") as OttaiRegistry.DeviceMaterials).activeTimeMs)
+    }
+
+    @Test
+    fun localActivationIsPreservedAcrossDelayedWireFrames() {
+        val activation = System.currentTimeMillis() - 10_000_000L
+        set("activationCommandSentAtMs", activation)
+        set("materials", (get("materials") as OttaiRegistry.DeviceMaterials).copy(activeTimeMs = 0L))
+        for (n in 120..121) {
+            val r = nineByteReading(n, 0L)
+            val actual = activation + r.record.elapsedSec * 1000L
+            assertEquals(actual, invoke("resolveSampleTimeMs", r, true, actual + 14_000L))
+        }
+        assertEquals(activation, (get("materials") as OttaiRegistry.DeviceMaterials).activeTimeMs)
+    }
+
+    @Test
+    fun previouslyInferredRecordZeroCannotMoveALiveReadingIntoTheFuture() {
+        val r = nineByteReading(120)
+        val legacy = reading(120).monitorTimeMs
+        assertEquals(legacy, invoke("resolveSampleTimeMs", r, true, legacy + 2_000L))
+    }
+
+    @Test
+    fun steadyNotifyLagAloneDoesNotProveTheMeasurementIsNewer() {
+        // These delays come from the Dec 29 log. A steady delay alone
+        // cannot tell us whether the start time is wrong or the packet arrived late.
+        val lagSeconds = listOf(81, 81, 81, 80, 80, 80, 80, 80, 81, 81, 80, 81, 81, 80, 80, 80)
+        lagSeconds.forEachIndexed { index, lag ->
+            val r = reading(120 + index)
+            val arrival = r.monitorTimeMs + lag * 1_000L
+            val emitted = invoke("emitReading", r, true, arrival, listOf(r), 0, true)!!
+            assertEquals(r.monitorTimeMs, emittedLong(emitted, "sampleMs"))
+            assertTrue(emittedBoolean(emitted, "publishCurrent"))
+            if (index in listOf(0, 4, 6, 8, 11, 15)) {
+                assertEquals(Triple(r.monitorTimeMs, false, false), liveEmission(r, arrival + 1_000L))
+            }
+        }
+        assertEquals(oldStart, get("streamStartTimeMs"))
+    }
+
     @Test
     fun firstNotifyCannotBypassTheBoundedCorrectionWithACounterFourAhead() {
         val arrival = 1_793_229_351_000L

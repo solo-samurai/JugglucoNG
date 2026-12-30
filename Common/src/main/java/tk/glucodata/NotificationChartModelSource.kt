@@ -15,9 +15,13 @@ object NotificationChartModelSource {
     internal fun smoothPoints(points: List<GlucosePoint>, minutes: Int, collapse: Boolean): List<GlucosePoint> =
         smoothPoints(points, minutes, if (collapse) DataSmoothing.collapseIntervalMinutes(minutes) else 0)
 
-    internal fun smoothPoints(points: List<GlucosePoint>, minutes: Int, collapseMinutes: Int): List<GlucosePoint> =
+    @JvmStatic
+    fun smoothPoints(
+        points: List<GlucosePoint>, minutes: Int, collapseMinutes: Int,
+        causal: Boolean = false, isMmol: Boolean = false,
+    ): List<GlucosePoint> =
         GlucoseSmoothing.smooth(
-            points, minutes, collapseMinutes,
+            points, minutes, collapseMinutes, causal = causal, isMmol = isMmol,
             timestamp = { it.timestamp }, value = { it.value }, rawValue = { it.rawValue },
             sensorSerial = { it.sensorSerial },
             withValues = { source, auto, raw ->
@@ -55,6 +59,7 @@ object NotificationChartModelSource {
             .getOrDefault(tk.glucodata.chart.MainSensorOwnership.NONE)
 
         val smoothingMinutes = DataSmoothing.graphSmoothingMinutes(context)
+        val causal = DataSmoothing.useCausalFilter(context)
         val collapse = DataSmoothing.graphCollapseMinutes(context)
         val inputs = ArrayList<HistoryChartModelBuilder.SeriesInput>(peers.size + 1)
         inputs.add(
@@ -63,7 +68,7 @@ object NotificationChartModelSource {
                 isPrimary = true,
                 viewMode = primaryViewMode,
                 colorArgb = SensorVisuals.colorArgb(primary),
-                points = smoothPoints(primaryPoints, smoothingMinutes, collapse),
+                points = smoothPoints(primaryPoints, smoothingMinutes, collapse, causal, Applic.unit == 1),
             )
         )
         (peers + previous).forEach { peer ->
@@ -73,7 +78,7 @@ object NotificationChartModelSource {
                     isPrimary = false,
                     viewMode = peer.viewMode,
                     colorArgb = peer.color,
-                    points = smoothPoints(peer.points, smoothingMinutes, collapse),
+                    points = smoothPoints(peer.points, smoothingMinutes, collapse, causal, Applic.unit == 1),
                     hasCalibration = peer.hasCalibration,
                 )
             )

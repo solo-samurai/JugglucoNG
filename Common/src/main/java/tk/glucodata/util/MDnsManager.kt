@@ -23,7 +23,10 @@ class MDnsManager(private val context: Context) {
     
     @Volatile
     private var registeredServiceName: String? = null
+    @Volatile
     private var registrationListener: NsdManager.RegistrationListener? = null
+    private var registrationGeneration = 0L // guarded by this manager
+    private val main = Handler(Looper.getMainLooper())
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     
     /**
@@ -34,13 +37,17 @@ class MDnsManager(private val context: Context) {
      * NSD TXT record values are limited to 255 bytes each, so we chunk
      * the JSON across multiple keys (j0, j1, j2, ...) if needed.
      */
+    @Synchronized
     fun registerService(
         deviceName: String,
         port: Int = 8795,
         mirrorJson: String = "",
+        onRegistered: (deviceName: String) -> Unit = {},
         // Android accepts the request first and can still fail it later, on the main thread.
         onFailed: () -> Unit = {},
     ): Boolean {
+        unregisterService()
+        val generation = ++registrationGeneration
         // setAttribute throws past Android's TXT limits (255 bytes per entry, ~1300 in total).
         val serviceInfo = try {
             NsdServiceInfo().apply {
@@ -61,43 +68,87 @@ class MDnsManager(private val context: Context) {
             return false
         }
 
-        registrationListener = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(NsdServiceInfo: NsdServiceInfo) {
-                if (registrationListener === this) registeredServiceName = NsdServiceInfo.serviceName
-                Log.d("MDNS", "Service registered: ${NsdServiceInfo.serviceName}")
+        val listener = object : NsdManager.RegistrationListener {
+            private var unregisterRetries = 0
+
+            override fun onServiceRegistered(info: NsdServiceInfo) {
+                val accepted = synchronized(this@MDnsManager) {
+                    if (registrationListener !== this) false else {
+                        registeredServiceName = info.serviceName
+                        true
+                    }
+                }
+                if (!accepted) {
+                    // The system can finish registration after navigation or a
+                    // replacement offer already cancelled it. Retire this exact
+                    // stale listener; never overwrite or stop the new offer.
+                    unregisterListener(this)
+                    return
+                }
+                main.post {
+                    if (registrationListener === this) {
+                        onRegistered(info.serviceName.removePrefix("JugglucoNG-"))
+                    }
+                }
             }
-            override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+            override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) {
                 Log.e("MDNS", "Registration failed: $errorCode")
-                if (registrationListener !== this) return
-                registeredServiceName = null
-                registrationListener = null
-                Handler(Looper.getMainLooper()).post(onFailed)
-            }
-            override fun onServiceUnregistered(arg0: NsdServiceInfo) {
-                if (registrationListener === this) {
+                synchronized(this@MDnsManager) {
+                    if (registrationListener !== this) return
                     registeredServiceName = null
                     registrationListener = null
                 }
+                main.post {
+                    if (synchronized(this@MDnsManager) { registrationGeneration == generation }) onFailed()
+                }
             }
-            override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {}
+            override fun onServiceUnregistered(info: NsdServiceInfo) {
+                synchronized(this@MDnsManager) {
+                    if (registrationListener === this) {
+                        registeredServiceName = null
+                        registrationListener = null
+                    }
+                }
+            }
+            override fun onUnregistrationFailed(info: NsdServiceInfo, errorCode: Int) {
+                // A failed unregister is not permission to leave an invitation
+                // active. Retry only this retired listener, with bounded work.
+                synchronized(this@MDnsManager) {
+                    if (registrationListener === this || unregisterRetries >= 2) return
+                    unregisterRetries++
+                }
+                main.postDelayed({ unregisterListener(this) }, 250L)
+            }
         }
+        registrationListener = listener
 
         return try {
-            nsdManager.registerService(serviceInfo, NsdManager.PROTOCOL_DNS_SD, registrationListener)
+            nsdManager.registerService(serviceInfo, NsdManager.PROTOCOL_DNS_SD, listener)
             true
         } catch (e: Exception) {
             Log.e("MDNS", "Register error", e)
+            if (registrationListener === listener) {
+                registrationListener = null
+                registeredServiceName = null
+            }
+            unregisterListener(listener)
             false
         }
     }
 
+    private fun unregisterListener(listener: NsdManager.RegistrationListener) {
+        // Android may already have removed this listener. A late successful
+        // callback still goes through onServiceRegistered and retries cleanup.
+        try { nsdManager.unregisterService(listener) } catch (_: Exception) {}
+    }
+
+    @Synchronized
     fun unregisterService() {
-        try {
-            registrationListener?.let { nsdManager.unregisterService(it) }
-        } catch (e: Exception) {}
-        // The callbacks of a dropped listener no longer reach this state, so clear it here.
+        val old = registrationListener
+        registrationGeneration++
         registrationListener = null
         registeredServiceName = null
+        old?.let(::unregisterListener)
     }
 
     // Scanning (Follower side)

@@ -24,6 +24,7 @@
 #include <string_view>
 #include "datbackup.hpp"
 #include "mirrorstatus.hpp"
+#include "wearclonesource.hpp"
 #include "net/netstuff.hpp"
 #include "mirrorerror.h"
 #include "net/Connect.hpp"
@@ -184,6 +185,37 @@ extern "C" JNIEXPORT jstring JNICALL   fromjava(mirrorStatus)(JNIEnv *envin, jcl
 	return envin->NewStringUTF(text.get());
 	}
 
+static bool isWearCloneReceiver(const passhost_t &host) {
+    return !host.wearos && host.hasname && host.haspass() && host.receivedatafrom() &&
+           isWearCloneSourceLabel(host.getname());
+}
+
+static constexpr std::string_view wearSourceIdentityPrefix = "wear-source:";
+static bool matchesWearCloneReceiver(const passhost_t &host, std::string_view identity) {
+    if (!isWearCloneReceiver(host)) return false;
+    if (identity.starts_with(wearSourceIdentityPrefix))
+        return identity.substr(wearSourceIdentityPrefix.size()) == host.getname();
+    // Legacy Hybrid receiver mapping was the ICE label. Preserve its route and
+    // deny takeover on upgrade even before the next authenticated WCS packet.
+    return host.ICE && host.getICEname() == identity;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL fromjava(isWearCloneReceiverConnection)(
+        JNIEnv *env, jclass, jstring connectionIdentity) {
+    if (!backup || !connectionIdentity) return false;
+    const char *identity = env->GetStringUTFChars(connectionIdentity, nullptr);
+    if (!identity) return false;
+    bool matches = false;
+    for (int i = 0; i < backup->gethostnr(); ++i) {
+        if (matchesWearCloneReceiver(getBackupHosts()[i], identity)) {
+            matches = true;
+            break;
+        }
+    }
+    env->ReleaseStringUTFChars(connectionIdentity, identity);
+    return matches;
+}
+
 extern "C" JNIEXPORT jint JNICALL fromjava(getCloneConnectionTransport)(
         JNIEnv *env, jclass, jstring connectionIdentity) {
     if (!backup || !connectionIdentity)
@@ -194,7 +226,8 @@ extern "C" JNIEXPORT jint JNICALL fromjava(getCloneConnectionTransport)(
     int transport = clone_transport_unknown;
     for (int allindex = 0; allindex < backup->gethostnr(); ++allindex) {
         const passhost_t &host = getBackupHosts()[allindex];
-        if (!host.ICE || host.getICEname() != identity)
+        if (!host.ICE || (std::string_view(identity).starts_with(wearSourceIdentityPrefix)
+                ? !matchesWearCloneReceiver(host, identity) : host.getICEname() != identity))
             continue;
         Connect *connection = connections[allindex];
         if (!connection)

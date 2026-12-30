@@ -11,6 +11,7 @@ import android.nfc.Tag
  * the call site skips (P2) — the stub it had was an empty method.
  */
 interface NovoPenScan {
+    fun isEnabled(): Boolean
     fun onTag(activity: MainActivity, tag: Tag)
 }
 

@@ -2058,11 +2058,10 @@ public class NotificationChartDrawer {
 
         int smoothingMinutes = DataSmoothing.graphSmoothingMinutes(context);
         int collapseMinutes = DataSmoothing.graphCollapseMinutes(context);
-        List<GlucosePoint> renderSource = DataSmoothing.smoothNativePoints(
-                data,
-                smoothingMinutes,
-                collapseMinutes
-        );
+        boolean causal = DataSmoothing.useCausalFilter(context) && smoothingMinutes > 0;
+        List<GlucosePoint> renderSource = causal && data != null
+                ? NotificationChartModelSource.smoothPoints(data, smoothingMinutes, collapseMinutes, true, isMmol)
+                : DataSmoothing.smoothNativePoints(data, smoothingMinutes, collapseMinutes);
 
         // Filter data to visible range
         List<GlucosePoint> visiblePoints = new ArrayList<>();
@@ -2087,10 +2086,9 @@ public class NotificationChartDrawer {
                 if (series == null || series.points == null || series.points.size() < 2) {
                     continue;
                 }
-                List<GlucosePoint> renderPeer = DataSmoothing.smoothNativePoints(
-                        series.points,
-                        smoothingMinutes,
-                        collapseMinutes);
+                List<GlucosePoint> renderPeer = causal
+                        ? NotificationChartModelSource.smoothPoints(series.points, smoothingMinutes, collapseMinutes, true, isMmol)
+                        : DataSmoothing.smoothNativePoints(series.points, smoothingMinutes, collapseMinutes);
                 ArrayList<GlucosePoint> visiblePeerPoints = new ArrayList<>();
                 if (renderPeer != null) {
                     for (GlucosePoint p : renderPeer) {

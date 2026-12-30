@@ -56,6 +56,7 @@ class SettingsRegistryTests {
                 KEY_SMOOTHING_EXCHANGE_OUTPUTS_ONLY,
                 KEY_SMOOTHING_CAUSAL_LIVE,
                 KEY_SMOOTHING_TARGETS,
+                KEY_SMOOTHING_INTERVAL,
                 KEY_PREDICTION_ENABLED,
                 KEY_PREDICTION_TREND_MOMENTUM,
                 KEY_PREDICTION_CARB_RATIO,

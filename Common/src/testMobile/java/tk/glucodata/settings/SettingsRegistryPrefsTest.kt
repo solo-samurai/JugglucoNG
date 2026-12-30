@@ -48,4 +48,50 @@ class SettingsRegistryPrefsTest {
 
         assertEquals(360, SettingsRegistry.PREDICTION_HORIZON.readIntClamped(context))
     }
+
+    @Test fun firstEnableSelectsKalmanAndSubsequentEnablesKeepTheChosenMethod() {
+        val smoothing = tk.glucodata.DataSmoothing
+        assertEquals(false, smoothing.isEnabled(context))
+        smoothing.setEnabled(context, true)
+        assertEquals(true, smoothing.useCausalFilter(context))
+        smoothing.setUseCausalFilter(context, false)
+        smoothing.setMinutes(context, 7)
+        smoothing.setEnabled(context, false)
+        smoothing.setEnabled(context, true)
+        assertEquals(false, smoothing.useCausalFilter(context))
+        assertEquals(7, smoothing.getMinutes(context))
+    }
+
+    @Test fun legacyWindowWithoutAMethodKeepsMovingAverageAcrossDisableAndEnable() {
+        SettingsRegistry.SMOOTHING_MINUTES.prefs(context)!!.edit().putInt(KEY_SMOOTHING_MINUTES, 3).commit()
+        val smoothing = tk.glucodata.DataSmoothing
+        smoothing.setEnabled(context, false)
+        smoothing.setEnabled(context, true)
+        assertEquals(false, smoothing.useCausalFilter(context))
+        assertEquals(3, smoothing.getMinutes(context))
+    }
+
+    @Test fun anExplicitMovingAverageChoiceWinsEvenWithoutAWindow() {
+        val smoothing = tk.glucodata.DataSmoothing
+        smoothing.setUseCausalFilter(context, false)
+        smoothing.setEnabled(context, true)
+        assertEquals(false, smoothing.useCausalFilter(context))
+    }
+
+    @Test fun oldIntervalSurvivesFirstWindowEditAndNewIntervalSurvivesMasterAndMethodChanges() {
+        val prefs = SettingsRegistry.SMOOTHING_MINUTES.prefs(context)!!
+        prefs.edit().putInt(KEY_SMOOTHING_MINUTES, 3).putInt(KEY_SMOOTHING_TARGETS, 63).commit()
+        val smoothing = tk.glucodata.DataSmoothing
+        assertEquals(3, smoothing.exchangeThrottleIntervalMinutes(context))
+        smoothing.setMinutes(context, 13)
+        assertEquals(3, smoothing.graphCollapseMinutes(context))
+        smoothing.setTargets(context, smoothing.targets(context).copy(intervalMinutes = 2))
+        smoothing.setUseCausalFilter(context, true)
+        smoothing.setEnabled(context, false)
+        assertEquals(0, smoothing.exchangeThrottleIntervalMinutes(context))
+        smoothing.setEnabled(context, true)
+        assertEquals(2, smoothing.localCollapseMinutes(context))
+        assertEquals(13, smoothing.getMinutes(context))
+        org.junit.Assert.assertTrue(smoothing.useCausalFilter(context))
+    }
 }

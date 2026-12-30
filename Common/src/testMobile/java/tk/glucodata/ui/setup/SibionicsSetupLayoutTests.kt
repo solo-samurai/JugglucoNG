@@ -125,7 +125,7 @@ class SibionicsSetupLayoutTests {
         }
 
         compose.onNodeWithText(string(R.string.continue_action)).assertDoesNotExist()
-        compose.onNodeWithText(string(R.string.cgm_readiness_setup_title)).assertExists()
+        compose.onNode(hasContentDescription(string(R.string.cgm_readiness_dismiss_action)) and hasClickAction()).assertExists()
 
         val targetRow = row(SibionicsType.SIBIONICS2)
         targetRow.performScrollTo().assertFullyVisible()

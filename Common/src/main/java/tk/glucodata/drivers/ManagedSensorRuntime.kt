@@ -4,6 +4,7 @@ import tk.glucodata.SensorBluetooth
 import tk.glucodata.SensorIdentity
 import tk.glucodata.Applic
 import tk.glucodata.drivers.aidex.AiDexRetainedCalibration
+import tk.glucodata.drivers.anytime.AnytimeRegistry
 
 object ManagedSensorRuntime {
     // resolveDriver builds a full UI snapshot per driver just to match a sensor, so the calibration
@@ -82,7 +83,8 @@ object ManagedSensorRuntime {
         integratesUserCalibrationCache[key]?.let { return it }
         // No driver yet: don't cache — the answer can change once the sensor connects.
         val driver = resolveDriver(resolved)
-            ?: return AiDexRetainedCalibration.integrates(Applic.app, resolved, isRawMode)
+            ?: return AiDexRetainedCalibration.integrates(Applic.app, resolved, isRawMode) ||
+                (!isRawMode && AnytimeRegistry.hasStoredHistory(Applic.app, resolved))
         val result = runCatching { driver.integratesUserCalibration(isRawMode) }.getOrDefault(false)
         integratesUserCalibrationCache[key] = result
         return result

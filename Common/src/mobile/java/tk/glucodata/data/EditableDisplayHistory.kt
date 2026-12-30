@@ -121,6 +121,7 @@ internal class EditableDisplayHistory(
     ): Pair<List<ReadingDisplay>, List<SourceWindow>> {
         val sources = ArrayList<SourceWindow>()
         val mmol = Applic.unit == 1
+        val causal = DataSmoothing.useCausalFilter(Applic.app)
         val smoothing = DataSmoothing.graphSmoothingMinutes(Applic.app)
         // Thinning chooses which timestamps to present. The stored keys already
         // made that choice. Reapply it only when selecting a different series.
@@ -131,14 +132,14 @@ internal class EditableDisplayHistory(
                 .filterKeys { affected(sensor, it) }
             if (lanes.isEmpty() || sensor.isBlank()) continue
             val aliases = SensorIdentity.resolveRoomQuerySensorIds(sensor)
-            val start = owned.first().timestamp - GlucoseChartGap.THRESHOLD_MS
+            val start = owned.first().timestamp - if (causal && smoothing > 0) tk.glucodata.CausalGlucoseFilter.WINDOW_MS else GlucoseChartGap.THRESHOLD_MS
             val source = database.historyDao().getReadingsBetweenForSensors(aliases, start, now)
             sources += SourceWindow(aliases, start, now, source)
             val points = HistoryDisplayMerge.mergeReadings(source, sensor).map { reading ->
                 GlucosePoint(reading.timestamp, GlucoseFormatter.displayFromMgDl(reading.value, mmol),
                     GlucoseFormatter.displayFromMgDl(reading.rawValue, mmol)).also { it.sensorSerial = sensor }
             }
-            val byMinute = NotificationChartModelSource.smoothPoints(points, smoothing, collapse)
+            val byMinute = NotificationChartModelSource.smoothPoints(points, smoothing, collapse, causal, mmol)
                 .associateBy { ReadingDisplay.minuteOf(it.timestamp) }
             for ((raw, lane) in lanes) {
                 val series = CalibrationManager.seriesCalibrator(raw, sensor)

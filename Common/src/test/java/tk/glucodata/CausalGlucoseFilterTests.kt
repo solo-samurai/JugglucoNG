@@ -127,4 +127,14 @@ class CausalGlucoseFilterTests {
         )
         assertEquals(200f, lane[11], 1e-3f)
     }
+
+    @Test fun uploadUsesNativeUnitsAndOnlyAvailableHistory() {
+        val stock = intArrayOf(100, 110, 160, 110, 220, 170)
+        val raw = intArrayOf(100, 60, 160, 60, 220, 95)
+        assertEquals(115, NightscoutCalibration.estimateUpload(stock, false))
+        assertEquals(63, NightscoutCalibration.estimateUpload(raw, true))
+        assertEquals(0, NightscoutCalibration.estimateUpload(intArrayOf(100, 60, 160, 0), true))
+        assertEquals(95, NightscoutCalibration.estimateUpload(intArrayOf(100, 60, 1400, 95), true))
+        assertEquals(115, NightscoutCalibration.estimateUpload(intArrayOf(-121, 110, -61, 110, -1, 170), false))
+    }
 }

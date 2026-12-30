@@ -79,6 +79,31 @@ class WearSealedDisplaySyncTests {
     }
 
     @Test
+    fun genericLifecycleTrailerFollowsAllLegacyFieldsAndPreservesWireReadings() {
+        val start = 1_795_000_000_000L
+        val generic = ManagedPresentationLifecycle.validated(start, start + 14 * 86_400_000L,
+            start + 28 * 86_400_000L, 3)!!
+        val old = WearICanLifecycle(start, generic.expectedEndMs)
+        val triples = longArrayOf(start / 1000L + 60L, 1100L, 1080L)
+        fun encode(metadata: ManagedPresentationLifecycle?) = WearSync2.encodeChunk(
+            serial, triples, 0, 1, true, 0L, true, true, intArrayOf(1240), byteArrayOf(0),
+            sourceOrigin = start / 1000L, iCanLifecycle = old, managedLifecycle = metadata,
+        )
+        fun decode(bytes: ByteArray) = ByteBuffer.wrap(bytes).let { buf ->
+            WearSync2.decodeTrailers(buf, 5 + (buf.get(4).toInt() and 0xff) + 16, 1)
+        }
+        val legacy = encode(null)
+        val next = encode(generic)
+        assertTrue(next.take(legacy.size) == legacy.toList())
+        assertEquals(old, decode(next).iCanLifecycle)
+        assertEquals(generic, decode(next).managedLifecycle)
+        assertNull(decode(next.copyOf(next.size - 1)).managedLifecycle)
+        val invalid = next.copyOf()
+        ByteBuffer.wrap(invalid).putLong(next.size - 12, start - 1000)
+        assertNull(decode(invalid).managedLifecycle)
+    }
+
+    @Test
     fun metadataOnlyICanChunkNeedsNoGlucoseSampleAndIsIgnoredByLegacyReceivers() {
         val start = 1_795_000_000_000L
         val lifecycle = WearICanLifecycle(start, start + 28 * 86_400_000L)

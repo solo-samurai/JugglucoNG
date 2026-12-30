@@ -322,6 +322,49 @@ class ICanHealthTimezoneRepairTests {
         assertEquals(12f, ICanTimezoneRepairNatives.stream[at(61) / 1000L]!!, 0.001f)
     }
 
+    @Test fun liveWritesPastDay15KeepNativeHistoryWhenTheActualCapacityFits() {
+        val originMs = seedOldNativeStream(28 * 1440)
+        storeLive(110f, at(0))
+        storeLive(120f, at(1))
+
+        assertEquals(listOf(originMs / 1000L, at(-1) / 1000L, at(0) / 1000L, at(1) / 1000L),
+            ICanTimezoneRepairNatives.stream.keys.toList())
+        assertEquals(ICanTimezoneRepairNatives.activeName, ICanTimezoneRepairNatives.capacityName)
+        assertTrue(ICanTimezoneRepairNatives.rebases.isEmpty())
+        assertEquals(originMs, ICanTimezoneRepairNatives.startMs)
+        assertEquals(9f, ICanTimezoneRepairNatives.stream.getValue(originMs / 1000L), 0f)
+        assertEquals(12f, ICanTimezoneRepairNatives.stream.getValue(at(1) / 1000L), 0f)
+        assertEquals(31.5f, ICanTimezoneRepairNatives.temperatures.getValue(originMs / 1000L), 0f)
+    }
+
+    @Test fun anUnavailableCapacityLookupDoesNotClearNativeHistory() {
+        val originMs = seedOldNativeStream(0)
+        storeLive(110f, at(0))
+        assertTrue(ICanTimezoneRepairNatives.rebases.isEmpty())
+        assertEquals(originMs, ICanTimezoneRepairNatives.startMs)
+        assertEquals(listOf(originMs / 1000L, at(-1) / 1000L, at(0) / 1000L),
+            ICanTimezoneRepairNatives.stream.keys.toList())
+    }
+
+    @Test fun aKnownInsufficientCapacityStillUsesTheExistingMirrorWindow() {
+        seedOldNativeStream(15 * 1440)
+        storeLive(110f, at(0))
+        val windowStartSec = at(0) / 1000L - 15L * 24L * 3600L + 60L
+        assertEquals(listOf(windowStartSec), ICanTimezoneRepairNatives.rebases)
+        assertEquals(listOf(at(0) / 1000L), ICanTimezoneRepairNatives.stream.keys.toList())
+    }
+
+    private fun seedOldNativeStream(capacity: Int): Long {
+        val originMs = base - Duration.ofDays(16).toMillis()
+        ICanTimezoneRepairNatives.activeName = checkNotNull(ICanHealthConstants.nativeLookupSensorAlias(sensor))
+        ICanTimezoneRepairNatives.startMs = originMs
+        ICanTimezoneRepairNatives.capacity = capacity
+        ICanTimezoneRepairNatives.write(originMs / 1000L, 9f, 31.5f)
+        val previous = if (capacity > 0) minOf(at(-1), originMs + (capacity - 1) * 60_000L) else at(-1)
+        ICanTimezoneRepairNatives.write(previous / 1000L, 10f, 32f)
+        return originMs
+    }
+
     @Test fun aSmallBatchIsAnOrdinaryImport() {
         seedLive(0..60)
         assertTrue(flush(61..70))
@@ -433,6 +476,9 @@ class ICanTimezoneRepairNatives {
         var writesRefused = false
         var refusedAt = 0L
         var startMs = 0L
+        var activeName: String? = null
+        var capacity = 0
+        var capacityName: String? = null
 
         fun reset() {
             rebases.clear()
@@ -442,6 +488,9 @@ class ICanTimezoneRepairNatives {
             writesRefused = false
             refusedAt = 0L
             startMs = 0L
+            activeName = null
+            capacity = 0
+            capacityName = null
         }
 
         fun write(time: Long, glucose: Float, temperatureC: Float): Boolean {
@@ -451,11 +500,17 @@ class ICanTimezoneRepairNatives {
             return true
         }
 
+        @JvmStatic @Implementation fun activeSensors(): Array<String>? = activeName?.let { arrayOf(it) }
+        @JvmStatic @Implementation fun getSensorStreamCapacity(name: String): Int {
+            capacityName = name
+            return if (name == activeName) capacity else 0
+        }
         @JvmStatic @Implementation fun str2sensorptr(name: String): Long = if (startMs > 0L) 1L else 0L
         @JvmStatic @Implementation fun getSensorStartmsecFromSensorptr(sensorPtr: Long): Long = startMs
         @JvmStatic @Implementation fun __staticInitializer__() {}
         @JvmStatic @Implementation fun rebaseDirectStreamWindow(sensorId: String, startTimeSec: Long) {
             rebases += startTimeSec
+            if (activeName != null) startMs = startTimeSec * 1000L
             stream.clear()
             temperatures.clear()
             check(!diesAfterRebase)

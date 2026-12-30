@@ -148,6 +148,8 @@ class Libre3BleManager(sensorId: String) :
 
     /** Minute life counts received past [lastLifeCount], waiting for the gap before them to close. */
     private val receivedAhead = TreeSet<Int>()
+    /** Five-minute historic life counts received past [lastHistoricLifeCount], waiting for earlier slots. */
+    private val receivedHistoricAhead = TreeSet<Int>()
     private var highestClinicalSeen = 0
     private var highestHistoricSeen = 0
 
@@ -185,6 +187,10 @@ class Libre3BleManager(sensorId: String) :
     private var backfillDeferred = false
     /** Committed history life count the queued historic request asked up to. */
     private var requestedHistoricCommitted = 0
+    /** Completed historic range waiting for the pending batch to store before settling. */
+    private var pendingHistoricSettlement = 0
+    /** A slot outside the storage clock window prevents completion from skipping that gap. */
+    private var historicRejectedByClock = false
 
     /** Room timestamps written as five-minute fill-ins, which a later minute reading may replace. */
     private val historyFillers: MutableSet<Long> =
@@ -376,7 +382,6 @@ class Libre3BleManager(sensorId: String) :
         Libre3PatchStatus.Attention.INSERTION_FAILED -> "Sensor failed to start"
         Libre3PatchStatus.Attention.ENDED -> "Sensor ended"
         Libre3PatchStatus.Attention.REPLACE -> "Replace sensor"
-        Libre3PatchStatus.Attention.UNKNOWN_ERROR -> "Sensor error ${status.errorData}"
     }
 
     // ---- identity / scanning ----
@@ -931,9 +936,9 @@ class Libre3BleManager(sensorId: String) :
             sensorstartmsec = activationTimeMs()
         }
         r.historicalMgdl?.let { hist ->
-            if (r.historicalLifeCount > 0) addHistoric(r.historicalLifeCount, hist)
-            if (r.historicalLifeCount == lastHistoricLifeCount + Libre3HistoricalPage.INTERVAL_MINUTES) {
-                lastHistoricLifeCount = r.historicalLifeCount
+            if (r.historicalLifeCount > 0) {
+                addHistoric(r.historicalLifeCount, hist)
+                markHistoricReceived(r.historicalLifeCount)
             }
         }
         val mgdl = r.currentMgdl
@@ -1020,8 +1025,8 @@ class Libre3BleManager(sensorId: String) :
                 "event=${status.eventIndex} disconnect=${status.stackDisconnectReason}/${status.appDisconnectReason} " +
                 "statusLife=${status.lifeCount} eventDataRaw=${status.eventDataRaw}",
         )
-        // Only a shut-down sensor stops reconnects. Normal end of wear (errorData 5) keeps
-        // advertising and is shown, not treated as terminal.
+        // Only a shut-down patch state (6 or 8) stops reconnects. Normal end of wear
+        // (patchState 5) keeps advertising and is shown, not treated as terminal.
         if (status.isTerminated) markEnded()
         planBackfill(status.currentLifeCount)
         UiRefreshBus.requestStatusRefresh()
@@ -1089,6 +1094,9 @@ class Libre3BleManager(sensorId: String) :
         noteControlProgress(ControlKind.HISTORIC, page.startLifeCount)
         highestHistoricSeen = maxOf(highestHistoricSeen, page.lastLifeCount)
         page.samples().forEach { (life, mgdl) -> addHistoric(life, mgdl) }
+        for (i in page.words.indices) {
+            markHistoricReceived(page.startLifeCount + i * Libre3HistoricalPage.INTERVAL_MINUTES)
+        }
         scheduleBackfillFlush()
     }
 
@@ -1106,6 +1114,14 @@ class Libre3BleManager(sensorId: String) :
         while (receivedAhead.remove(lastLifeCount + 1)) lastLifeCount++
         // On a first connection nothing is contiguous yet; the first clinical backfill settles it.
         while (receivedAhead.size > 2_000) receivedAhead.pollFirst()
+    }
+
+    /** Keep slots pending until the batch is stored, including slots beyond a gap. */
+    private fun markHistoricReceived(lifeCount: Int) {
+        if (lifeCount <= lastHistoricLifeCount) return
+        receivedHistoricAhead += lifeCount
+        // A 15-day sensor holds ~4,320 five-minute slots; bound memory while covering a full replay.
+        while (receivedHistoricAhead.size > 5_000) receivedHistoricAhead.pollFirst()
     }
 
     private fun planBackfill(currentLifeCount: Int) {
@@ -1133,6 +1149,7 @@ class Libre3BleManager(sensorId: String) :
         val s = session ?: return
         val (kind, plaintext) = controlQueue.removeFirstOrNull() ?: return
         controlInFlight = kind
+        if (kind == ControlKind.HISTORIC) historicRejectedByClock = false
         controlProgress.clear()
         armControlTimeout()
         enqueue(GattOp.Write(Libre3Gatt.PATCH_CONTROL, s.encryptControl(plaintext), "control $kind"))
@@ -1167,27 +1184,17 @@ class Libre3BleManager(sensorId: String) :
     private fun onControlResponse() {
         val settled = controlInFlight ?: return
         handler.removeCallbacks(controlTimeoutRunnable)
-        when (settled) {
-            // Whatever the sensor did not replay is gone; settle the mark so the request is not repeated.
-            ControlKind.CLINICAL -> {
-                if (highestClinicalSeen > lastLifeCount) {
-                    lastLifeCount = highestClinicalSeen
-                    receivedAhead.headSet(lastLifeCount, true).clear()
-                    while (receivedAhead.remove(lastLifeCount + 1)) lastLifeCount++
-                }
-            }
-            // A completed request settles the range it covered even when the sensor had no pages
-            // for it; otherwise every patch status would ask for the same empty range again.
-            ControlKind.HISTORIC ->
-                lastHistoricLifeCount = maxOf(lastHistoricLifeCount, highestHistoricSeen, requestedHistoricCommitted)
+        if (settled == ControlKind.CLINICAL && highestClinicalSeen > lastLifeCount) {
+            lastLifeCount = highestClinicalSeen
+            receivedAhead.headSet(lastLifeCount, true).clear()
+            while (receivedAhead.remove(lastLifeCount + 1)) lastLifeCount++
+        }
+        if (settled == ControlKind.HISTORIC && !historicRejectedByClock) {
+            pendingHistoricSettlement = maxOf(pendingHistoricSettlement, highestHistoricSeen, requestedHistoricCommitted)
         }
         controlInFlight = null
         flushBackfill()
         sendNextControl()
-    }
-
-    private fun persistMarks() {
-        Applic.app?.let { Libre3Persistence.setBackfillMarks(it, sensorId, lastLifeCount, lastHistoricLifeCount) }
     }
 
     private val flushRunnable = Runnable { flushBackfill() }
@@ -1205,6 +1212,30 @@ class Libre3BleManager(sensorId: String) :
 
     /** Runs on the driver thread: the Room import blocks. */
     private fun flushBackfill() {
+        val beforeMs = System.currentTimeMillis()
+        fun persistMarks() {
+            // Life counts increase with time on the fixed sensor grid. Drop the future tail
+            // that storage could have filtered if the clock moved before or during this write.
+            val now = minOf(beforeMs, System.currentTimeMillis())
+            while (receivedHistoricAhead.isNotEmpty() &&
+                !VirtualGlucoseSensorBridge.isPlausibleTimestamp(lifeCountTimeMs(receivedHistoricAhead.last()), now)
+            ) {
+                receivedHistoricAhead.pollLast()
+                historicRejectedByClock = true
+            }
+            // Completion settles gaps the sensor did not replay, never a clock rejection.
+            val settlement = pendingHistoricSettlement
+            pendingHistoricSettlement = 0
+            if (settlement > 0 && !historicRejectedByClock) {
+                lastHistoricLifeCount = maxOf(lastHistoricLifeCount, settlement)
+                receivedHistoricAhead.headSet(lastHistoricLifeCount, true).clear()
+            }
+            while (receivedHistoricAhead.remove(lastHistoricLifeCount + Libre3HistoricalPage.INTERVAL_MINUTES)) {
+                lastHistoricLifeCount += Libre3HistoricalPage.INTERVAL_MINUTES
+            }
+            Applic.app?.let { Libre3Persistence.setBackfillMarks(it, sensorId, lastLifeCount, lastHistoricLifeCount) }
+        }
+
         handler.removeCallbacks(flushRunnable)
         // The resume path flushes again. Keep the readings and their uncommitted
         // progress together while this callback is paused.
@@ -1217,7 +1248,7 @@ class Libre3BleManager(sensorId: String) :
         val history = ArrayList(historicBackfill).also { historicBackfill.clear() }
         // Marks are persisted only after the readings they cover were handed to Room, so a process
         // death between receiving a backfill and storing it re-requests the range instead of losing it.
-        val stored = runCatching { storeBackfill(minutes, history) }
+        val stored = runCatching { storeBackfill(minutes, history, beforeMs) }
             .onFailure { Log.stack(TAG, "$sensorId flushBackfill", it) }
             .getOrDefault(false)
         if (stored) {
@@ -1263,6 +1294,7 @@ class Libre3BleManager(sensorId: String) :
     private fun storeBackfill(
         minutes: List<VirtualGlucoseSensorBridge.Reading>,
         history: List<VirtualGlucoseSensorBridge.Reading>,
+        beforeMs: Long,
     ): Boolean {
         synchronized(readingLock) {
             if (stop) return false
@@ -1272,12 +1304,13 @@ class Libre3BleManager(sensorId: String) :
             var nativeComplete = true
             // Five-minute points that land in a hole (no stored or incoming reading within the
             // duplicate window) are mirrored natively too; the rest would overwrite minute slots.
-            val gapFillers = if (history.isEmpty()) emptyList() else {
-                val from = history.minOf { it.timestampMs } - HISTORY_DUPLICATE_WINDOW_MS
-                val to = history.maxOf { it.timestampMs } + HISTORY_DUPLICATE_WINDOW_MS
+            val usableHistory = history.filter { VirtualGlucoseSensorBridge.isPlausibleTimestamp(it.timestampMs, beforeMs) }
+            val gapFillers = if (usableHistory.isEmpty()) emptyList() else {
+                val from = usableHistory.minOf { it.timestampMs } - HISTORY_DUPLICATE_WINDOW_MS
+                val to = usableHistory.maxOf { it.timestampMs } + HISTORY_DUPLICATE_WINDOW_MS
                 val known = ((storedTimestamps(from, to) ?: return false).toList() +
                     minutes.map { it.timestampMs }).sorted()
-                history.filter { h -> known.none { kotlin.math.abs(it - h.timestampMs) <= HISTORY_DUPLICATE_WINDOW_MS } }
+                usableHistory.filter { h -> known.none { kotlin.math.abs(it - h.timestampMs) <= HISTORY_DUPLICATE_WINDOW_MS } }
             }
             var minuteRows = minutes
             var regularMinutes = minutes
@@ -1332,10 +1365,10 @@ class Libre3BleManager(sensorId: String) :
                         .maxOfOrNull { it.timestampMs } ?: 0L
                 }
             }
-            if (history.isNotEmpty()) {
+            if (usableHistory.isNotEmpty()) {
                 // Only the previously identified holes may be mirrored with smoothed values.
                 if (hasRoom) VirtualGlucoseSensorBridge.importHistory(
-                    sensorId, history, "$LOG_LABEL history",
+                    sensorId, usableHistory, "$LOG_LABEL history",
                     backfill = true,
                     nearDuplicateWindowMs = HISTORY_DUPLICATE_WINDOW_MS,
                     mirrorToNative = false,
@@ -1353,7 +1386,7 @@ class Libre3BleManager(sensorId: String) :
                 }
             }
             // Backfill can arrive after the live export cursor has passed these slots.
-            if (minutes.isNotEmpty() || history.isNotEmpty()) exportHistoryToHealthConnect()
+            if (minutes.isNotEmpty() || usableHistory.isNotEmpty()) exportHistoryToHealthConnect()
             if (nightscoutWakeAt > 0L) tk.glucodata.NightscoutUploadWake.afterHistoryNativeWrite(LOG_LABEL, nightscoutWakeAt)
             // With Room the batch is stored; without it the native write is the only copy, so a
             // refused reading keeps the batch and its progress back. Writing it again is harmless.

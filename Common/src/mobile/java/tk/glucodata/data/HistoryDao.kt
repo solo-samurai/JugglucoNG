@@ -244,6 +244,27 @@ interface HistoryDao {
     """)
     fun localSensorIds(start: Long, end: Long): Flow<List<String>>
 
+    @Query("""
+        WITH RECURSIVE distinct_serials(serial) AS (
+            SELECT MIN(sensorSerial) FROM history_readings
+            UNION ALL
+            SELECT (
+                SELECT MIN(sensorSerial) FROM history_readings
+                WHERE sensorSerial > distinct_serials.serial
+            )
+            FROM distinct_serials
+            WHERE distinct_serials.serial IS NOT NULL
+        )
+        SELECT serial FROM distinct_serials
+        WHERE serial IS NOT NULL
+          AND EXISTS (
+              SELECT 1 FROM history_readings h
+              WHERE h.sensorSerial = distinct_serials.serial AND h.source = 'sensor'
+          )
+        ORDER BY serial
+    """)
+    fun allLocalSensorIds(): Flow<List<String>>
+
     // ── Cleanup queries ──
 
     @Query("DELETE FROM history_readings WHERE sensorSerial = :serial")

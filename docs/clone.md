@@ -168,6 +168,64 @@ useful while validating Clone, but leaving both enabled can make duplicated or
 relabelled glucose and treatment history harder to understand because the two
 sources arrive at different times.
 
+## Clone from a Wear OS watch
+
+A watch can share fresh glucose readings directly to other Android phones
+running Glucy. It can send readings if it is collecting the sensor itself, or
+relay authenticated fresh sensor readings collected by its paired phone over
+the normal Wear Data Layer. External Clone followers received by the paired
+phone are not relayed as new sensor sources. Additional phones have independent
+Clone connections; the existing companion connection remains unchanged. This
+feature does not add Clone receiver setup on the watch.
+
+1. On the watch, open **Settings > Exchange > Clone from watch** and tap
+   **Connect another phone**.
+2. Choose **This Wi-Fi only** for a local connection or **Any network** for
+   Hybrid Clone. The watch itself must remain on Wi-Fi for the local option;
+   the paired phone's Wi-Fi connection is not a substitute. Hybrid uses the
+   watch's own available network and the normal ICE/rendezvous/TURN routes.
+   Physical LTE/remote-network operation has not yet been verified.
+3. On the additional phone, open **Settings > Exchange data > Mirror > Get
+   readings** and choose the nearby watch. The invitation is announced on the
+   local network only while the pending pairing screen is open. Pair on trusted
+   Wi-Fi: the invitation contains the connection password, just like phone
+   Clone pairing. If nearby discovery is unavailable, choose **QR code** on
+   the watch and scan it on the phone instead. Do not pair the physical sensor
+   with this phone.
+4. Check that the independent phone receives a fresh reading. Repeat with a
+   new connection for each additional phone. Use the individual connection's
+   controls on the watch to pause or remove it; removing it revokes that pairing
+   without changing the paired phone.
+
+This is not a new sensor-ownership mode. Direct and automatic sensor hand-back
+still work independently. Source publication requires fresh sensor readings
+acquired by the watch or accepted from its paired phone. Updates can pause
+while acquisition changes hands or the watch cannot receive current readings.
+If the watch becomes unreachable, an independent follower may need a separate
+Clone connection to the phone. There is no automatic fallback between the two
+independent Clone sources, and using both at once may create confusing duplicate
+history. Check the age of the receiver's reading.
+
+The watch shares eligible native glucose readings and their associated history,
+with the paired phone's exact supported calibration profile where available.
+If the required calibration state is missing or cannot be represented safely
+by Clone (for example journal-derived or integrated/precalibrated modes),
+publication for that sensor is withheld rather than silently sending stock
+values in place of calibrated ones. Display-unit changes do not change the
+shared calibration profile. If the paired phone is replaced with one holding
+an older or conflicting profile revision, sharing that sensor pauses until
+the selected phone supplies a higher revision or the same revision with an
+equivalent profile. This does not overwrite the follower's newer calibration.
+Dexcom sensors are not shared from the
+watch because the existing native sensor identity contains the pairing PIN.
+This connection is read-only: the independent follower does not receive sensor
+radio credentials and cannot take over the sensor or write calibrations back
+to the watch. Use matching current builds on the paired phone, watch and
+independent follower; older receivers do not enforce its read-only role.
+Downgrading into an earlier Watch Clone development build is unsupported.
+Ordinary phone-to-phone Clone is unchanged. Full phone journal sharing and
+recovery-package transfer are not part of this watch source.
+
 ## Quick self-hosting
 
 The following deployment runs:

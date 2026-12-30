@@ -22,6 +22,9 @@ object ManagedSensorHandoff {
     private const val STANDBY_VERSION = 2
     private const val MAIN_PREFS = "tk.glucodata_preferences"
     private const val AIDEX_NATIVE_PREFS = "AiDexNativePrefs"
+    private val aidexCheckpointPrefixes = listOf(
+        "historyRawNextIndex_", "historyBriefNextIndex_", "historyFallbackIndex_", "historyFallbackGlucose_",
+    )
     // Redundant AiDex PAIR-key vault. Carrying it lets the receiving device (e.g. the watch)
     // stream from the sensor unbonded on the saved key, instead of pairing from scratch.
     private const val AIDEX_PAIR_KEY_PRIMARY_PREFS = "AiDexPairKeysPrimary"
@@ -85,7 +88,12 @@ object ManagedSensorHandoff {
     fun createStandbyPayload(context: Context, sensorId: String, refresh: Boolean = true): ByteArray =
         createScopedPayload(context, sensorId, refresh = refresh, standby = true)
 
-    private fun createScopedPayload(context: Context?, target: String?, refresh: Boolean, standby: Boolean): ByteArray {
+    internal fun forAutoSetup(context: Context, sensorId: String, refresh: Boolean, modern: Boolean): ByteArray =
+        createScopedPayload(context, sensorId, refresh, standby = modern, autoSetup = true)
+
+    private fun createScopedPayload(
+        context: Context?, target: String?, refresh: Boolean, standby: Boolean, autoSetup: Boolean = standby,
+    ): ByteArray {
         val ctx = context ?: Applic.app
         val candidates = collectManagedCandidates(target)
         val currentManaged = if (ctx != null && target != null) {
@@ -101,7 +109,7 @@ object ManagedSensorHandoff {
         val entries = JSONArray()
         if (ctx != null && candidates.isNotEmpty()) {
             prefsToExport.forEach { prefsName ->
-                exportPrefs(ctx, prefsName, candidates, entries, standby)
+                exportPrefs(ctx, prefsName, candidates, entries, standby, autoSetup)
             }
             exportMedtrumPrefs(ctx, candidates, entries)
         }
@@ -204,6 +212,9 @@ object ManagedSensorHandoff {
                 return@runCatching false
             }
             val entries = if (parts.managed) root.optJSONArray("entries") ?: JSONArray() else JSONArray()
+            // Older Auto senders included cursors; do not let standby or the
+            // legacy refresh reset an existing receiver's local progress.
+            val ignoreAutoCheckpoint = directTarget == null && (standby || root.optBoolean("refresh", false))
             val incomingMedtrumId = incomingMedtrumSensorId(entries)
             val localMedtrumId = MedtrumPersistence.getSensorId(ctx).trim().takeIf { it.isNotEmpty() }
             val applyMedtrum = incomingMedtrumId != null && shouldApplyMedtrumHandoff(
@@ -263,6 +274,8 @@ object ManagedSensorHandoff {
             val iCanEdgeEntries = ArrayList<JSONObject>()
             for (index in 0 until entries.length()) {
                 val entry = entries.optJSONObject(index) ?: continue
+                if (ignoreAutoCheckpoint && entry.optString("prefs") == AIDEX_NATIVE_PREFS &&
+                    isAiDexCheckpointKey(entry.optString("key"))) continue
                 if (entry.optString("prefs") == MAIN_PREFS && isICanCoveredEdgeKey(entry.optString("key"))) {
                     iCanEdgeEntries.add(entry)
                     continue
@@ -566,10 +579,9 @@ object ManagedSensorHandoff {
         // to its own schedule, so a device could take a sensor over holding only the last
         // few minutes and wait minutes for the rest — while the sender had all of it and
         // the Data Layer was idle.
-        // The sender's AiDex download cursor travels with the sensor on purpose: it says
-        // which offsets have already been pulled off that sensor, and the deep serve above
-        // is what makes them true here. Zeroing it instead made the receiver re-fetch a
-        // full history over BLE that sync had just delivered.
+        // Explicit Direct handoff retains the existing AiDex cursor transfer.
+        // Auto setup never takes over a receiver's download progress: this
+        // asynchronous request cannot prove which offsets it durably holds.
         // A refresh of setup this device already had needs no backlog.
         if (root.optBoolean("refresh", false) && !mirrorDiscarded) return
         runCatching { WearSync2.requestSync(deep = true, force = mirrorDiscarded) }
@@ -592,16 +604,22 @@ object ManagedSensorHandoff {
         return out
     }
 
+    private fun isAiDexCheckpointKey(key: String) = aidexCheckpointPrefixes.any { key.startsWith(it) }
+
     private fun exportPrefs(
         context: Context,
         prefsName: String,
         candidates: Set<String>,
         entries: JSONArray,
         standby: Boolean,
+        autoSetup: Boolean,
     ) {
         val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         prefs.all.forEach { (key, value) ->
             if (standby && key == KEY_MANAGED_CURRENT) return@forEach
+            // Auto provisions identity and setup, not download progress: even a
+            // fresh source receipt doesn't prove the receiver durably has its history.
+            if (autoSetup && prefsName == AIDEX_NATIVE_PREFS && isAiDexCheckpointKey(key)) return@forEach
             if (shouldExportKey(key, value, candidates, prefsName)) {
                 // A roster key may contain several sessions. Only send the
                 // records for the lane guarded by the receiver's ownership proof.

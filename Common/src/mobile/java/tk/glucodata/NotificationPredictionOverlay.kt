@@ -23,11 +23,18 @@ import tk.glucodata.ui.GlucosePoint as UiGlucosePoint
 
 internal fun buildNotificationPredictionHistory(
     source: List<NativeGlucosePoint>,
-    calibrationSensorId: String?
+    calibrationSensorId: String?,
+    isMmol: Boolean = false,
+    minutes: Int = 0,
+    interval: Int = 0,
+    causal: Boolean = false,
 ): List<UiGlucosePoint> {
+    // Both notification and Wear supply measurements. Forecast from the chart's
+    // lanes, before the prediction pipeline applies calibration and sealed values.
+    val chart = NotificationChartModelSource.smoothPoints(source, minutes, interval, causal, isMmol)
     // This formatter belongs to one calculation; SimpleDateFormat is not thread-safe.
     val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-    return source.map { point ->
+    return chart.map { point ->
         UiGlucosePoint(
             value = point.value,
             rawValue = point.rawValue,
@@ -137,7 +144,12 @@ object NotificationPredictionOverlay : NotificationPredictionBridge {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (source.size < 2) return emptyList()
         val unit = if (isMmol) "mmol/L" else "mg/dL"
-        val uiHistory = trimHistoryForPrediction(buildNotificationPredictionHistory(source, calibrationSensorId))
+        val uiHistory = trimHistoryForPrediction(buildNotificationPredictionHistory(
+            source, calibrationSensorId, isMmol,
+            minutes = DataSmoothing.graphSmoothingMinutes(context),
+            interval = DataSmoothing.graphCollapseMinutes(context),
+            causal = DataSmoothing.useCausalFilter(context),
+        ))
         val baselineTime = uiHistory.lastOrNull { point ->
             point.timestamp > 0L && ((point.value.isFinite() && point.value > 0.1f) ||
                 (point.rawValue.isFinite() && point.rawValue > 0.1f))

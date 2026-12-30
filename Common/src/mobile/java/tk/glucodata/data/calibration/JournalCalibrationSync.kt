@@ -242,6 +242,10 @@ object JournalCalibrationSync {
                     history = history,
                     existing = calibrations,
                     sensorId = group.first(),
+                    // The reading itself, not a neighbour: a point can be removed over this.
+                    isAtFloor = { lanes ->
+                        group.any { tk.glucodata.IntegratedStockBaseline.isAtFloor(it, lanes.timestamp, withinMs = 60_000L) }
+                    },
                     isMmol = isMmol,
                     nowMillis = now,
                     matchesSensor = CalibrationManager::calibrationMatchesSensor,

@@ -146,6 +146,10 @@ object JournalCalibrationPolicy {
      * entry outside the checked period keeps its point, because pairing could not be rejudged for it; a value edit is
      * still reflected in that point, and a time edit only when a valid
      * pairing exists at the corrected time.
+     *
+     * [isAtFloor] marks readings pinned at the sensor's floor. They say "low" but have no
+     * level to calibrate against, so they pair with nothing: not for a new point, an edited
+     * one or an existing one, which is then removed.
      */
     fun plan(
         entries: List<JournalBloodGlucose>,
@@ -162,6 +166,7 @@ object JournalCalibrationPolicy {
         linkedEntries: List<JournalBloodGlucose>? = null,
         createNewPoints: Boolean = true,
         historyAvailable: Boolean = true,
+        isAtFloor: (SensorLanes) -> Boolean = { false },
     ): Plan {
         if (sensorId.isBlank()) return Plan()
 
@@ -182,6 +187,7 @@ object JournalCalibrationPolicy {
                 nearestLanes(orderedHistory, timestamp)
             }
         }
+        val pairedValue = { lanes: SensorLanes -> lanes.pairedValue().takeUnless { isAtFloor(lanes) } }
         val desired = LinkedHashMap<Long, CalibrationEntity>()
         val meterOnly = !calibrateAllEntries && autoMeterWhenStable
         // Duplicate selection happens after pairing and, in meter-only
@@ -204,7 +210,7 @@ object JournalCalibrationPolicy {
                 return@forEach
             }
             val lanes = lanesFor(entry.timestamp) ?: return@forEach
-            val autoValue = lanes.pairedValue() ?: return@forEach
+            val autoValue = pairedValue(lanes) ?: return@forEach
             val rawValue = lanes.rawValue.takeIf { it.isFinite() && it > 0f } ?: autoValue
             if (!calibrateAllEntries &&
                 !(autoMeterWhenStable && entry.fromMeter &&
@@ -323,7 +329,7 @@ object JournalCalibrationPolicy {
                 // time leaves the fit below; it must not first knock out
                 // the still-valid point it now sits beside.
                 if (linked.timestamp != row.timestamp &&
-                    nearestLanes(orderedHistory, linked.timestamp)?.pairedValue() == null
+                    nearestLanes(orderedHistory, linked.timestamp)?.let(pairedValue) == null
                 ) {
                     return@mapNotNull null
                 }
@@ -471,7 +477,7 @@ object JournalCalibrationPolicy {
                     return@forEach
                 }
                 if (lanes != null) {
-                    val autoValue = lanes.pairedValue()
+                    val autoValue = pairedValue(lanes)
                     if (autoValue == null) {
                         // A point kept because its duplicate replacement
                         // will not be persisted keeps its stored pairing

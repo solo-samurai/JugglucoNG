@@ -2323,7 +2323,8 @@ fun SensorCard(
                         )
                 )
 
-                Column(modifier = Modifier.padding(16.dp).weight(1f)) {
+                // The 4dp color rail is part of the card's 16dp start inset.
+                Column(modifier = Modifier.padding(start = 12.dp, top = 16.dp, end = 16.dp, bottom = 16.dp).weight(1f)) {
                     // Says what the play button undid, in the same word the drivers use.
                     val pausedText = stringResource(R.string.sensor_status_paused)
 
@@ -3420,18 +3421,15 @@ fun SensorCard(
                     ) {
                         Row(
                             modifier = Modifier
-                                // The content column starts after the 4 dp sensor rail and has
-                                // another 16 dp inset. Expand asymmetrically through both while
-                                // keeping the row contents on the original 20/16 dp grid.
-                                .requiredWidth(maxWidth + 36.dp)
-                                .offset(x = (-2).dp)
+                                // Keep the entire card width tappable, including both insets.
+                                .requiredWidth(maxWidth + 32.dp)
                                 .toggleable(
                                     value = isAutoResetEnabled,
                                     role = Role.Switch,
                                     onValueChange = ::setAutoResetEnabled,
                                 )
                                 .heightIn(min = 56.dp)
-                                .padding(start = 20.dp, end = 16.dp),
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             // Long labels (de: "Automatisches Zurücksetzen") wrap to a second

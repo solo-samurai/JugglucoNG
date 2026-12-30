@@ -14,6 +14,7 @@ const val KEY_SMOOTHING_GRAPH_ONLY = "dashboard_data_smoothing_graph_only"
 const val KEY_SMOOTHING_COLLAPSE_CHUNKS = "dashboard_data_smoothing_collapse_chunks"
 const val KEY_SMOOTHING_EXCHANGE_OUTPUTS_ONLY = "dashboard_data_smoothing_exchange_outputs_only"
 const val KEY_SMOOTHING_CAUSAL_LIVE = "dashboard_data_smoothing_causal_live"
+const val KEY_SMOOTHING_INTERVAL = "dashboard_data_smoothing_interval_minutes"
 const val KEY_SMOOTHING_TARGETS = "dashboard_data_smoothing_targets"
 const val KEY_PREDICTION_ENABLED = "dashboard_predictive_simulation_enabled"
 const val KEY_PREDICTION_TREND_MOMENTUM = "dashboard_prediction_trend_momentum_enabled"
@@ -178,6 +179,11 @@ object SettingsRegistry {
         KEY_SMOOTHING_CAUSAL_LIVE, SettingType.BOOL, DEFAULT_SMOOTHING_CAUSAL_LIVE,
         SettingScope.MIRRORED, SettingBackup.INCLUDED,
     )
+    // Zero retains the old window-derived interval until the first edit.
+    val SMOOTHING_INTERVAL = SettingDefinition(
+        KEY_SMOOTHING_INTERVAL, SettingType.INT, 0,
+        SettingScope.MIRRORED, SettingBackup.INCLUDED, minValue = 0f, maxValue = 5f,
+    )
     val SMOOTHING_TARGETS = SettingDefinition(
         KEY_SMOOTHING_TARGETS, SettingType.INT, DEFAULT_SMOOTHING_TARGETS,
         SettingScope.MIRRORED, SettingBackup.INCLUDED, minValue = -1f, maxValue = 63f,
@@ -243,6 +249,7 @@ object SettingsRegistry {
         SMOOTHING_EXCHANGE_OUTPUTS_ONLY,
         SMOOTHING_CAUSAL_LIVE,
         SMOOTHING_TARGETS,
+        SMOOTHING_INTERVAL,
         PREDICTION_ENABLED,
         PREDICTION_TREND_MOMENTUM,
         PREDICTION_CARB_RATIO,

@@ -68,6 +68,7 @@ static void registerBridges() {
     NoiseAccess.register(tk.glucodata.logic.TrendEngineNoiseProvider.INSTANCE);
     tk.glucodata.ui.ComposeHostAccess.register(tk.glucodata.ui.WearComposeHost.INSTANCE);
     CalibrationAccess.register(SyncedWearCalibrationProvider.INSTANCE);
+    CalibrationProfileAccess.register(WearCalibrationProfileBridge.INSTANCE);
     tk.glucodata.ui.AlarmActivityAccess.register(tk.glucodata.ui.WearAlarmActivityHost.INSTANCE);
     // start() calls this again; build each instance once.
     if (!ComplicationConfigAccess.isRegistered())

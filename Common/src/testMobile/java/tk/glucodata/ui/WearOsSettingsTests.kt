@@ -123,6 +123,7 @@ class WearOsSettingsTests {
         onEnable: (() -> Unit)? = null,
         applicationId: String = BuildConfig.APPLICATION_ID,
         peer: WearProtocol.Peer? = WearProtocol.Peer(WearProtocol.VERSION, "1.3.3-Alpha"),
+        independentWatchAlarms: Boolean = false,
     ): androidx.compose.runtime.MutableState<WearNodeInfo?> {
         val current = androidx.compose.runtime.mutableStateOf(node)
         compose.setContent {
@@ -138,6 +139,7 @@ class WearOsSettingsTests {
                         onSync = { syncs++ }, onRestart = {}, onReset = { resets++ },
                         onAutomatic = { autoOff = !it },
                         onDirect = { error("Unexpected handoff") }, onEnter = { error("Unexpected routing") },
+                        independentWatchAlarms = independentWatchAlarms,
                     )
                 }
             }
@@ -161,6 +163,8 @@ class WearOsSettingsTests {
         compose.onNodeWithText(watch.id).assertDoesNotExist()
         compose.onNodeWithText("Switch sensor automatically").assertDoesNotExist()
         compose.onNodeWithText("Enter amounts on watch").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Watch alarms").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Following phone").assertIsDisplayed()
         compose.onNodeWithText("Direct sensor on watch").performScrollTo().assertIsDisplayed().assertIsOff()
         capture("connected")
         compose.onNodeWithText("Advanced").performScrollTo().performClick()

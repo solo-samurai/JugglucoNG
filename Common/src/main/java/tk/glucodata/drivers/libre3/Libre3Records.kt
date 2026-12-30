@@ -88,7 +88,7 @@ data class Libre3RealtimeReading(
     }
 }
 
-/** 12-byte patchStatus plaintext. */
+/** The first seven bytes of patchStatus describe the last event, followed by current patch fields. */
 data class Libre3PatchStatus(
     val lifeCount: Int,
     val errorData: Int,
@@ -102,35 +102,37 @@ data class Libre3PatchStatus(
     val isActive: Boolean get() = patchState == STATE_ACTIVE
 
     /**
-     * Patch states 6 and 8, and errorData 6 and 8, are the shut-down sensor in both sources. Normal
-     * end of wear (errorData 5) is not: an expired sensor can keep advertising.
+     * Current patch state is authoritative for shutdown (same states 6 and 8 as NFC).
+     * Bytes 0..6 carry the last event record and stay in diagnostics rather than driving
+     * termination or blocking reconnects.
      */
     val isTerminated: Boolean
-        get() = patchState == 6 || patchState == 8 || errorData == 6 || errorData == 8
+        get() = patchState == STATE_TERMINATED || patchState == STATE_ERROR_TERMINATED
 
+    /**
+     * Current patch state drives user-facing attention status. Historical event codes in
+     * [errorData] stay in diagnostics so an active patch can surface current warm-up or
+     * live data-quality status without stale event warnings.
+     */
     val attention: Attention
-        get() = when (errorData) {
-            0 -> when (patchState) {
-                3, 7 -> Attention.CHECK_SENSOR
-                5 -> Attention.ENDED
-                6, 8 -> Attention.REPLACE
-                else -> Attention.NONE
-            }
-            3 -> Attention.INSERTION_FAILED
-            5 -> Attention.ENDED
-            6, 8 -> Attention.REPLACE
-            // RoundWhiteDiscKit's protocol notes call 7 "replace sensor", its PatchStatus.swift calls it a
-            // recoverable transmission error. Neither has a trace behind it, so this driver surfaces it
-            // without ending the session; the raw code is logged and shown.
-            7 -> Attention.CHECK_SENSOR
-            else -> Attention.UNKNOWN_ERROR
+        get() = when (patchState) {
+            STATE_INSERTION_FAILED -> Attention.INSERTION_FAILED
+            STATE_EXPIRED -> Attention.ENDED
+            STATE_TERMINATED, STATE_ERROR_TERMINATED -> Attention.REPLACE
+            STATE_ERROR -> Attention.CHECK_SENSOR
+            else -> Attention.NONE
         }
 
-    enum class Attention { NONE, CHECK_SENSOR, INSERTION_FAILED, ENDED, REPLACE, UNKNOWN_ERROR }
+    enum class Attention { NONE, CHECK_SENSOR, INSERTION_FAILED, ENDED, REPLACE }
 
     companion object {
         const val SIZE = 12
+        const val STATE_INSERTION_FAILED = 3
         const val STATE_ACTIVE = 4
+        const val STATE_EXPIRED = 5
+        const val STATE_TERMINATED = 6
+        const val STATE_ERROR = 7
+        const val STATE_ERROR_TERMINATED = 8
 
         fun parse(p: ByteArray, isLingo: Boolean = false): Libre3PatchStatus? {
             if (p.size != SIZE && !(isLingo && p.size == SIZE + 2)) return null

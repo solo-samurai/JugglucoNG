@@ -35,9 +35,35 @@ import androidx.core.content.ContextCompat;
 
 import com.eveningoutpost.dexdrip.services.broadcastservice.models.Settings;
 
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
 public class watchdrip extends BroadcastReceiver {
 private static String  LOG_ID="watchdrip";
 private static final double MGDL_PER_MMOLL=18.0182;
+// Reply off the main thread so JournalIobAccess.snapshot() can compute fresh IOB instead of
+// returning null on a cold cache or an expired cached value from an earlier reading.
+private static final ExecutorService forceReplyExecutor = createForceReplyExecutor();
+
+private static ExecutorService createForceReplyExecutor() {
+    ThreadPoolExecutor executor = new ThreadPoolExecutor(
+            1,
+            1,
+            30L,
+            TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(4),
+            runnable -> {
+                Thread thread = new Thread(runnable, "watchdrip-reply");
+                thread.setDaemon(true);
+                return thread;
+            });
+    executor.allowCoreThreadTimeOut(true);
+    return executor;
+}
 
  static   String  tostring(Bundle bundle) {
         if(bundle==null)
@@ -53,7 +79,11 @@ private static final double MGDL_PER_MMOLL=18.0182;
         @Override
         public void onReceive(Context context, Intent intent) {
            	{if(doLog) {Log.i(LOG_ID,"onReceive ");};};
+		if(intent==null)
+			return;
 		var extras=intent.getExtras();
+		if(extras==null)
+			return;
 		if(doLog) Natives.log(tostring(extras));
 		var function=extras.getString("FUNCTION","");
 		if("update_bg_force".equals(function)) {
@@ -69,31 +99,60 @@ private static final double MGDL_PER_MMOLL=18.0182;
 					return;
 				}
 			WearInt.mapsettings.put(key,settings);
-			var current=CurrentDisplaySource.resolveCurrent(Notify.glucosetimeout);
-			if(current!=null) {
-				double mgdl=Applic.unit==1?current.getPrimaryValue()*MGDL_PER_MMOLL:current.getPrimaryValue();
-				var newintent=WearInt.mksendglucoseintent(settings,mgdl,current.getRate(),0,current.getTimeMillis());
-				newintent.putExtra( "FUNCTION","update_bg_force");
-				newintent.setPackage(key);
-				Applic.app.sendBroadcast(newintent);
-				return;
-				}
-			var gl=Natives.getlastGlucose();
-			if(gl==null)
-					return;
-			long res=gl[1];
-			int glumgL = (int) (res & 0xFFFFFFFFL);
-			if (glumgL != 0) {
-				int alarm = (int) ((res >> 48) & 0xFFL);
-				float rate = SuperGattCallback.packedRate(res);
-				var newintent=WearInt.mksendglucoseintent(settings,glumgL/10.0,rate,alarm,  gl[0]*1000L);
-				newintent.putExtra( "FUNCTION","update_bg_force");
-				newintent.setPackage(key);
-				Applic.app.sendBroadcast(newintent);
-				}
+			dispatchForcedUpdate(forceReplyExecutor, key, goAsync(), () -> sendForcedUpdate(key, settings));
 			}
 
         	}
+
+	static void dispatchForcedUpdate(Executor executor, String key, PendingResult pending, Runnable work) {
+		try {
+			executor.execute(() -> {
+				try {
+					work.run();
+				} catch (Throwable th) {
+					Log.stack(LOG_ID, "update_bg_force", th);
+				} finally {
+					if (pending != null) {
+						pending.finish();
+					}
+				}
+			});
+		} catch (RejectedExecutionException ex) {
+			Log.e(LOG_ID, "update_bg_force queue full, dropping reply for " + key);
+			if (pending != null) {
+				pending.finish();
+			}
+		}
+	}
+
+	static double snapshotMgdl(CurrentDisplaySource.Snapshot current) {
+		return current.isMmol() ? current.getPrimaryValue() * MGDL_PER_MMOLL : current.getPrimaryValue();
+	}
+
+	private static void sendForcedUpdate(String key, Settings settings) {
+		var current=CurrentDisplaySource.resolveCurrent(Notify.glucosetimeout);
+		if(current!=null) {
+			double mgdl=snapshotMgdl(current);
+			var newintent=WearInt.mksendglucoseintent(settings,mgdl,current.getRate(),0,current.getTimeMillis());
+			newintent.putExtra( "FUNCTION","update_bg_force");
+			newintent.setPackage(key);
+			Applic.app.sendBroadcast(newintent);
+			return;
+			}
+		var gl=Natives.getlastGlucose();
+		if(gl==null)
+				return;
+		long res=gl[1];
+		int glumgL = (int) (res & 0xFFFFFFFFL);
+		if (glumgL != 0) {
+			int alarm = (int) ((res >> 48) & 0xFFL);
+			float rate = SuperGattCallback.packedRate(res);
+			var newintent=WearInt.mksendglucoseintent(settings,glumgL/10.0,rate,alarm,  gl[0]*1000L);
+			newintent.putExtra( "FUNCTION","update_bg_force");
+			newintent.setPackage(key);
+			Applic.app.sendBroadcast(newintent);
+			}
+	}
 static private watchdrip receiver=null;
 @SuppressLint("UnspecifiedRegisterReceiverFlag")
 static void register() {

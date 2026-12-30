@@ -1404,6 +1404,8 @@ public:
     if (ind < 0 || ind > last())
       return false;
     sensorlist()[ind].markRemovedByUser();
+    if (auto *hist = getSensorData(ind); hist && !hist->error())
+      hist->clearManagedPresentationLifecycle();
     return true;
   }
   void unfinishsensor(int ind) {
@@ -1426,6 +1428,11 @@ public:
       uint32_t maxtime = thishist->getmaxtime();
       if (maxtime < nu) {
         if (thishist->isInResetMode())
+          return true;
+        // A managed shell's native storage can be shorter than its actual
+        // lifecycle. Do not retire a still-fresh accepted stream within the
+        // source dates; this never revives a finished/removed roster entry.
+        if (thishist->managedPresentationLifecycleHoldsRoster(nu, sensorlist()[ind].finished))
           return true;
         // if(((thishist->isAccuChek()&&thishist->pollcount()<4000)||(thishist->isDexcom()&&thishist->pollcount()<maxdexcount))&&(nu-sensorlist()[ind].endtime)<
         // youngsensorsecs)
@@ -1898,7 +1905,8 @@ public:
       SensorGlucoseData *hist = getSensorData(sindex);
       if (!hist || hist->error())
         return false;
-      return hist->getmaxtime(false) >= now;
+      return hist->getmaxtime(false) >= now ||
+          hist->managedPresentationLifecycleHoldsRoster(now, sen->finished);
     };
     // A managed driver's profile must not depend on a native shell or cursor.
     // Keep the existing per-sensor path/JSON so older receivers can import it.
@@ -1931,9 +1939,87 @@ public:
       startSendCalibrate = visitedLast;
     return did;
   }
+  // 0: a transport failure, 1: prepared exact authority/profile, 2: do not
+  // advance this lane's cursor. A later local reading can retry it.
+  int prepareWearCloneLane(crypt_t *pass, Connect *connect, int index,
+                           SensorGlucoseData *hist, std::string *preparedProfile = nullptr) {
+#ifdef WEAROS
+    if (!hist->canShareWearCloneReadOnly()) return 2;
+    const auto *reading = hist->lastValidStream();
+    const char *serial = shortsensorname_chars(index);
+    if (!reading || !serial || !*serial || !hist->wearCloneCommitSource(reading->t))
+      return 2;
+    extern bool javaMaySendWearCloneLane(const char *, long long, int);
+    if (!javaMaySendWearCloneLane(serial, reading->t, hist->wearCloneCommitSource(reading->t)))
+      return 2;
+    extern std::string javaExportCalibrationProfile(const char *);
+    const std::string profile = javaExportCalibrationProfile(serial);
+    if (profile.empty())
+      return 2;
+    // Forward exactly the accepted phone profile; don't pull a follower's
+    // calibration into the selected sensor on a separate Clone connection.
+    const std::string path = std::string("mirror/calibration/") + serial + ".json";
+    if (!connect->pushMirrorCalibrationProfile(pass, path, profile))
+      return 0;
+    // Recheck after a potentially slow connection/profile write. A completed
+    // handback cannot start a new source transfer.
+    if (!wearCloneLaneStillAllowed(index, hist, profile))
+      return 2;
+    if (preparedProfile) *preparedProfile = profile;
+    return 1;
+#else
+    return 2;
+#endif
+  }
+
+  bool wearCloneLaneStillAllowed(int index, SensorGlucoseData *hist,
+                                 const std::string &profile) {
+#ifdef WEAROS
+    const auto *current = hist->lastValidStream();
+    const auto *serial = shortsensorname_chars(index);
+    extern bool javaMaySendWearCloneLane(const char *, long long, int);
+    extern std::string javaExportCalibrationProfile(const char *);
+    return hist->canShareWearCloneReadOnly() && current && serial && *serial &&
+           hist->wearCloneCommitSource(current->t) &&
+           javaMaySendWearCloneLane(serial, current->t, hist->wearCloneCommitSource(current->t)) &&
+           javaExportCalibrationProfile(serial) == profile;
+#else
+    return false;
+#endif
+  }
+
+  // Existing Clone framing supports sparse subdata writes. Keep the sender's
+  // original sensor indices (stream/info commands refer to them); never copy
+  // another lane's descriptor or linked-list/selection metadata. The receiver
+  // rebuilds its index links after resetdevices, as for ordinary Clone.
+  bool sendWearCloneRoster(crypt_t *pass, Connect *connect,
+                           const std::vector<int> &slots, int &startupdate) {
+    if (slots.empty()) return true;
+    const int32_t high = std::max<int32_t>(startupdate - 1, slots.back());
+    std::vector<sensor> records;
+    records.reserve(slots.size());
+    std::vector<subdata> parts;
+    parts.reserve(slots.size() + 1);
+    parts.push_back({reinterpret_cast<const senddata_t *>(&high), 0, 4});
+    for (const int index : slots) {
+      records.push_back(*getsensor(index));
+      auto &record = records.back();
+      // This marker tells the receiver to rebuild links, not traverse the
+      // source's links through omitted roster entries.
+      record.next = record.prev = 0;
+      parts.push_back({reinterpret_cast<const senddata_t *>(&record),
+                       static_cast<int>((index + 1) * sizeof(sensor)),
+                       static_cast<int>(sizeof(sensor))});
+    }
+    if (!connect->senddata(pass, parts, sensorfile)) return false;
+    startupdate = high + 1;
+    return true;
+  }
+
   int update(crypt_t *pass, Connect *connect, const int ind, int &startupdate,
              int &firstsensor, const bool upstream, const bool upscan,
-             const bool restoreinfo, const bool resetdevices) {
+             const bool restoreinfo, const bool resetdevices,
+             const bool wearCloneSource = false) {
     // last() decides how far this loop reaches, and a sender that offers no
     // sensors at all looks identical to one that has none. Say which it is.
     LOGGER("Sensoren::update firstsensor=%d sock=%d ind=%d resetdevices=%d "
@@ -1957,7 +2043,11 @@ public:
     });
 
     const uint32_t now = time(NULL);
-    for (int i = firstsensor; i <= lastsens; i++) {
+    std::vector<int> sharedSlots;
+    if (wearCloneSource && lastsens >= firstsensor)
+      sharedSlots.reserve(lastsens - firstsensor + 1);
+    for (int i = wearCloneSource ? 0 : firstsensor; i <= lastsens; i++) {
+      if (wearCloneSource && sensorlist()[i].wasRemovedByUser()) continue;
       LOGGER("sensor %d\n", i);
       if (SensorGlucoseData *hist = getSensorData(i)) {
         alignMirrorRemoteBase(hist, i);
@@ -1968,8 +2058,27 @@ public:
           newfirst = i;
         }
 
+        std::string sourceProfile;
+        if (wearCloneSource) {
+          const int prepared = prepareWearCloneLane(pass, connect, i, hist, &sourceProfile);
+          if (!prepared) return 0;
+          if (prepared == 2) {
+            hist->getinfo()->update[ind].sendstreaming = true;
+            continue;
+          }
+        }
         if (upstream) {
-          const int resstream = hist->updatestream(pass, connect, ind, i, 0);
+#ifdef __ANDROID__
+          extern void javaRefreshManagedPresentationLifecycle(const char *);
+          javaRefreshManagedPresentationLifecycle(getsensor(i)->name);
+#endif
+          const int resstream = wearCloneSource
+              ? hist->updatestreamWearClone(pass, connect, ind, i, 0, sourceProfile)
+              : hist->updatestream(pass, connect, ind, i, 0);
+          if (resstream < 0) {
+            hist->getinfo()->update[ind].sendstreaming = true;
+            continue;
+          }
           switch (resstream) {
           case 0:
             return did & 0x4;
@@ -1981,7 +2090,7 @@ public:
             lastlast = i;
 #endif
           did |= resstream;
-          if (hist->isSibionics()) {
+          if (!wearCloneSource && hist->isSibionics()) {
             int jsonres = hist->sendSibionicsState(pass, connect,
                                                    ind); // TODO send less often
             if (!jsonres) {
@@ -1991,9 +2100,15 @@ public:
           }
         }
 
+        if (wearCloneSource && !wearCloneLaneStillAllowed(i, hist, sourceProfile)) {
+          hist->getinfo()->update[ind].sendstreaming = true;
+          continue;
+        }
+        if (wearCloneSource) sharedSlots.push_back(i);
         if (upscan) {
-          const int resscan =
-              hist->updatescan(pass, connect, ind, i, i >= startupdate, upstream);
+          const int resscan = wearCloneSource
+              ? hist->updatescanWearClone(pass, connect, ind, i, upstream)
+              : hist->updatescan(pass, connect, ind, i, i >= startupdate, upstream);
           switch (resscan) {
           case 0:
             return did & 0x4;
@@ -2019,7 +2134,15 @@ public:
         continue;
       }
     }
-    if (((lastsens >= startupdate || resetdevices) && (changed = 0, true)) ||
+    if (wearCloneSource) {
+      if (!sharedSlots.empty() &&
+          (sharedSlots.back() >= startupdate || resetdevices || newdevices || changed < INT_MAX)) {
+        if (!sendWearCloneRoster(pass, connect, sharedSlots, startupdate))
+          return did & 0x4;
+        if (!connect->sendResetDevices(pass)) return did & 0x4;
+        did = 1;
+      }
+    } else if (((lastsens >= startupdate || resetdevices) && (changed = 0, true)) ||
         changed < INT_MAX) {
       const int endsens = lastsens + 1;
       const auto *begin =
@@ -2072,7 +2195,7 @@ public:
         return did & 0x4;
     }
 #endif
-    if (newfirst >= 0)
+    if (newfirst >= 0 && !wearCloneSource)
       firstsensor = newfirst;
     failed.active = false;
     return did;
@@ -2080,14 +2203,21 @@ public:
 
   int update(crypt_t *pass, Connect *connect, const int ind, int &firstsensor,
              int otheralso,
-             int (SensorGlucoseData::*proc)(crypt_t *, Connect *, int, int, int)) {
+             int (SensorGlucoseData::*proc)(crypt_t *, Connect *, int, int, int),
+             bool wearCloneSource = false, bool streaming = false) {
     uint32_t now = time(NULL);
     int did = 2;
-    for (int i = last(); i >= firstsensor; i--) {
+    for (int i = last(); i >= (wearCloneSource ? 0 : firstsensor); i--) {
       auto &sensor = sensorlist()[i];
-      if (sensor.finished)
+      if (sensor.wasRemovedByUser() || (!wearCloneSource && sensor.finished))
         continue;
       if (SensorGlucoseData *hist = getSensorData(i)) {
+#ifdef __ANDROID__
+        if (!wearCloneSource && streaming && !hist->error()) {
+          extern void javaRefreshManagedPresentationLifecycle(const char *);
+          javaRefreshManagedPresentationLifecycle(getsensor(i)->name);
+        }
+#endif
         // The roster end is only a default (14.5 days while unset): a
         // direct-stream sensor whose activated lifetime is longer, such as
         // a 28-day iCan, carries the real end in its own record
@@ -2102,12 +2232,32 @@ public:
         // eligible for live sending indefinitely.
         const uint32_t effectiveEnd =
             std::max(sensor.maxtime(), hist->getmaxtime(false));
-        if (effectiveEnd < now)
+        if (effectiveEnd < now && !wearCloneSource &&
+            (!streaming ||
+             !hist->managedPresentationLifecycleHoldsRoster(now, sensor.finished)))
           continue;
         alignMirrorRemoteBase(hist, i);
         if (hist->error())
           continue;
-        int subdid = (hist->*proc)(pass, connect, ind, i, otheralso);
+        std::string sourceProfile;
+        if (wearCloneSource) {
+          const int prepared = prepareWearCloneLane(pass, connect, i, hist, &sourceProfile);
+          if (!prepared) return 0;
+          if (prepared == 2 || !wearCloneLaneStillAllowed(i, hist, sourceProfile))
+            continue;
+        }
+#ifdef __ANDROID__
+        if (wearCloneSource && streaming) {
+          extern void javaRefreshManagedPresentationLifecycle(const char *);
+          javaRefreshManagedPresentationLifecycle(getsensor(i)->name);
+        }
+#endif
+        int subdid = wearCloneSource
+            ? (streaming
+                ? hist->updatestreamWearClone(pass, connect, ind, i, otheralso, sourceProfile)
+                : hist->updatescanWearClone(pass, connect, ind, i, otheralso))
+            : (hist->*proc)(pass, connect, ind, i, otheralso);
+        if (subdid < 0) continue;
         if (!subdid)
           return 0;
         did |= subdid;
@@ -2117,17 +2267,17 @@ public:
   }
 
   int updatescanss(crypt_t *pass, Connect *connect, const int ind,
-                   int &firstsensor, int streamalso) {
+                   int &firstsensor, int streamalso, bool wearCloneSource = false) {
     LOGGER("updatescanss sock=%d ind=%d\n", connect->getSenderIdent(), ind);
     return update(pass, connect, ind, firstsensor, streamalso,
-                  &SensorGlucoseData::updatescanalg);
+                  &SensorGlucoseData::updatescanalg, wearCloneSource);
   }
 
   int updatestreams(crypt_t *pass, Connect *connect, const int ind,
-                    int &firstsensor, int scanalso) {
+                    int &firstsensor, int scanalso, bool wearCloneSource = false) {
     LOGGER("updatestreams sock=%d ind=%d\n", connect->getSenderIdent(), ind);
     int res = update(pass, connect, ind, firstsensor, scanalso,
-                     &SensorGlucoseData::updatestream);
+                     &SensorGlucoseData::updatestream, wearCloneSource, true);
 
     return res;
   }

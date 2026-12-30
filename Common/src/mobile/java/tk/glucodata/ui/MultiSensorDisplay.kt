@@ -23,10 +23,13 @@ internal data class PreviousChart(
     }
 
     /** Recheck a retained Room emission against the current selection on return from setup. */
-    fun excluding(active: List<String>) = copy(
-        series = series.filterNot { peer -> active.any { SensorIdentity.matches(it, peer.sensorId) } },
-        hidden = hidden.filterNot { id -> active.any { SensorIdentity.matches(it, id) } },
-    )
+    fun excluding(active: List<String>): PreviousChart {
+        if (active.isEmpty() || (series.isEmpty() && hidden.isEmpty())) return this
+        val filteredSeries = series.filterNot { peer -> active.any { SensorIdentity.matches(it, peer.sensorId) } }
+        val filteredHidden = hidden.filterNot { id -> active.any { SensorIdentity.matches(it, id) } }
+        if (filteredSeries.size == series.size && filteredHidden.size == hidden.size) return this
+        return copy(series = filteredSeries, hidden = filteredHidden)
+    }
 }
 
 /** Compare resolved strokes. Matching timestamps alone say nothing about the signal

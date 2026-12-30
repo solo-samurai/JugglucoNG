@@ -37,7 +37,7 @@ object WearForecastTransport {
     internal fun calibrationKey(payload: WearCalibrationPayload): Long {
         // Transport revisions tick even for identical calibration resends. Compare the
         // fit's content instead, independent of the spelling of an already matched ID.
-        val bytes = WearCalibrationPayload.encode(payload.copy(sensorId = "", revision = 0))
+        val bytes = WearCalibrationPayload.encode(payload.copy(sensorId = "", revision = 0, mirrorProfileJson = null))
         return ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(bytes)).long
     }
 
@@ -46,6 +46,7 @@ object WearForecastTransport {
         return intArrayOf(
             DataSmoothing.graphSmoothingMinutes(context),
             DataSmoothing.graphCollapseMinutes(context),
+            DataSmoothing.useCausalFilter(context).hashCode(),
             SettingsRegistry.PREDICTION_ENABLED.readBool(prefs).hashCode(),
             SettingsRegistry.PREDICTION_HORIZON.readIntClamped(prefs),
             SettingsRegistry.PREDICTION_TREND_MOMENTUM.readBool(prefs).hashCode(),

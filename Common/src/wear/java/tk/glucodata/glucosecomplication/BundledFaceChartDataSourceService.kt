@@ -150,9 +150,10 @@ class BundledFaceChartDataSourceService : SuspendingTimelineComplicationDataSour
             .filter { it.timestamp <= now && it.value.isFinite() && it.value > 0f &&
                 (it.sensorSerial == null || SensorIdentity.matches(it.sensorSerial, sensor)) }
         val context = Applic.app ?: return null
-        val chart = WearGlucoseStore.applySealedValues(WearGlucoseStore.smooth(
-            WearGlucoseStore.calibrate(history, sensor, raw, isMmol),
+        val chart = WearGlucoseStore.applySealedValues(WearGlucoseStore.displayLane(
+            history, sensor, raw, isMmol,
             DataSmoothing.graphSmoothingMinutes(context), DataSmoothing.graphCollapseMinutes(context),
+            DataSmoothing.useCausalFilter(context),
         ), raw)
         val shown = chart.filter { it.timestamp >= now - BUNDLED_CHART_WINDOW_MS }.mapNotNull {
             val value = if (raw) it.rawValue else it.value

@@ -184,12 +184,22 @@ public final class NightscoutCalibration {
     }
 
     @Keep
+    public static boolean useUploadKalman() {
+        return Applic.app != null && DataSmoothing.useCausalFilter(Applic.app);
+    }
+
+    @Keep
+    public static int estimateUpload(int[] samples, boolean raw) {
+        return CausalGlucoseFilter.estimateUpload(samples, raw);
+    }
+
+    @Keep
     public static int getExchangeOutputIntervalSeconds() {
         try {
-            if (Applic.app == null || !DataSmoothing.shouldCollapseExchangeOutputs(Applic.app)) {
+            if (Applic.app == null) {
                 return 0;
             }
-            final int minutes = DataSmoothing.collapseIntervalMinutes(DataSmoothing.getMinutes(Applic.app));
+            final int minutes = DataSmoothing.exchangeThrottleIntervalMinutes(Applic.app);
             return minutes > 0 ? minutes * 60 : 0;
         } catch (Throwable ignored) {
             return 0;

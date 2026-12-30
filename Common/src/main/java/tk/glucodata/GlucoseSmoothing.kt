@@ -10,7 +10,7 @@ package tk.glucodata
  * Three steps, in order, matching what [DataSmoothing]'s settings describe:
  *  1. split the series wherever the data has a real hole or changes sensor, so
  *     nothing is averaged across a gap;
- *  2. run a centred mean in complete windows and a local linear fit where a
+ *  2. run the causal filter or a centred mean in complete windows and a local linear fit where a
  *     segment boundary clips the window, both lanes independently;
  *  3. optionally collapse each segment into one reading per interval.
  *
@@ -69,15 +69,23 @@ object GlucoseSmoothing {
         withValues: (T, Float, Float) -> T,
         nowMillis: Long = System.currentTimeMillis(),
         gapThresholdMs: Long = GlucoseChartGap.THRESHOLD_MS,
+        causal: Boolean = false,
+        isMmol: Boolean = false,
     ): List<T> {
+        val kalman = causal && smoothingMinutes > 0
         val halfWindowMs = (smoothingMinutes.coerceAtLeast(0) * 60_000L) / 2L
-        if (collapseMinutes <= 0 && (halfWindowMs <= 0L || points.size < MIN_POINTS)) return points
+        if (!kalman && collapseMinutes <= 0 && (halfWindowMs <= 0L || points.size < MIN_POINTS)) return points
         if (points.isEmpty()) return points
 
         val result = ArrayList<T>(points.size)
 
         splitSegments(points, timestamp, sensorSerial, gapThresholdMs).forEach { segment ->
-            val smoothed = if (halfWindowMs <= 0L || segment.size < MIN_POINTS) {
+            val smoothed = if (kalman) {
+                val scale = if (isMmol) 18.0182f else 1f
+                val auto = CausalGlucoseFilter.filterLane(segment, timestamp, value, scale)
+                val raw = CausalGlucoseFilter.filterLane(segment, timestamp, rawValue, scale)
+                segment.mapIndexed { i, point -> withValues(point, auto[i], raw[i]) }
+            } else if (halfWindowMs <= 0L || segment.size < MIN_POINTS) {
                 segment
             } else {
                 val autoLane = smoothLane(segment, halfWindowMs, timestamp, value)

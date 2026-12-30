@@ -231,7 +231,9 @@ internal fun buildSmoothedConsumerHistory(
 internal fun buildSmoothedConsumerHistory(
     points: List<GlucosePoint>,
     evaluationSmoothingMinutes: Int,
-    evaluationCollapseMinutes: Int
+    evaluationCollapseMinutes: Int,
+    causal: Boolean = false,
+    isMmol: Boolean = false,
 ): List<GlucosePoint> {
     if (points.isEmpty()) {
         return points
@@ -245,6 +247,9 @@ internal fun buildSmoothedConsumerHistory(
         return source
     }
 
+    if (causal && evaluationSmoothingMinutes > 0) {
+        return buildSmoothedChartData(source, evaluationSmoothingMinutes, evaluationCollapseMinutes, true, isMmol)
+    }
     val processed = ArrayList<GlucosePoint>(source.size)
     GlucosePointSegments.split(source).forEach { segment ->
         val sourceByTimestamp = segment.associateBy { it.timestamp }
@@ -283,11 +288,13 @@ internal fun buildSmoothedConsumerHistory(
 /** Smooth each selected sensor independently and keep every measured minute for the rows. */
 internal fun buildSmoothedPeerReadings(
     display: MultiSensorDisplayData,
-    evaluationSmoothingMinutes: Int
+    evaluationSmoothingMinutes: Int,
+    causal: Boolean = false,
+    isMmol: Boolean = false,
 ): MultiSensorDisplayData {
     if (evaluationSmoothingMinutes <= 0) return display
     return MultiSensorDisplay.mapSeriesPoints(display) { points ->
-        buildSmoothedConsumerHistory(points, evaluationSmoothingMinutes, evaluationCollapseMinutes = 0)
+        buildSmoothedConsumerHistory(points, evaluationSmoothingMinutes, evaluationCollapseMinutes = 0, causal = causal, isMmol = isMmol)
     }
 }
 

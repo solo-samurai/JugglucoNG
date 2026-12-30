@@ -305,10 +305,8 @@ object WearGlucoseStore {
                 isRawMode,
             )
         }.getOrDefault(DoubleArray(0))
-        // Calibrate first, then smooth, then apply phone-sealed historical values last:
-        // smoothing a calibrated series matches the phone's pipeline, while sealed values
-        // must override the smoothed output verbatim rather than being smoothed again.
-        val (smoothedChart, smoothedReadings) = smoothLanes(calibrate(rawPoints, sensor, isRawMode, isMmol))
+        // A sealed display always wins after smoothing and calibration.
+        val (smoothedChart, smoothedReadings) = smoothLanes(rawPoints, sensor, isRawMode, isMmol)
         val points = applySealedValues(smoothedChart, isRawMode)
         val readings = if (smoothedReadings === smoothedChart) points else applySealedValues(smoothedReadings, isRawMode)
         val forecastAnchor = runCatching {
@@ -355,7 +353,7 @@ object WearGlucoseStore {
                 Log.i(TAG, "peer $peer mode=$viewMode points=${raw.size} last=${raw.lastOrNull()?.let { "${it.value}/${it.rawValue}" } ?: "-"}")
             }
             if (raw.isEmpty()) return@mapNotNull null
-            val (smoothedChart, smoothedReadings) = smoothLanes(calibrate(raw, peer, isRawMode, isMmol))
+            val (smoothedChart, smoothedReadings) = smoothLanes(raw, peer, isRawMode, isMmol)
             val points = applySealedValues(smoothedChart, isRawMode)
             val readings = if (smoothedReadings === smoothedChart) points else applySealedValues(smoothedReadings, isRawMode)
             // The phone's per-sensor forecast is anchored to the same precise
@@ -487,19 +485,36 @@ object WearGlucoseStore {
      * is thinned to fewer readings on its own setting too.
      * Returns (chart, readings); one list when the two agree.
      */
-    private fun smoothLanes(points: List<GlucosePoint>): Pair<List<GlucosePoint>, List<GlucosePoint>> {
-        val context = Applic.app ?: return points to points
+    private fun smoothLanes(
+        points: List<GlucosePoint>, sensor: String?, raw: Boolean, isMmol: Boolean,
+    ): Pair<List<GlucosePoint>, List<GlucosePoint>> {
+        val context = Applic.app ?: return calibrate(points, sensor, raw, isMmol).let { it to it }
         val chartMinutes = runCatching { DataSmoothing.graphSmoothingMinutes(context) }.getOrDefault(0)
         val chartCollapse = runCatching { DataSmoothing.graphCollapseMinutes(context) }.getOrDefault(0)
         val readingMinutes = runCatching { DataSmoothing.localSmoothingMinutes(context) }.getOrDefault(0)
         val readingCollapse = runCatching { DataSmoothing.localCollapseMinutes(context) }.getOrDefault(0)
-        val chart = smooth(points, chartMinutes, chartCollapse)
+        val causal = runCatching { DataSmoothing.useCausalFilter(context) }.getOrDefault(false)
+        fun lane(minutes: Int, interval: Int) =
+            displayLane(points, sensor, raw, isMmol, minutes, interval, causal)
+        val chart = lane(chartMinutes, chartCollapse)
         val readings = if (readingMinutes == chartMinutes && readingCollapse == chartCollapse) {
             chart
         } else {
-            smooth(points, readingMinutes, readingCollapse)
+            lane(readingMinutes, readingCollapse)
         }
         return chart to readings
+    }
+
+    /** Kalman is nonlinear. Filter the two measured lanes before applying the selected calibration. */
+    internal fun displayLane(
+        points: List<GlucosePoint>, sensor: String?, raw: Boolean, isMmol: Boolean,
+        minutes: Int, interval: Int, causal: Boolean,
+    ): List<GlucosePoint> = if (causal && minutes > 0) {
+        calibrate(tk.glucodata.NotificationChartModelSource.smoothPoints(
+            points, minutes, interval, true, isMmol
+        ), sensor, raw, isMmol)
+    } else {
+        smooth(calibrate(points, sensor, raw, isMmol), minutes, interval)
     }
 
     internal fun smooth(points: List<GlucosePoint>, minutes: Int, collapseMinutes: Int): List<GlucosePoint> {

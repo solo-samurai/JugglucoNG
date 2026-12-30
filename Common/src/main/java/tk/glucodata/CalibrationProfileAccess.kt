@@ -3,8 +3,8 @@ package tk.glucodata
 import androidx.annotation.Keep
 
 /**
- * Bridge between the native calibration-profile transfer and the mobile-only
- * [tk.glucodata.data.calibration.CalibrationManager].
+ * Bridge between native Clone calibration-profile transfer and the flavor-owned
+ * profile provider.
  *
  * This object's own static methods are a **JNI contract**: `curve/javacurve.cpp`
  * does `FindClass("tk/glucodata/CalibrationProfileAccess")` and
@@ -51,6 +51,12 @@ object CalibrationProfileAccess {
             .onFailure { Log.stack(TAG, "exportProfileForSensorAsJson failed for sensor=$sensorId", it) }
             .getOrNull()
     }
+
+    /** Phone → paired watch only. Ordinary Clone profile import/export stays unchanged. */
+    internal fun exportWearCloneProfileForSensorAsJson(sensorId: String): String? =
+        runCatching { bridge?.exportWearCloneProfileForSensorAsJson(sensorId) }
+            .onFailure { Log.stack(TAG, "exportWearCloneProfileForSensorAsJson failed", it) }
+            .getOrNull()
 
     @JvmStatic
     fun importMirrorProfileFromJson(json: String?, overrideSensorId: String? = null): Boolean {

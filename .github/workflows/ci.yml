@@ -45,6 +45,10 @@ jobs:
         run: python3 tools/test-clone-turn.py --streams
       - name: Test TURN TLS verification, stream framing and cancellation
         run: python3 tools/test-turn-stream.py
+      - name: Test watch Clone source admission, transport failure and lifecycle
+        run: |
+          python3 tools/test-wear-clone-source.py
+          python3 tools/test-managed-presentation-lifecycle.py
       - name: Test complete HTTPS token and rendezvous replies
         run: python3 tools/test-context-https.py
       - name: Test Dexcom Clarity outbox selection and mapped storage recovery

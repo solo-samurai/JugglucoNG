@@ -57,6 +57,9 @@ internal fun PreviousSensorsScreen(onBack: () -> Unit, onHistory: (String) -> Un
             emit(emptyList())
         }
     }.collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(sensors) {
+        sensors?.let { PreviousSensors.updateLastKnownAvailable(it.isNotEmpty()) }
+    }
     val hidden by PreviousSensors.hidden.collectAsStateWithLifecycle()
     val colorRevision by SensorVisuals.colorRevision.collectAsStateWithLifecycle()
     var exporting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -101,7 +104,7 @@ internal fun PreviousSensorsScreen(onBack: () -> Unit, onHistory: (String) -> Un
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (entries == null) {
-                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                // Keep the list clean while the fast Room query resolves instead of flashing a transient bar.
             } else if (entries.isEmpty()) {
                 item { Text(stringResource(R.string.no_data_available), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             } else {
@@ -324,6 +327,7 @@ internal fun PreviousSensorHistory(
         graphSmoothingMinutes = remember { tk.glucodata.DataSmoothing.graphSmoothingMinutes(context) },
         evaluationSmoothingMinutes = remember { tk.glucodata.DataSmoothing.localSmoothingMinutes(context) },
         graphCollapseMinutes = remember { tk.glucodata.DataSmoothing.graphCollapseMinutes(context) },
+        causalSmoothing = remember { tk.glucodata.DataSmoothing.useCausalFilter(context) },
         previewWindowMode = preview,
         calibrations = calibrations.filter { SensorIdentity.matches(it.sensorId, id) },
         title = title, onBack = onBack, chartRangeColors = colors,

@@ -604,7 +604,7 @@ class AODOverlayService : AccessibilityService(), SensorEventListener {
         if (viewMode == 0 && resolvedDisplay != null) {
             viewMode = resolvedDisplay.viewMode
         }
-        val overlayChartPoints = DisplayTrendSource.augmentHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT)
+        val overlayChartPoints = DisplayTrendSource.augmentChartHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT)
         currentChartAnchorFraction = estimateChartAnchorFraction(overlayChartPoints, startT, endT)
         val hasCalibration = tk.glucodata.NightscoutCalibration.hasCalibrationForViewMode(activeSensorSerial, viewMode)
         // Same freshness rule as the dashboard hero and the ongoing notification: past
@@ -631,7 +631,9 @@ class AODOverlayService : AccessibilityService(), SensorEventListener {
 
         // The chart keeps every reading; the arrow ends at the one shown.
         val displayRate = DisplayTrendSource.resolveArrowRate(
-            DisplayTrendSource.endingAtShown(overlayChartPoints, resolvedDisplay), resolvedDisplay, viewMode, isMmol
+            DisplayTrendSource.endingAtShown(
+                DisplayTrendSource.augmentHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT), resolvedDisplay
+            ), resolvedDisplay, viewMode, isMmol
         )
 
         val glucoseColor = NotificationChartDrawer.getGlucoseColor(this, glvalue, isMmol)

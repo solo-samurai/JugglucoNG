@@ -110,7 +110,9 @@ jmethodID jdoglucose = nullptr, jupdateDevices = nullptr,
           jbluetoothEnabled = nullptr, jspeak = nullptr, jresetWearOS = nullptr,
           jbluePermission = nullptr;
 static jclass JNIHistorySyncAccess = nullptr;
-static jmethodID jhistoryMarkCloneSensor = nullptr,
+static jmethodID jwearCloneLaneAllowed = nullptr,
+                 jhistoryRefreshManagedPresentationLifecycle = nullptr,
+                 jhistoryMarkCloneSensor = nullptr,
                  jhistoryReconcilePrimaryCloneSensor = nullptr,
                  jhistoryExportCloneIobSnapshot = nullptr,
                  jhistoryImportCloneIobSnapshot = nullptr,
@@ -313,6 +315,12 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     if (cl) {
       JNIHistorySyncAccess = (jclass)env->NewGlobalRef(cl);
       env->DeleteLocalRef(cl);
+      jwearCloneLaneAllowed = env->GetStaticMethodID(
+          JNIHistorySyncAccess, "maySendWearCloneLane", "(Ljava/lang/String;JI)Z");
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      jhistoryRefreshManagedPresentationLifecycle = env->GetStaticMethodID(
+          JNIHistorySyncAccess, "refreshManagedPresentationLifecycle", "(Ljava/lang/String;)V");
+      if (env->ExceptionCheck()) env->ExceptionClear();
       if (!(jhistoryMarkCloneSensor = env->GetStaticMethodID(
                 JNIHistorySyncAccess, "markCloneSensor",
                 "(Ljava/lang/String;ILjava/lang/String;)Z"))) {
@@ -1194,6 +1202,36 @@ bool javaReceiveCloneRecoveryCommit(const uint8_t *bytes, size_t size,
     return false;
   }
   return accepted;
+}
+
+bool javaMaySendWearCloneLane(const char *serial, long long sampleSec, int source) {
+  if (!serial || !*serial || !JNIHistorySyncAccess || !jwearCloneLaneAllowed)
+    return false;
+  JNIEnv *env = getenv();
+  if (!env)
+    return false;
+  jstring id = env->NewStringUTF(serial);
+  if (!id)
+    return false;
+  const bool allowed = env->CallStaticBooleanMethod(
+      JNIHistorySyncAccess, jwearCloneLaneAllowed, id, static_cast<jlong>(sampleSec), static_cast<jint>(source));
+  env->DeleteLocalRef(id);
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    return false;
+  }
+  return allowed;
+}
+
+void javaRefreshManagedPresentationLifecycle(const char *serial) {
+  if (!serial || !*serial || !JNIHistorySyncAccess || !jhistoryRefreshManagedPresentationLifecycle) return;
+  JNIEnv *env = getenv();
+  if (!env) return;
+  jstring id = env->NewStringUTF(serial);
+  if (!id) return;
+  env->CallStaticVoidMethod(JNIHistorySyncAccess, jhistoryRefreshManagedPresentationLifecycle, id);
+  env->DeleteLocalRef(id);
+  if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
 std::vector<std::string> javaMirrorCalibrationSensorIds() {

@@ -439,6 +439,7 @@ fun HistoryBrowseScreen(
     /** The window the reading itself carries here; see DataSmoothing.localSmoothingMinutes. */
     evaluationSmoothingMinutes: Int,
     graphCollapseMinutes: Int,
+    causalSmoothing: Boolean = false,
     previewWindowMode: Int,
     calibrations: List<tk.glucodata.data.calibration.CalibrationEntity>,
     title: String,
@@ -604,11 +605,12 @@ fun HistoryBrowseScreen(
     // than as it was stored — the same series the dashboard, the notification and the delta
     // alarms use. Built once per history alongside the index it feeds. Not thinned: the
     // rows list every stored reading, and each row's Δ must start from that row's own reading.
-    val evaluationHistory = remember(sortedHistory, evaluationSmoothingMinutes) {
+    val evaluationHistory = remember(sortedHistory, evaluationSmoothingMinutes, causalSmoothing, unit) {
         buildSmoothedConsumerHistory(
             points = sortedHistory,
             evaluationSmoothingMinutes = evaluationSmoothingMinutes,
-            evaluationCollapseMinutes = 0
+            evaluationCollapseMinutes = 0,
+            causal = causalSmoothing, isMmol = tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit),
         )
     }
     val rowDeltaIndex = remember(showRowDelta, evaluationHistory) {
@@ -781,6 +783,7 @@ fun HistoryBrowseScreen(
                                 journalMarkers = journalMarkers,
                                 graphSmoothingMinutes = graphSmoothingMinutes,
                                 graphCollapseMinutes = graphCollapseMinutes,
+                                causalSmoothing = causalSmoothing,
                                 previewWindowMode = previewWindowMode,
                                 graphLow = graphLow,
                                 graphHigh = graphHigh,

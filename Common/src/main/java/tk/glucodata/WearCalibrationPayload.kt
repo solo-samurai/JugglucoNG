@@ -53,9 +53,14 @@ data class WearCalibrationPayload(
     val rawTuning: tk.glucodata.data.calibration.CalibrationTuning = tuning,
     /** Unit in which the phone fitted [tuning], expressed as mg/dL per unit. */
     val sourceUnitMgdlPerUnit: Double = 1.0,
+    /** Exact phone-owned Clone profile, not reconstructed from the display anchors. */
+    val mirrorProfileJson: String? = null,
 ) {
     companion object {
         private const val VERSION = 4
+        private const val VERSION_WITH_MIRROR_PROFILE = 5
+        // Leave headroom for the existing calibration payload in the Data Layer message.
+        internal const val MAX_MIRROR_PROFILE_BYTES = 90 * 1024
         private const val VERSION_WITHOUT_INTEGRATION = 3
         private const val VERSION_SINGLE_TUNING = 2
         private const val VERSION_WITHOUT_TUNING = 1
@@ -73,6 +78,8 @@ data class WearCalibrationPayload(
 
         fun encode(payload: WearCalibrationPayload): ByteArray {
             val serialBytes = payload.sensorId.toByteArray(Charsets.UTF_8)
+            val profile = payload.mirrorProfileJson?.toByteArray(Charsets.UTF_8)
+            require(profile == null || profile.size in 1..MAX_MIRROR_PROFILE_BYTES)
             require(serialBytes.size <= MAX_SERIAL_BYTES)
             require(payload.sourceUnitMgdlPerUnit.isFinite() && payload.sourceUnitMgdlPerUnit in 0.1..100.0)
             require(payload.auto.anchorsMgdl.size % 3 == 0)
@@ -100,9 +107,10 @@ data class WearCalibrationPayload(
                     1 + rawCount * BYTES_PER_ANCHOR +
                     tuningSize(payload.tuning) + tuningSize(payload.rawTuning) +
                     1 + autoIntegrationCount * BYTES_PER_ANCHOR +
-                    1 + rawIntegrationCount * BYTES_PER_ANCHOR,
+                    1 + rawIntegrationCount * BYTES_PER_ANCHOR +
+                    (profile?.let { 4 + it.size } ?: 0),
             )
-            buffer.put(VERSION.toByte())
+            buffer.put((if (profile == null) VERSION else VERSION_WITH_MIRROR_PROFILE).toByte())
             buffer.put(flags.toByte())
             buffer.put(serialBytes.size.toByte())
             buffer.put(serialBytes)
@@ -114,6 +122,7 @@ data class WearCalibrationPayload(
             putTuning(buffer, payload.rawTuning)
             putMode(buffer, payload.autoIntegration)
             putMode(buffer, payload.rawIntegration)
+            if (profile != null) buffer.putInt(profile.size).put(profile)
             return buffer.array()
         }
 
@@ -125,6 +134,7 @@ data class WearCalibrationPayload(
             // anchors correctly; it just uses the documented defaults.
             if (
                 version != VERSION &&
+                version != VERSION_WITH_MIRROR_PROFILE &&
                 version != VERSION_WITHOUT_INTEGRATION &&
                 version != VERSION_SINGLE_TUNING &&
                 version != VERSION_WITHOUT_TUNING
@@ -157,6 +167,14 @@ data class WearCalibrationPayload(
                 if (version >= VERSION) getMode(buffer) ?: return null else WearCalibrationMode(DoubleArray(0))
             val rawIntegration =
                 if (version >= VERSION) getMode(buffer) ?: return null else WearCalibrationMode(DoubleArray(0))
+            val mirrorProfileJson = if (version == VERSION_WITH_MIRROR_PROFILE) {
+                if (buffer.remaining() < 4) return null
+                val size = buffer.int
+                if (size !in 1..MAX_MIRROR_PROFILE_BYTES || buffer.remaining() != size) return null
+                val bytes = ByteArray(size)
+                buffer.get(bytes)
+                Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+            } else null
             if (buffer.hasRemaining()) return null
             WearCalibrationPayload(
                 sensorId = sensorId,
@@ -173,6 +191,7 @@ data class WearCalibrationPayload(
                 raw = raw,
                 autoIntegration = autoIntegration,
                 rawIntegration = rawIntegration,
+                mirrorProfileJson = mirrorProfileJson,
             )
         }.getOrNull()
 

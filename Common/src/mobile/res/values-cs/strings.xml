@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_widget_description">Widget glukózy</string>
+    <string name="activity_ribbon_cycling">Jízda na kole</string>
+    <string name="activity_ribbon_running">Běh</string>
+    <string name="activity_ribbon_strength">Silový trénink</string>
+    <string name="activity_ribbon_swimming">Plavání</string>
+    <string name="activity_ribbon_walking">Chůze</string>
+    <string name="activity_ribbon_workout">Cvičení</string>
+    <string name="permission_details_camera_title">Skenování nastavovacích kódů</string>
+    <string name="permission_details_camera_why">Aplikace používá fotoaparát ke skenování QR kódů a dalších kódů pro nastavení, když zvolíte možnost skenování.</string>
+    <string name="permission_details_camera_without">Skenování fotoaparátem nebude dostupné. Kód můžete zadat ručně tam, kde to nastavení umožňuje.</string>
+    <string name="permission_details_health_title">Synchronizace s Health Connect</string>
+    <string name="permission_details_health_why">Sdílení hodnot glykémie, import cvičení a kroků nebo aktualizace aktivity na pozadí. Každá možnost má vlastní oprávnění.</string>
+    <string name="permission_details_health_without">Funkce Health Connect, které nepovolíte, zůstanou vypnuté. V aplikaci můžete nadále přijímat a zobrazovat hodnoty glykémie.</string>
+    <string name="permission_details_nearby_title">Připojení senzorů</string>
+    <string name="permission_details_nearby_why">Bluetooth umožňuje aplikaci vyhledat kompatibilní senzory glukózy v okolí, připojit se k nim a automaticky přijímat naměřené hodnoty.</string>
+    <string name="permission_details_nearby_without">Přímé připojení senzorů přes Bluetooth nebude fungovat. Hodnoty můžete stále přijímat z jiného zařízení přes síť.</string>
+    <string name="permission_details_notifications_title">Zobrazení hodnot a upozornění</string>
+    <string name="permission_details_notifications_why">Oznámení mohou zobrazovat aktuální glykémii, alarmy a stav připojení i při používání jiných aplikací.</string>
+    <string name="permission_details_notifications_without">Android tato oznámení skryje. Naměřené hodnoty si můžete stále zobrazit v aplikaci.</string>
+    <string name="permission_details_why">Proč je toto oprávnění potřeba</string>
+    <string name="permission_details_without">Co se stane bez něj</string>
+</resources>

@@ -90,8 +90,8 @@ services used are the generic managed-sensor mirror and lifecycle services.
   compatibility with a physical sensor's firmware.
 - Channels authenticate only under their own legacy descriptor. Glucose uses the
   legacy packed-word quality/range rule. No nominal-wear cutoff suppresses valid
-  readings. Warmup does suppress readings; error 5 is display-only, 6/8 terminal,
-  and error 7 stays nonterminal until trace evidence establishes its meaning.
+  readings. Warmup suppresses readings. See [patch status](#patch-status)
+  for the distinction between event codes and current patch state.
 - Each new clinical minute or history page for the pending request restarts its
   30-second inactivity timer. Duplicate pages and live readings do not. If the
   request stalls, Glucy keeps streaming and defers further requests until the
@@ -99,6 +99,9 @@ services used are the generic managed-sensor mirror and lifecycle services.
   five-minute watchdog still handles loss of live frames.
   The first buffered frame schedules a write after two seconds. Later frames
   cannot postpone it. Room success is required before durable progress advances.
+  Contiguous five-minute history progress advances as pages are stored, while
+  gaps wait for backfill completion so interrupted multi-day transfers resume
+  from stored progress without skipping missing ranges.
   Failed writes and failed timestamp queries retain batches.
   Live minutes join the blocking flush so progress cannot precede their storage.
   Live and recovered timestamps use one grid per sensor: the time of its life
@@ -152,6 +155,40 @@ services used are the generic managed-sensor mirror and lifecycle services.
 - Settings strings and the new credential/device rejection statuses are supplied
   for all existing translated locales. Language review by native speakers remains
   useful during acceptance testing.
+
+## Patch status
+
+The first seven bytes match a single event record (`lifeCount`, `errorData`,
+`eventDataRaw`, `eventIndex`). The current `patchState` and `currentLifeCount`
+follow it. [Juggluco 12.0.5](https://github.com/j-kaltes/Juggluco/blob/81f59687334771a44a6e348994f95f0065a671b5/Common/src/main/cpp/libre3/bluetooth.cpp#L596-L647)
+logs the event, stores `patchState` and returns the current life count and
+event index. [DiaBLE](https://github.com/gui-dos/DiaBLE/blob/e6a909c88faeada49f461d30834174cd95db4042/DiaBLE/Libre3.swift#L878-L892)
+decodes the two counters as event time and current age. These are independent
+implementations. The exact vendor meaning of event 7 remains unconfirmed.
+
+In a December 2026 field trace the patch reported state 4 and event 7 after
+successful authorization. The event counter lagged by 561 minutes and live
+frames continued. Glucy now treats current `patchState` as authoritative for
+both user-facing status and termination, matching NFC shutdown handling and
+upstream Juggluco's separation of event telemetry from patch state. All seven
+event bytes stay in `Libre3BLE` diagnostics and `SensorTraceRing`, and never
+persist the ended flag or mask live status on an active patch.
+
+| Current `patchState` | Glucy subtitle | Effect on reconnects |
+| --- | --- | --- |
+| 3 (insertion failed) | Sensor failed to start | None |
+| 4 (active) | Live frame status (warm-up, data quality, condition, range, past wear) | None |
+| 5 (expired) | Sensor ended | None (sensor can keep advertising until shut down) |
+| 6, 8 (terminated / error terminated) | Replace sensor | Persists the ended flag and blocks reconnects (same as NFC) |
+| 7 (error) | Check sensor (error `errorData`, state 7) | None |
+| Other states (0, 1, 2, unknown) | Live frame status | None |
+
+[xDrip4iOS 7.2.0](https://github.com/JohanDegraeve/xdripswift/blob/f7447f1c70a194cee1c9c8eea96ebbadf62027b8/xDrip/BluetoothTransmitter/CGM/Libre/Libre3/Protocol/DataPlane/Libre3PatchStatus.swift#L258-L312)
+also distinguishes expiry from shutdown, though its event-code mapping does not
+establish that a historical event is still current. Hardware traces have only
+confirmed active state 4 with a lagging event 7; active state 4 combined with
+other nonzero event codes and real sensor fault/shutdown states 3, 5, 6, 7 and
+8 remain software-tested only.
 
 ## Integration limitations and unresolved hardware questions
 

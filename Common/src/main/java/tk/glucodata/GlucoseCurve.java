@@ -129,7 +129,6 @@ static int reopennr=0;
 static   public float smallfontsize;
     Calendar cal = Calendar.getInstance();
     static final int STEPBACK = 1;
-    boolean waitnfc = false;
     static int height,width;
 
 /**

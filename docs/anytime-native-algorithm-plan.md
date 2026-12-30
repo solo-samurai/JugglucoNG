@@ -768,3 +768,89 @@ Implemented:
   reuses `"SN06"` as its nameStart and must be excluded from that comparison.
   This is a **classification** fix only — no CT3/CT2.5/CT4/CT5 kernel behaviour
   changed, so the P5 hold still stands.
+- 2026-12-28: **Three runtime faults in the CT3 port, found by running it past the
+  200-sample fixture.** They are separate from #74/#88, which predate the port and were
+  about the 1-minute cadence; of those, only the 16-day default for codes that name no
+  lifetime was left.
+  (1) `G_COUNT` grew past the 240-sample ring, so `postStats` read beyond it and threw from
+  sample 262 on; `compute` then fell back to LINEAR for good, which with a factory K reads
+  roughly 1.6-2x high. The count now stops at 240 (its only other use is `> 0x28`).
+  (2) The fingerstick flag `0x80` was set on every record from the target id on. The port
+  takes the reference as that record's glucose, so the output stayed pinned to it (Iw 12 to
+  24 nA: 140 mg/dL throughout). It is now attached once, within 5 records of its target.
+  (3) The port was fed live records only. Its warm-up gain (0.7 to 1.0 over 600 records)
+  then starts wherever the app joins, up to 43 % high, and pulled history was LINEAR. The
+  state is now rebuilt from the cached raw records, and history goes through the same chain.
+  No comparison on a real sensor.
+  **Open:** the former app remap sent ids 9 and 12 to kernel 3 only when the code's voltage
+  flag was 0. With flag 1 (codes starting with a letter) the vendor runs `PX6`/`PX6_2`, which
+  are not ported; those sensors get the `yqidui_PX3` port and may differ from the vendor app.
+  **Fingersticks:** each is replayed on the record that first used it, so a rebuilt state matches
+  the uninterrupted one. None is used while the output is at the floor (1.7 mmol/L). The stored
+  value does not show that: with K 1.28 and R 0.7, 3.0 nA is floored and 3.4 nA is not, and both
+  are 31 mg/dL.
+- 2026-12-29: **CT3 port compared with the vendor library over whole sessions.** The
+  200-sample fixture never reached the later stages, where the port differed. `yqidui_PX3` of
+  the shipped `libalgorithm-jni.so` (arm64, SHA-256
+  `1303a4488524d66e37c64d93c315d40de6c5695972b606252e220d664acd18ce`) was run in Unicorn, with
+  `ZBWBL` (PULSE, left out of the port) answering "no", next to the port: 74 synthetic sessions
+  of up to 5,000 records with gaps, late joins, signal errors, noise, temperature steps,
+  fingersticks and twelve K/R pairs. The previous port was more than 20 mg/dL off on 149,153 of
+  the 306,285 records; it now gives the same mg/dL, error and trend on all of them. Corrected:
+  (1) the baseline step at record 2421 is an unsigned comparison (`0x180ac cmp w10,#0x13; b.hi`);
+  compared signed it ran from about record 960, set the baseline to a fraction of the signal and
+  pulled the output to 31 mg/dL for good. (2) A signal error clears only that record's values and
+  the trend, not the level, the averages and the gain, so the output carries on afterwards.
+  (3) Once the ring is full, the previous signal was not updated and the 10-sample mean summed
+  14, so the touch and noise errors came at the wrong times. (4) The take-off check divided the
+  15-sample variance by 240. (5) The low-signal error compared the float's bits as an integer and
+  never fired; such a record does not advance the gain ramp. (6) The statistics start at record
+  19. (7) The sensitivity ramp counter shared a field with another value. (8) An outlier is not
+  counted towards the baseline. (9) The trend spans the whole ring, not one record, and a
+  fingerstick is not taken while glucose falls fast. Errors 0x0c and 0x0e did not occur in these
+  sessions, and none of this has been compared on a real sensor.
+- 2026-12-29: **CT3 readings that missing records could change are held back** (the maintainer
+  approved holding back unreliable readings after joining and after gaps; the check below is
+  still to be approved). Missing records are asked for first, and a live reading waits until a pull
+  for them has ended. A pull moves on to the next gap after 2 requests without a record, stops after
+  5 unanswered ones, and is started up to 3 times per connection without progress. Each one starts
+  at a gap that was not asked for yet, then at the rest of a long one, then at the oldest record.
+  Once the records are in, everything is computed again exactly.
+  Only records that a sent request covered count as asked for, and nothing is assumed about the
+  others. A request covers up to 15, so within these limits a gap of more than about 60 that stays
+  empty is never asked for completely: readings after it are held until the next connection or
+  until records of it arrive.
+  If they never arrive, what they held can't be guessed: a dip in the gap may leave no trace in the
+  records around it. So 14 more states get extreme gaps (40 or 400 mg/dL throughout, at the start,
+  at the end, or changing over). A value is used once all of them agree within 5 mg/dL or 5 % and
+  their range, widened by its own width on both sides, contains none of the user's alert limits.
+  Values at the output floor are shown without the user's calibration, so the range is taken from
+  what would be shown: with a large upward calibration a floor and a value just above it lie on
+  different sides of the low limit.
+  Without the start of the session (more than 3 records) nothing is used until it is loaded: all
+  states would settle on the same wrong level. Held values reach neither Room, the native mirror,
+  the display, alerts nor sharing, and the extra states are never stored. No timeout releases one.
+  The newest is published as live once it is reliable, if its successor is not due yet. The
+  loss-of-signal alarm keeps counting, also for a sensor that has had no reading yet, and held
+  readings do not restart one that is overdue. A watch has no Room, so there the readings
+  that become reliable later go straight into native storage.
+  Cost if a gap is never filled but was asked for completely (60 simulated sessions per gap, 301
+  readings each, limits 55, 70, 180 and 250): after 8 missing records the first reading comes back after a median of 18 records (54
+  min), and of 111 lows 76 were shown on time, 29 late and 6 never. After 20 missing it is 32
+  records, and 31, 40 and 32 of 103; after 60 it is 37 records, and 9, 47 and 57 of 113. No low
+  was shown as a normal value there. In 64,800 random gaps, 18 of 3.5 million released
+  values were on the wrong side of a limit (16 of them 70 instead of 69) and 597 were more than
+  5 mg/dL or 5 % off, at most 15: strong evidence, but no proof. The extra states never become
+  identical to the real one, so with a gap that stays open, an app restart replays 15 states instead
+  of one (about 1.5 s for 14 days on a PC). Not seen on hardware.
+- 2026-12-28: **SN99 connection, seen on a V1300 transmitter (Android 12).** The sensor opens
+  its own MTU exchange (247) on connecting; discovering on that callback is dropped by the
+  stack. Init (0x06) restarts a worn sensor at record 0 with a new warm-up, so adding one
+  now asks whether it is already worn and, if so, only sends the bind-state query (0x11).
+  Either answer drops the ids and start time an earlier session left (disconnecting keeps them).
+  A running sensor answered `11 00 01 00 00 00 00 00 00 04 1A 00 22 52` (byte 2 = bound)
+  on a reconnect and its record ids carried on. Joining from a second phone, and the reply
+  of a sensor that is not running, have not been seen on hardware.
+  Only a whole 14-byte reply with a valid checksum and 0 in byte 2 counts as "not running" and
+  starts a session. Any other value in byte 2 counts as running, even in a damaged reply. Without
+  an answer, or if one with 0 fails these checks, the app reconnects and asks again.

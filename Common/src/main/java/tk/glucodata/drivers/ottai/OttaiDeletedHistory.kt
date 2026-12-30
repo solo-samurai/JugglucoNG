@@ -49,15 +49,33 @@ internal object OttaiDeletedHistory {
  * Which start dated which stored records. A reading is stored at start + dataNo minutes, its
  * arrival standing in when that came first, so sampleMs - dataNo minutes is the start it was
  * dated from, wherever the anchor went since. A stored row maps back to its record through that
- * start, to the second, or not at all. Starts within a second of each other share one entry, so
- * arrival jitter and the anchor's small corrections do not crowd out older sessions.
+ * start, to the second, or not at all. Starts within a second share an epoch for deletion
+ * matching and eviction. Replay needs the exact start even when it differs by a millisecond.
  */
 internal class OttaiDatingJournal private constructor(
     private val epochs: ArrayList<Epoch>,
     private var activationMs: Long,
 ) {
     // [sinceActivation]: first journaled while an activation waited for its first live record.
-    private class Epoch(val startMs: Long, var fromDataNo: Int, var toDataNo: Int, var sinceActivation: Boolean = false)
+    private class Epoch(val startMs: Long, var fromDataNo: Int, var toDataNo: Int, var sinceActivation: Boolean = false) {
+        // Each start applies until the next change or toDataNo. A null marks a gap so a
+        // later record on this grid cannot claim an intervening record on another grid.
+        val starts = java.util.TreeMap<Int, Long?>().apply { put(fromDataNo, startMs) }
+
+        fun note(dataNo: Int, exactStartMs: Long): Boolean {
+            if (dataNo <= toDataNo && starts.floorEntry(dataNo)?.value == exactStartMs) return false
+            // Change only this record, preserving the run on either side of a backfill.
+            if (dataNo > toDataNo + 1) starts[toDataNo + 1] = null
+            if (dataNo < toDataNo) {
+                val following = starts.floorEntry(dataNo + 1)?.value
+                if (following == exactStartMs) starts.remove(dataNo + 1) else starts[dataNo + 1] = following
+            }
+            if (starts.lowerEntry(dataNo)?.value == exactStartMs) starts.remove(dataNo) else starts[dataNo] = exactStartMs
+            fromDataNo = minOf(fromDataNo, dataNo)
+            toDataNo = maxOf(toDataNo, dataNo)
+            return true
+        }
+    }
 
     constructor() : this(ArrayList(), 0L)
 
@@ -111,9 +129,7 @@ internal class OttaiDatingJournal private constructor(
         val index = epochs.indexOfFirst { it.startMs == startMs }
             .takeIf { it >= 0 } ?: epochs.indexOfFirst { abs(it.startMs - startMs) <= TOLERANCE_MS }
         val epoch = if (index >= 0) epochs.removeAt(index) else Epoch(startMs, dataNo, dataNo, activationMs > 0L)
-        val changed = index < 0 || dataNo !in epoch.fromDataNo..epoch.toDataNo
-        epoch.fromDataNo = minOf(epoch.fromDataNo, dataNo)
-        epoch.toDataNo = maxOf(epoch.toDataNo, dataNo)
+        val changed = index < 0 || epoch.note(dataNo, startMs)
         // The start in use stays last, so eviction takes the one unused longest.
         epochs += epoch
         // shortcut: past MAX_EPOCHS the rows of the oldest start are no longer journaled, so their
@@ -121,6 +137,25 @@ internal class OttaiDatingJournal private constructor(
         // upgrade to a Room column only if that is seen to happen.
         while (epochs.size > MAX_EPOCHS) epochs.removeAt(0)
         return changed
+    }
+
+    // For a gap before an update, count back from the next saved record.
+    // Only do this if it used the old start minute.
+    @Synchronized
+    fun sampleTimeMs(dataNo: Int, oldStartMs: Long = 0L): Long? {
+        if (activationMs > 0L || dataNo < 0) return null
+        val elapsedMs = dataNo * MINUTE_MS
+        var next: Map.Entry<Int, Long?>? = null
+        for (i in epochs.indices.reversed()) {
+            val epoch = epochs[i]
+            if (epoch.toDataNo < dataNo) continue
+            epoch.starts.floorEntry(dataNo)?.value?.let { return it + elapsedMs }
+            val following = epoch.starts.higherEntry(dataNo) ?: continue
+            if (next == null || following.key < next.key) next = following
+        }
+        val startMs = next?.value ?: return null
+        if (oldStartMs <= 0L || startMs / MINUTE_MS != oldStartMs / MINUTE_MS) return null
+        return startMs + elapsedMs
     }
 
     /** The record a row stored at [timestampMs] held, or null when no start dated it or two could have. */
@@ -153,10 +188,19 @@ internal class OttaiDatingJournal private constructor(
     }
 
     @Synchronized
-    fun serialize(): String =
-        (listOfNotNull("$ACTIVATION:$activationMs".takeIf { activationMs > 0L }) + epochs.map {
-            "${it.startMs}:${it.fromDataNo}:${it.toDataNo}" + if (it.sinceActivation) ":$ACTIVATION" else ""
-        }).joinToString(";")
+    fun serialize(): String = buildString {
+        if (activationMs > 0L) append("$ACTIVATION:$activationMs")
+        for (epoch in epochs) {
+            if (isNotEmpty()) append(';')
+            append("${epoch.startMs}:${epoch.fromDataNo}:${epoch.toDataNo}")
+            if (epoch.sinceActivation) append(":$ACTIVATION")
+            // Separate entries let older builds keep reading the deletion journal.
+            for ((no, start) in epoch.starts) {
+                if (no == epoch.fromDataNo && start == epoch.startMs) continue
+                append(";D:$no:").append(start?.minus(epoch.startMs) ?: "gap")
+            }
+        }
+    }
 
     companion object {
         private const val MINUTE_MS = 60_000L
@@ -173,21 +217,36 @@ internal class OttaiDatingJournal private constructor(
 
         /** The journal [serialize] wrote; malformed entries are dropped (the activation has two fields, a start journaled since it four). */
         fun parse(raw: String?): OttaiDatingJournal {
-            val activationMs = raw.orEmpty().split(';').firstOrNull { it.startsWith("$ACTIVATION:") }
+            val entries = raw.orEmpty().split(';')
+            val activationMs = entries.firstOrNull { it.startsWith("$ACTIVATION:") }
                 ?.substringAfter(':')?.toLongOrNull()?.takeIf { it > 0L } ?: 0L
-            return OttaiDatingJournal(
-                raw.orEmpty().split(';').mapNotNullTo(ArrayList()) { entry ->
-                    val parts = entry.split(':')
-                    val startMs = parts.getOrNull(0)?.toLongOrNull()
-                    val from = parts.getOrNull(1)?.toIntOrNull()
-                    val to = parts.getOrNull(2)?.toIntOrNull()
-                    val since = parts.size == 4 && parts[3] == ACTIVATION
-                    if ((parts.size != 3 && !since) || startMs == null || from == null || to == null || from < 0 || to < from) null
-                    // A start marked since an activation no longer pending is an ordinary one.
-                    else Epoch(startMs, from, to, since && activationMs > 0L)
-                }.let { ArrayList(it.takeLast(MAX_EPOCHS)) },
-                activationMs,
-            )
+            val epochs = ArrayList<Epoch>()
+            var current: Epoch? = null
+            for (entry in entries) {
+                val parts = entry.split(':')
+                if (parts[0] == "D") {
+                    val epoch = current ?: continue
+                    if (parts.size != 3) continue
+                    val no = parts[1].toIntOrNull() ?: continue
+                    if (no !in epoch.fromDataNo..epoch.toDataNo) continue
+                    if (parts[2] == "gap" && no > epoch.fromDataNo && no < epoch.toDataNo) {
+                        epoch.starts[no] = null
+                    } else {
+                        val delta = parts[2].toLongOrNull() ?: continue
+                        if (delta in -TOLERANCE_MS..TOLERANCE_MS) epoch.starts[no] = epoch.startMs + delta
+                    }
+                    continue
+                }
+                current = null
+                val startMs = parts[0].toLongOrNull() ?: continue
+                val from = parts.getOrNull(1)?.toIntOrNull() ?: continue
+                val to = parts.getOrNull(2)?.toIntOrNull() ?: continue
+                val since = parts.size == 4 && parts[3] == ACTIVATION
+                if ((parts.size != 3 && !since) || from < 0 || to < from) continue
+                current = Epoch(startMs, from, to, since && activationMs > 0L)
+                epochs += current
+            }
+            return OttaiDatingJournal(ArrayList(epochs.takeLast(MAX_EPOCHS)), activationMs)
         }
     }
 }

@@ -95,7 +95,7 @@ object WidgetDisplaySource {
         val activeSensorSerial = current?.sensorId ?: resolveActiveSensorSerial()
         val startTimeMs = (System.currentTimeMillis() - historyWindowMs).coerceAtLeast(0L)
         val baseHistory = loadMeasuredHistory(startTimeMs, Applic.unit == 1, activeSensorSerial)
-        return DisplayTrendSource.augmentHistory(baseHistory, current, activeSensorSerial, startTimeMs)
+        return DisplayTrendSource.augmentChartHistory(baseHistory, current, activeSensorSerial, startTimeMs)
     }
 
     fun loadMeasuredHistory(startTimeMs: Long, isMmol: Boolean, sensorId: String?): List<GlucosePoint> =

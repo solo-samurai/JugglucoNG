@@ -229,6 +229,8 @@ object CloneSensorRegistry {
     private const val PREFS_NAME = "tk.glucodata_preferences"
     private const val KEY_SENSOR_IDS = "clone_source_sensor_ids_v1"
     private const val KEY_SENSOR_CONNECTIONS = "clone_source_connection_labels_v1"
+    private const val KEY_READ_ONLY_SOURCE = "clone_read_only_watch_source_v1"
+    private val watchSourceIdentity = Regex("wear-source:WCS-[0-9a-f]{11}")
     private const val KEY_RECEPTION_ENABLED = "clone_reception_enabled_v1"
     private const val KEY_TAKEN_OVER_IDS = "clone_taken_over_sensor_ids_v1"
     private val lock = Any()
@@ -291,10 +293,9 @@ object CloneSensorRegistry {
             aliases.forEach { lastMirrorSeen[it] = seenAt }
             val updated = current.filterKeys { it !in aliases } +
                 aliases.associateWith { effectiveTransport }
+            val editor = preferences.edit()
             if (updated != current) {
-                preferences.edit()
-                    .putString(KEY_SENSOR_IDS, CloneSensorKeyCodec.encode(updated))
-                    .apply()
+                editor.putString(KEY_SENSOR_IDS, CloneSensorKeyCodec.encode(updated))
             }
             val stableConnectionIdentity = connectionIdentity?.trim()?.takeIf { it.isNotEmpty() }
             if (stableConnectionIdentity != null) {
@@ -304,14 +305,24 @@ object CloneSensorRegistry {
                 val updatedConnections = currentConnections.filterKeys { it !in aliases } +
                     (key to stableConnectionIdentity)
                 if (updatedConnections != currentConnections) {
-                    preferences.edit()
-                        .putString(
-                            KEY_SENSOR_CONNECTIONS,
-                            CloneSensorConnectionCodec.encode(updatedConnections),
-                        )
-                        .apply()
+                    editor.putString(
+                        KEY_SENSOR_CONNECTIONS,
+                        CloneSensorConnectionCodec.encode(updatedConnections),
+                    )
+                }
+                if (isReadOnlyConnection(stableConnectionIdentity)) {
+                    val stored = CloneSensorConnectionCodec.decode(
+                        preferences.getString(KEY_READ_ONLY_SOURCE, null),
+                    )
+                    val updatedReadOnly = stored + (key to stableConnectionIdentity)
+                    if (updatedReadOnly != stored) {
+                        editor.putString(KEY_READ_ONLY_SOURCE, CloneSensorConnectionCodec.encode(updatedReadOnly))
+                    }
                 }
             }
+            // Publish the Clone flag and its authorization together. The flag
+            // cannot be visible in a persisted state without its read-only role.
+            editor.apply()
         }
         runCatching { SensorBluetooth.blockLocalCloneConnection(sensorId) }
         return true
@@ -330,6 +341,8 @@ object CloneSensorRegistry {
         if (isMirrorDelivering(sensorId)) return
         synchronized(lock) {
             val preferences = prefs() ?: return
+            // Recheck under the same lock as Clone registration and takeover.
+            if (isReadOnlyCloneLocked(preferences, localKeys)) return
             val current = CloneSensorKeyCodec.decode(preferences.getString(KEY_SENSOR_IDS, null))
             val updated = current.filterKeys { stored ->
                 stored !in localKeys && candidateKeys(stored).none { it in localKeys }
@@ -366,6 +379,9 @@ object CloneSensorRegistry {
     @JvmStatic
     fun isMirrorDelivering(sensorId: String?): Boolean {
         if (!isCloneSensor(sensorId)) return false
+        // A watch source is a follower relationship, not a standby collector.
+        // Losing the mirror transport must never authorize Bluetooth takeover.
+        if (isReadOnlyClone(sensorId)) return true
         val now = android.os.SystemClock.elapsedRealtime()
         val seen = candidateKeys(sensorId).mapNotNull(lastMirrorSeen::get).maxOrNull()
             ?: return now - processStartedAt < MIRROR_LIVE_WINDOW_MS
@@ -403,10 +419,45 @@ object CloneSensorRegistry {
         )
     }
 
+    private fun isReadOnlyConnection(identity: String): Boolean =
+        watchSourceIdentity.matches(identity) || runCatching {
+            Natives.isWearCloneReceiverConnection(identity)
+        }.getOrDefault(false)
+
+    private fun isReadOnlyCloneLocked(
+        preferences: android.content.SharedPreferences,
+        keys: Set<String>,
+    ): Boolean {
+        val matches = matcherFor(keys)
+        val clone = CloneSensorKeyCodec.decode(preferences.getString(KEY_SENSOR_IDS, null))
+        if (clone.keys.none(matches)) return false
+        val readOnly = CloneSensorConnectionCodec.decode(preferences.getString(KEY_READ_ONLY_SOURCE, null))
+        if (readOnly.keys.any(matches)) return true
+        // Prior draft builds stored only the ordinary ICE identity. Recognize it
+        // through the configured receiving host, and persist the role on upgrade.
+        val connection = CloneSensorConnectionCodec.decode(preferences.getString(KEY_SENSOR_CONNECTIONS, null))
+            .entries.firstOrNull { matches(it.key) && isReadOnlyConnection(it.value) } ?: return false
+        preferences.edit().putString(
+            KEY_READ_ONLY_SOURCE,
+            CloneSensorConnectionCodec.encode(readOnly + connection.toPair()),
+        ).apply()
+        return true
+    }
+
+    private fun isReadOnlyClone(sensorId: String?): Boolean {
+        val keys = candidateKeys(sensorId)
+        if (keys.isEmpty()) return false
+        return synchronized(lock) {
+            val preferences = prefs() ?: return@synchronized false
+            isReadOnlyCloneLocked(preferences, keys)
+        }
+    }
+
     /** See [CloneTakeOverPolicy.canTakeOver]. Reads prefs and the native record only. */
     @JvmStatic
     fun canTakeOver(sensorId: String?): Boolean {
         val id = sensorId?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        if (isReadOnlyClone(id)) return false
         val hasLocalRecord = runCatching {
             tk.glucodata.drivers.ManagedSensorIdentityRegistry.resolvePersistedFamily(id) != null
         }.getOrDefault(false)
@@ -414,7 +465,12 @@ object CloneSensorRegistry {
         val fullName = runCatching { Natives.resolveFullSensorName(id) }.getOrNull()
         return CloneTakeOverPolicy.canTakeOver(
             hasLocalManagedRecord = hasLocalRecord,
-            stampedFamilyCode = snapshot?.getOrNull(5)?.toInt() ?: 0,
+            // [7] is source presentation metadata, not local driver
+            // provisioning. For an unstamped relay shell it may only deny
+            // native takeover; an independently provisioned managed record
+            // still wins in CloneTakeOverPolicy.
+            stampedFamilyCode = snapshot?.getOrNull(5)?.toInt()?.takeIf { it != 0 }
+                ?: snapshot?.getOrNull(7)?.toInt() ?: 0,
             nativeKind = snapshot?.getOrNull(0)?.toInt() ?: SensorSourceResolver.SENSOR_KIND_UNKNOWN,
             fullNativeName = fullName,
         )
@@ -438,6 +494,7 @@ object CloneSensorRegistry {
         val stored = SensorBluetooth.withCallbackRoster {
             synchronized(lock) {
                 val preferences = prefs() ?: return@synchronized false
+                if (isReadOnlyCloneLocked(preferences, keys)) return@synchronized false
                 val updated = CloneTakeOverPolicy.takeOver(currentEntriesLocked(preferences), keys, matcherFor(keys))
                 storeEntriesLocked(preferences, updated)
                 true
@@ -527,6 +584,7 @@ object CloneSensorRegistry {
             preferences?.edit()
                 ?.remove(KEY_SENSOR_IDS)
                 ?.remove(KEY_SENSOR_CONNECTIONS)
+                ?.remove(KEY_READ_ONLY_SOURCE)
                 ?.apply()
             CloneIobSnapshot.clear()
             registered
@@ -628,6 +686,9 @@ object CloneSensorRegistry {
         if (mappedTransport == CloneTransport.LOCAL_ICE || mappedTransport == CloneTransport.TURN) {
             return mappedTransport
         }
+        // A known WCS host cannot borrow an unrelated hybrid connection's route
+        // when its own Home connection or disconnected Hybrid is unknown.
+        if (connectionIdentity?.let(::isReadOnlyConnection) == true) return CloneTransport.UNKNOWN
 
         // Older Clone registrations and the first metadata packet after a
         // reconnect can briefly lack the sensor-to-host mapping. If exactly

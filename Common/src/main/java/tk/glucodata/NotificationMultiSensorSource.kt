@@ -182,7 +182,7 @@ object NotificationMultiSensorSource {
             val history = runCatching {
                 NotificationHistorySource.getDisplayHistory(startTimeMs, isMmol, peer.sensorId)
             }.getOrDefault(emptyList())
-                .let { DisplayTrendSource.augmentHistory(it, peer.snapshot, peer.sensorId, startTimeMs) }
+                .let { DisplayTrendSource.augmentChartHistory(it, peer.snapshot, peer.sensorId, startTimeMs) }
             if (history.size < 2) {
                 null
             } else {

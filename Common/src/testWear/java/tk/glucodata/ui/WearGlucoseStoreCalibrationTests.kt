@@ -238,4 +238,13 @@ class WearGlucoseStoreCalibrationTests {
         assertNull(WearSealedDisplayStore.lookup(directSerial, m1 * minuteMs))
         assertNull(WearSealedDisplayStore.lookup(directSerial, m2 * minuteMs))
     }
+
+    @Test fun kalmanFiltersBothMeasuredLanesBeforeApplyingTheSelectedCalibration() {
+        CalibrationAccess.register(FakeCalibrationProvider(offset = 15f))
+        val points = listOf(110f, 110f, 170f).mapIndexed { i, v -> GlucosePoint(i * 60_000L, v, v) }
+        val measured = tk.glucodata.DataSmoothing.smoothNativePointsCausal(points, 3, false, 1f)
+        val chart = WearGlucoseStore.displayLane(points, sensorId, true, false, 13, 0, true)
+        assertEquals(measured.last().value, chart.last().value, 0.001f)
+        assertEquals(measured.last().rawValue + 15f, chart.last().rawValue, 0.001f)
+    }
 }

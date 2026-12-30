@@ -72,6 +72,7 @@ def main():
 using namespace std;
 /* WEAR_HISTORY_ORIGIN */
 /* WEAR_SYNCED_PRECISION */
+/* WEAR_CLONE_COMMIT */
 /* NIGHTSCOUT_HISTORY */
 #define LOGGER(...) ((void)0)
 #define LOGAR(...) ((void)0)
@@ -139,6 +140,14 @@ struct SensorGlucoseData {
     }
     string id;
     WearHistoryOrigin wearHistoryOrigin;
+    WearCloneCommitProof wearCloneCommitProof;
+    const ScanData *lastValidStream() const {
+        for (int i = pollcount() - 1; i >= 0; --i)
+            if (polls[i].valid()) return polls + i;
+        return nullptr;
+    }
+    /* NOTE WEAR CLONE COMMIT */
+
     mutable WearSyncedPrecision wearSyncedPrecision;
     NightscoutHistoryProgress nightscoutHistoryProgress;
     string_view getsensordir() const { return id; }
@@ -372,6 +381,11 @@ using libre3stream = streamdata;
     code += "\njint " + extract("g.cpp", "fromjava(getSensorManagedFamilyFromSensorptr)(")
     code = code.replace("/* WEAR_HISTORY_ORIGIN */", (CPP / "wearhistoryorigin.hpp").read_text().replace('#pragma once', ''))
     code = code.replace("/* WEAR_SYNCED_PRECISION */", (CPP / "wearsyncedprecision.hpp").read_text().replace('#pragma once', ''))
+    code = code.replace("/* WEAR_CLONE_COMMIT */", (CPP / "wearclonesource.hpp").read_text().replace('#pragma once', ''))
+    code = code.replace("/* NOTE WEAR CLONE COMMIT */",
+                        extract("SensorGlucoseData.hpp", "void noteWearCloneCommit(time_t timestamp, bool local)") +
+                        extract("SensorGlucoseData.hpp", "bool noteWearCloneCompanionCommit(uint32_t timestamp)"))
+
     code += "\n#define WEAROS\n"
     code += extract("g.cpp", 'extern "C" JNIEXPORT jlong JNICALL fromjava(getdataptr)(')
     code += extract("g.cpp", "static SensorGlucoseData *findSensorByName(")
@@ -381,6 +395,7 @@ using libre3stream = streamdata;
     code += extract("g.cpp", "static jlong ensureSensorShellInternal(const char *str, jlong startTimeSec,\n                                       size_t minimumRecords) {")
     code += extract("g.cpp", "static jint addGlucoseStreamBatchWithRawTempInternal(")
     code += extract("g.cpp", 'extern "C" JNIEXPORT jint JNICALL fromjava(importWearGlucoseStreamBatchWithRawTemp)(')
+    code += extract("g.cpp", 'extern "C" JNIEXPORT jlong JNICALL fromjava(importWearCompanionLiveTail)(')
     code += extract("g.cpp", 'extern "C" JNIEXPORT jint JNICALL fromjava(addGlucoseStreamBatchWithRawTemp)(')
     code += "\n#undef WEAROS\n"
     for signature in [
@@ -415,7 +430,13 @@ static double calibrateNow(const SensorGlucoseData *sens, const ScanData &value)
     code += extract("g.cpp", "static void appendPollHistory(")
     code += "\njlong " + extract("g.cpp", "fromjava(streamfromSensorptr)(")
     code += reader("net/watchserver/uploader.cpp", "static int getNightscoutCalibrationOverrideForItem(").replace("nightscoutcalibrationclass", "exportvalueclass")
-    code += "\nstatic int uploadSmoothingSeconds=600;\n"
+    # This harness has no JVM. The real JNI Kalman path runs in test-nightscout-export-mode.
+    code += """
+static int uploadSmoothingSeconds=600;
+static bool uploadKalman=false;
+template<class Getvalue>
+static int kalmanPollWindow(std::span<const ScanData>, int, bool, Getvalue) { abort(); }
+"""
     code += "template <class Getvalue>\n" + extract("net/watchserver/uploader.cpp", "static int smoothPollWindow(")
     code += extract("net/watchserver/uploader.cpp", "static int smoothedUploadMgdl(", args.smoothing_ref)
     code += extract("net/watchserver/uploader.cpp", "static int smoothedUploadRaw(")
@@ -657,6 +678,7 @@ int main() {
         // chunk overlaps it, fills older gaps and carries an out-of-window row.
         assert(addGlucoseStreamInternal(&env, start + 8*60, 14.5f, 150, 36,
                                         managed.id.c_str(), true, true));
+        assert(managed.wearCloneCommitProof.matches(start + 8*60));
         shellEnsures = seeds = streamings = 0;
         managed.rawpolls[8].raw = 83;
         managed.temppolls[8] = 360;
@@ -725,12 +747,32 @@ int main() {
         // A fresh watch that has only mirrored retains normal phone revisions.
         assert(importWearGlucoseStreamBatchWithRawTemp(&env, nullptr, &times, &values,
                     &raws, &temps, peer.id.c_str(), false, 0, false) == 1);
+        assert(!peer.wearCloneCommitProof.matches(start + 3600));
         peer.wearHistoryOrigin = WearHistoryOrigin{};
         values[0] = 12;
         assert(importWearGlucoseStreamBatchWithRawTemp(&env, nullptr, &times, &values,
                     &raws, &temps, peer.id.c_str(), false, 0, false) == 1);
         assert(peer.polls[60].getmgdL() == 120);
+        // A selected companion's exact accepted live tail authorizes a
+        // source only after the actual native commit, never as local BLE.
+        times[0] += 60;
+        assert(importWearCompanionLiveTail(&env, nullptr, &times, &values,
+                    &raws, &temps, peer.id.c_str(), 0) == ((1LL << 32) | 1));
+        assert(peer.wearCloneCommitProof.source(times[0]) == 2);
+        assert(!peer.wearCloneCommitProof.matches(times[0]));
+        // A later delayed chunk may fill an older hole but not its claimed
+        // live terminal. Positive stored count is not terminal success.
+        vector<jlong> oldTimes{start + 30*60, start + 40*60};
+        vector<float> oldValues{11, 12}, oldRaws{110, 120}, oldTemps{0, 0};
+        assert(importWearCompanionLiveTail(&env, nullptr, &oldTimes, &oldValues,
+                    &oldRaws, &oldTemps, peer.id.c_str(), 0) == 2);
+        assert(peer.wearCloneCommitProof.source(times[0]) == 2);
+        // Ordinary peer history at the same second cannot retain a live receipt.
+        assert(importWearGlucoseStreamBatchWithRawTemp(&env, nullptr, &times, &values,
+                    &raws, &temps, peer.id.c_str(), false, 0, false) == 1);
+        assert(peer.wearCloneCommitProof.source(times[0]) == 0);
         // Takeover: the actual driver batch writer persists local provenance.
+        times[0] -= 60;
         times[0] += 60;
         values[0] = 17.1f;
         temps[0] = 36;

@@ -47,10 +47,15 @@ class Libre3HandoverTest {
 
     @Test fun libre3HasNoProprietaryPathLeft() {
         val scan = src("Common/src/main/java/tk/glucodata/ScanNfcV.java")
-        val libre3 = scan.substringAfter("static private int[] libre3scan(").substringBefore("static public synchronized void scan(")
+        val libre3 = scan.substringAfter("static private int[] libre3scan(").substringBefore("static synchronized boolean scan(")
         assertTrue(libre3.contains("Libre3ManagedNfc.scanForUi(tag)"))
         // A Libre 3 tag never waits for an imported vendor library.
-        assertTrue(scan.contains("!tk.glucodata.drivers.libre3.Libre3ManagedNfc.isLibre3Tag(tag) && !Natives.gethaslibrary()"))
+        assertTrue(scan.contains("final boolean isLibre3 = tk.glucodata.drivers.libre3.Libre3ManagedNfc.isLibre3Tag(tag);"))
+        assertTrue(scan.contains("!isLibre3 && !Natives.gethaslibrary()"))
+        val afterProbe = scan.substringAfter("byte[] info = AlgNfcV.nfcinfotimes")
+        val beforePairing = afterProbe.substringBefore("int[] uit = libre3scan(")
+        assertTrue(beforePairing.length < afterProbe.length)
+        assertTrue(beforePairing.contains("if (!main.isLibreScanStepActive(setup))"))
         for (gone in listOf("Common/src/libre3", "Common/src/main/cpp/libre3/loadlibs.cpp", "Common/src/main/cpp/libre3/bluetooth.cpp")) {
             assertFalse(gone, File(root(), gone).exists())
         }

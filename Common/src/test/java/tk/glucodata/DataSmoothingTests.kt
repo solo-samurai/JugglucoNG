@@ -397,4 +397,16 @@ class DataSmoothingTests {
             legacy(graphOnly = false, exchangeOnly = true, collapse = true)
         )
     }
+
+    @Test fun intervalIsIndependentAcrossAllTargetsAndTheMasterStillGatesBothOperations() {
+        for (bits in 0..63) for (minutes in DataSmoothing.allowedMinutes()) {
+            val targets = DataSmoothing.Targets.fromBits(bits).copy(intervalMinutes = 4)
+            val interval = if (minutes > 0) 4 else 0
+            assertEquals(if (targets.fewerChart) interval else 0, DataSmoothing.graphCollapseMinutes(minutes, targets))
+            assertEquals(if (targets.fewerCurrent) interval else 0,
+                CurrentDisplaySource.localSmoothingMode(minutes, targets, causal = true).collapseMinutes)
+            assertEquals(if (targets.fewerSent) interval else 0, DataSmoothing.exchangeThrottleIntervalMinutes(minutes, targets))
+            assertEquals(if (targets.sent) minutes else 0, DataSmoothing.exchangeSmoothingMinutes(minutes, targets))
+        }
+    }
 }

@@ -76,6 +76,21 @@ public final class AlertDeliveryPolicy {
     }
 
     /**
+     * Whether an active Do Not Disturb filter must be lifted so the alert's
+     * enabled audible or haptic effects can play. A quiet window that silences
+     * every enabled effect, or a silent alert with both sound and vibration off,
+     * must not lift Do Not Disturb; a vibration-only alert with Override DND on
+     * must lift it just like a sounding alert.
+     */
+    public static boolean shouldOverrideDndFilter(
+            boolean dndActive,
+            boolean overrideDnd,
+            boolean willPlaySound,
+            boolean willVibrate) {
+        return dndActive && overrideDnd && (willPlaySound || willVibrate);
+    }
+
+    /**
      * Vibration is cut by the quiet window's notification-only mode and by Do Not
      * Disturb, each on its own. Nothing here looks at the kind: a hypo whose
      * override is on is not blocked, and one whose override is off is.

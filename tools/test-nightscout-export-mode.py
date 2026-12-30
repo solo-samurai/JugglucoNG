@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import runpy
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,9 +43,8 @@ public class CurrentDisplaySource {
             "tk/glucodata/DataSmoothing.java": """package tk.glucodata;
 public class DataSmoothing {
     public static int exchangeSmoothingMinutes(Object app) { return 0; }
-    public static boolean shouldCollapseExchangeOutputs(Object app) { return false; }
-    public static int collapseIntervalMinutes(int minutes) { return minutes; }
-    public static int getMinutes(Object app) { return 0; }
+    public static boolean useCausalFilter(Object app) { return true; }
+    public static int exchangeThrottleIntervalMinutes(Object app) { return 3; }
 }""",
             "tk/glucodata/CalibrationAccess.java": """package tk.glucodata;
 public class CalibrationAccess {
@@ -59,13 +59,35 @@ public class CalibrationAccess {
 }""",
             "tk/glucodata/NightscoutCalibration.java": (ROOT / "Common/src/main/java/tk/glucodata/NightscoutCalibration.java").read_text(),
         }
+        classpath = str(work)
+        if compiler := shutil.which("kotlinc"):
+            shared = ROOT / "Common/src/main/java/tk/glucodata"
+            jar = work / "filter.jar"
+            subprocess.run([compiler, str(shared / "CausalGlucoseFilter.kt"), str(shared / "GlucoseChartGap.kt"),
+                            "-include-runtime", "-d", str(jar)], check=True)
+            classpath += os.pathsep + str(jar)
+            print("Using the production Kotlin filter")
+        else:
+            # JDK-only runners still verify the exact native samples, units, and serializer output.
+            # The same two estimates are pinned against the real filter in CausalGlucoseFilterTests.
+            print("No kotlinc. Checking JNI against the Kotlin test vectors")
+            sources["tk/glucodata/CausalGlucoseFilter.java"] = """package tk.glucodata;
+public class CausalGlucoseFilter {
+    public static int estimateUpload(int[] samples, boolean raw) {
+        int[] expected = {1760000000, raw ? 60 : 110, 1760000060, raw ? 60 : 110, 1760000120, raw ? 95 : 170};
+        if (!java.util.Arrays.equals(samples, expected)) throw new AssertionError("wrong poll series");
+        return raw ? 63 : 115;
+    }
+}"""
         for name, source in sources.items():
             path = work / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(source)
-        subprocess.run([str(java_home / "bin/javac"), "-d", str(work), *map(str, work.rglob("*.java"))], check=True)
+        subprocess.run([str(java_home / "bin/javac"), "-cp", classpath, "-d", str(work), *map(str, work.rglob("*.java"))], check=True)
         code = r'''
 #include <jni.h>
+#include <vector>
+#define LOGSTRING(...) ((void)0)
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -112,6 +134,7 @@ JNIEnv *getenv() { return javaEnv; }
 jclass exportvalueclass, nightscoutcalibrationclass;
 bool ensureexportvalueclass(JNIEnv *) { return true; }
 static int uploadSmoothingSeconds = 0;
+static bool uploadKalman = false;
 #define fromjava(name) name
 struct SensorIndex {
     SensorGlucoseData *sensor = nullptr;
@@ -139,6 +162,9 @@ SensorIndex *sensors = &sensorIndex;
         code += extract("net/watchserver/common.cpp", "int resolveExportedMgdlAt(", args.consumer_ref)
         code += extract("net/watchserver/common.cpp", "int resolveExportedMgdl(")
         code += extract("net/watchserver/uploader.cpp", "static int getNightscoutCalibrationOverrideForItem(", args.consumer_ref)
+        code += extract("net/watchserver/uploader.cpp", "static bool useUploadKalman(")
+        code += extract("net/watchserver/common.cpp", "int getExchangeOutputIntervalSeconds(")
+        code += "template <class Getvalue>\n" + extract("net/watchserver/uploader.cpp", "static int kalmanPollWindow(")
         code += "template <class Getvalue>\n" + extract("net/watchserver/uploader.cpp", "static int smoothPollWindow(")
         for signature in ["static int smoothedUploadMgdl(", "static int smoothedUploadRaw(",
                           "static int uploadValueMgdl(", "static float uploadChange("]:
@@ -208,6 +234,33 @@ int main(int argc, char **argv) {
         }
     }
     assert(!javaEnv->ExceptionCheck());
+    javaEnv->SetStaticObjectField(app, javaEnv->GetStaticFieldID(app, "app", "Ljava/lang/Object;"), app);
+    assert(useUploadKalman() && getExchangeOutputIntervalSeconds() == 180);
+    uploadKalman = true;
+    uploadSmoothingSeconds = 180;
+    SensorGlucoseData filtered{"0D1234ABC"};
+    for (int i = 0; i < 3; ++i) {
+        filtered.polls[i] = {uint32_t(1760000000 + i*60), i, i == 2 ? 170 : 110, 0, 0};
+        filtered.raw[i] = i == 2 ? 95 : 60;
+    }
+    auto series = span<const ScanData>(filtered.polls);
+    assert(smoothedUploadMgdl(series, 2) == 115);
+    assert(smoothedUploadRaw(&filtered, series, 2) == 63);
+    for (int unit : {0, 1}) for (int mode : {0, 1}) {
+        javaEnv->SetStaticIntField(app, unitField, unit);
+        javaEnv->SetStaticIntField(modeClass, modeField, mode);
+        // Auto 115 + 15, raw 6.3 mmol/L - 20 mg/dL.
+        int expected = mode == 0 ? 130 : 94;
+        char payload[2048]{};
+        int size = mkuploaditem(&filtered, payload, &alias, filtered.polls[2], series, 2, false);
+        printf("%d\t%.*s\n", expected, size, payload);
+        auto end = writeNightscoutV3UploadEntry(payload, &filtered, &alias, &filtered.polls[2], series, 2);
+        printf("%d\t%.*s\n", expected, int(end-payload), payload);
+    }
+    filtered.polls[1].g = 130 | ScanData::resolvedGlucoseFlag;
+    assert(smoothedUploadMgdl(series, 2) == 0 && smoothedUploadMgdl(series, 1) == 0);
+    assert(filtered.polls[2].getmgdL() == 170 && filtered.raw[2] == 95);
+    assert(!javaEnv->ExceptionCheck());
     vm->DestroyJavaVM();
 }
 '''
@@ -221,7 +274,7 @@ int main(int argc, char **argv) {
             "-I" + str(java_home / "include"), "-I" + str(java_home / "include" / platform),
             "-L" + str(server), "-Wl,-rpath," + str(server), "-ljvm",
         ], check=True)
-        result = subprocess.run([str(binary), str(work)], capture_output=True, text=True)
+        result = subprocess.run([str(binary), classpath], capture_output=True, text=True)
         if result.returncode:
             sys.stderr.write(result.stderr)
             result.check_returncode()
@@ -234,7 +287,7 @@ int main(int argc, char **argv) {
             assert document["device"] in devices, document
             devices[document["device"]] += 1
             count += 1
-        assert devices == {"0683013AQT9": 640, "0D1234ABC": 320}, devices
+        assert devices == {"0683013AQT9": 640, "0D1234ABC": 328}, devices
         print(f"Validated {count} serialized v1/v3 payloads through real JNI and the Java calibration bridge")
 
 

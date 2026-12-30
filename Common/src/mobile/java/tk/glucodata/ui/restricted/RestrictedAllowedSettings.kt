@@ -34,6 +34,7 @@ internal fun RestrictedAllowedSettings(
     themeLabel: String,
     languageLabel: String,
     alertsSubtitle: String,
+    readinessSubtitle: String,
     floatingAllowed: Boolean,
     lockScreenEnabled: Boolean,
     onTheme: () -> Unit,
@@ -115,7 +116,7 @@ internal fun RestrictedAllowedSettings(
         add(
             AllowedRow(
                 title = stringResource(R.string.cgm_readiness_title),
-                subtitle = stringResource(R.string.cgm_readiness_settings_desc),
+                subtitle = readinessSubtitle,
                 icon = Symbols.SecurityFilled,
                 tint = generalColor,
                 onClick = { onOpen(RestrictedModeRoutes.READINESS) },

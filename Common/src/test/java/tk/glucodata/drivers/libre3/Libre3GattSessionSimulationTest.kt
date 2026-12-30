@@ -275,6 +275,144 @@ class Libre3GattSessionSimulationTest {
         assertTrue(Libre3Persistence.getLastHistoricLifeCount(context, sensorId) > 0)
     }
 
+    @Test fun interruptedContiguousHistoryResumesFromStoredProgress() {
+        field("lastLifeCount").setInt(manager, life - 1)
+        sim.answerControls = false
+        val gatt = connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(5), sim.controls.single())
+
+        // Real Libre 3 sensors replay 6-sample pages ascending from life 5 (warmup 5..55, usable >= 60).
+        for (start in listOf(5, 35, 65, 95)) {
+            sim.sendHistory(start)
+        }
+        settle()
+        advance(2_500)
+        assertEquals(120, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        for (minute in 60..120 step 5) assertTrue("history $minute stored", roomWrites.contains(lifeTime(minute)))
+
+        // Link drops before PATCH_CONTROL completion: next connection resumes from 120, not 5.
+        manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        sim.reconnect(life + 1, 104)
+        sim.answerControls = false
+        connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(120), sim.controls.single())
+        sim.sendHistory(125)
+        sim.completeControl()
+        settle()
+        advance(2_500)
+        assertEquals((life + 1 - 16) / 5 * 5, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+    }
+
+    @Test fun historicProgressWaitsForMissingGapBeforeAdvancingPastIt() {
+        field("lastLifeCount").setInt(manager, life - 1)
+        sim.answerControls = false
+        val gatt = connect()
+        // Contiguous 5..90, gap at 95..120, then 125..150.
+        for (start in listOf(5, 35, 65, 125)) {
+            sim.sendHistory(start)
+        }
+        settle()
+        advance(31_000) // Stall and flush without completion.
+        assertFalse(gatt in sim.closed)
+        assertEquals(90, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+
+        // Reconnect resumes at 90; once 95..120 arrives, progress drains through buffered 125..150.
+        manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        sim.reconnect(life + 1, 105)
+        sim.answerControls = false
+        connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(90), sim.controls.single())
+        sim.sendHistory(95)
+        settle()
+        advance(2_500)
+        assertEquals(150, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+    }
+
+    @Test fun clockRollbackHoldsHistoricProgressBackUntilRejectedSamplesCanBeStored() =
+        verifyClockRollback(failCompletionWrite = false)
+
+    @Test fun failedCompletionWriteCannotSkipClockRejectedHistoryOnRetry() =
+        verifyClockRollback(failCompletionWrite = true)
+
+    private fun verifyClockRollback(failCompletionWrite: Boolean) {
+        val recentLife = 140
+        wear(recentLife, 20_160)
+        val trueLifeZero = field("lifeZeroMs").getLong(manager)
+        field("lastLifeCount").setInt(manager, recentLife - 1)
+        sim.answerControls = false
+        val gatt = connect()
+
+        // Earlier pages arrive while the phone clock is accurate and advance progress to 90.
+        for (start in listOf(5, 35, 65)) {
+            sim.sendHistory(start)
+        }
+        settle()
+        advance(2_500)
+        assertEquals(90, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+
+        // Phone clock rolls back by 37 minutes during replay: relative to wall time, the grid sits
+        // 37 min ahead. Page 95..120 splits across the 10-minute future cutoff: 95..110 are plausible
+        // (<= +7 min), while 115 (+12 min) and 120 (+17 min) are filtered by VirtualGlucoseSensorBridge.
+        val rolledBackZero = trueLifeZero + 37 * 60_000L
+        field("lifeZeroMs").setLong(manager, rolledBackZero)
+        sim.sendHistory(95)
+        settle()
+        if (failCompletionWrite) {
+            onRoomStore = { error("Room unavailable during completion") }
+            sim.completeControl()
+            settle()
+            onRoomStore = null
+            assertEquals(90, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        }
+        advance(2_500)
+        assertTrue(roomWrites.contains(rolledBackZero + 110 * 60_000L))
+        assertFalse(roomWrites.contains(rolledBackZero + 115 * 60_000L))
+        assertFalse(roomWrites.contains(rolledBackZero + 120 * 60_000L))
+        assertEquals(110, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+
+        if (!failCompletionWrite) {
+            sim.completeControl()
+            settle()
+            assertEquals(110, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        }
+
+        // Link drops, phone clock recovers, and reconnect re-requests from 110 and stores 115..120.
+        manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+        settle()
+        field("lifeZeroMs").setLong(manager, trueLifeZero)
+        sim.reconnect(recentLife + 1, 106)
+        sim.answerControls = false
+        connect()
+        assertArrayEquals(Libre3ControlCommand.historicalFrom(110), sim.controls.single())
+        sim.sendHistory(115)
+        settle()
+        advance(2_500)
+        assertTrue(roomWrites.contains(lifeTime(115)))
+        assertTrue(roomWrites.contains(lifeTime(120)))
+        assertEquals(140, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+    }
+
+    @Test fun failedFinalHistoricWriteSettlesGapOnRetry() {
+        field("lastLifeCount").setInt(manager, life - 1)
+        sim.answerControls = false
+        connect()
+        onRoomStore = { error("Room unavailable during completion") }
+        sim.sendHistory(65)
+        sim.completeControl()
+        settle()
+        onRoomStore = null
+        assertEquals(0, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+
+        advance(2_500)
+        assertTrue(roomWrites.contains(lifeTime(65)))
+        assertEquals((life - 16) / 5 * 5, Libre3Persistence.getLastHistoricLifeCount(context, sensorId))
+        sim.sendStatus()
+        settle()
+        assertEquals(1, sim.controls.size)
+    }
+
     @Test fun clinicalProgressExtendsOnlyItsOwnDeadlineAndStillAllowsHistory() {
         sim.answerControls = false
         val gatt = connect()
@@ -390,6 +528,7 @@ class Libre3GattSessionSimulationTest {
                 manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
                 settle()
                 sim.reconnect(nextLife = first + 1, mgdl = 104)
+                sim.patchState = Libre3PatchStatus.STATE_EXPIRED
                 sim.errorData = 5
                 connect()
                 advance(2_500)
@@ -399,6 +538,7 @@ class Libre3GattSessionSimulationTest {
                 assertFalse(case, Libre3Persistence.isEnded(context, sensorId))
 
                 val snapshot = manager.getManagedUiSnapshot(sensorId)!!
+                assertEquals(case, "Sensor ended", snapshot.subtitleStatus)
                 assertEquals(case, model, snapshot.vendorModel)
                 assertEquals(case, "FreeStyle $model", snapshot.displayName)
                 assertEquals(case, snapshot.startTimeMs + wearMinutes * 60_000L, snapshot.officialEndMs)
@@ -407,15 +547,16 @@ class Libre3GattSessionSimulationTest {
         }
     }
 
-    @Test fun repeatedActiveWarningLogsBothLifeCountsAndRawEventWithoutStoppingStream() {
+    @Test fun activeEventSevenStaysInTraceWithoutMaskingCurrentReadingQuality() {
         sim.errorData = 7
         connect()
         sim.sendStatus(life + 1)
         settle()
 
         assertEquals(Libre3BleManager.Phase.STREAMING, manager.phase)
-        val status = field("lastStatus").get(manager) as Libre3PatchStatus
-        assertEquals(Libre3PatchStatus.Attention.CHECK_SENSOR, status.attention)
+        fun snapshot() = manager.getManagedUiSnapshot(sensorId)!!
+        assertEquals("", snapshot().subtitleStatus)
+        assertFalse(Libre3Persistence.isEnded(context, sensorId))
         val trace = tk.glucodata.SensorTraceRing.snapshot()
         for (current in life..life + 1) {
             assertTrue("missing patch status at $current", trace.any {
@@ -425,14 +566,73 @@ class Libre3GattSessionSimulationTest {
                 )
             })
         }
+
+        sim.sendGlucose(life + 1, 0x8001)
+        sim.sendStatus(life + 2)
+        settle()
+        assertEquals(context.getString(tk.glucodata.R.string.libre3_status_data_quality), snapshot().subtitleStatus)
+        assertTrue(snapshot().keepSubtitleWhenQuiet)
+        sim.sendGlucose(life + 2, 101)
+        settle()
+        assertEquals("", snapshot().subtitleStatus)
+        assertFalse(snapshot().keepSubtitleWhenQuiet)
+    }
+
+    @Test fun activeHistoricalEventCodesStayDiagnosticAndDoNotBlockReconnects() {
+        for (code in listOf(3, 5, 6, 8, 99)) {
+            wear(life, 20_160)
+            sim.patchState = Libre3PatchStatus.STATE_ACTIVE
+            sim.errorData = code
+            val gatt = connect()
+            sim.sendStatus(life + 1)
+            settle()
+
+            assertEquals("code $code", Libre3BleManager.Phase.STREAMING, manager.phase)
+            assertEquals("code $code", "", manager.getManagedUiSnapshot(sensorId)!!.subtitleStatus)
+            assertFalse("code $code must not end active sensor", Libre3Persistence.isEnded(context, sensorId))
+            val trace = tk.glucodata.SensorTraceRing.snapshot()
+            assertTrue("missing patch status for code $code", trace.any {
+                it.contains(
+                    "$sensorId: status state=4 error=$code life=${life + 1} event=7 disconnect=19/0 " +
+                        "statusLife=10397 eventDataRaw=224",
+                )
+            })
+
+            manager.onConnectionStateChange(gatt, 19, BluetoothProfile.STATE_DISCONNECTED)
+            settle()
+            sim.reconnect(nextLife = life + 2, mgdl = 104)
+            connect()
+            assertEquals("code $code reconnect", Libre3BleManager.Phase.STREAMING, manager.phase)
+            assertEquals("code $code reconnect mgdl", 104f, field("lastReadingMgdl").get(manager) as Float)
+        }
+    }
+
+    @Test fun currentNonActivePatchFaultsSurfaceWithoutEndingSensor() {
+        wear(life, 20_160)
+        sim.patchState = Libre3PatchStatus.STATE_ERROR
+        sim.errorData = 0
+        connect()
+        assertEquals("Check sensor (error 0, state 7)", manager.getManagedUiSnapshot(sensorId)!!.subtitleStatus)
+        assertFalse(Libre3Persistence.isEnded(context, sensorId))
+
+        wear(life, 20_160)
+        sim.patchState = Libre3PatchStatus.STATE_INSERTION_FAILED
+        sim.errorData = 0
+        connect()
+        assertEquals("Sensor failed to start", manager.getManagedUiSnapshot(sensorId)!!.subtitleStatus)
+        assertFalse(Libre3Persistence.isEnded(context, sensorId))
     }
 
     @Test fun onlyAShutDownSensorStopsReconnecting() {
-        wear(15 * 24 * 60, 15 * 24 * 60)
-        sim.errorData = 6
-        connect()
-        assertTrue(Libre3Persistence.isEnded(context, sensorId))
-        assertFalse(manager.connectDevice(0))
+        for (state in listOf(Libre3PatchStatus.STATE_TERMINATED, Libre3PatchStatus.STATE_ERROR_TERMINATED)) {
+            wear(15 * 24 * 60, 15 * 24 * 60)
+            sim.patchState = state
+            sim.errorData = 0
+            connect()
+            assertTrue("state $state", Libre3Persistence.isEnded(context, sensorId))
+            assertEquals("state $state", "Replace sensor", manager.getManagedUiSnapshot(sensorId)!!.subtitleStatus)
+            assertFalse("state $state", manager.connectDevice(0))
+        }
     }
 
     /** Installed Libre 3 credentials are not Lingo's, and the default download has none for it. */
@@ -867,6 +1067,7 @@ class SimulatedLibre3Sensor(private val appStaticPub: ByteArray, private val pin
     var disconnectAfterChallenge = false
     val priorityRequests = mutableListOf<Int>()
     var failPriorityRequest = false
+    var patchState = Libre3PatchStatus.STATE_ACTIVE
     var errorData = 0
     var refreshes = 0
     /** Every GATT the connect path created (Libre3SimDeviceShadow). */
@@ -941,6 +1142,7 @@ class SimulatedLibre3Sensor(private val appStaticPub: ByteArray, private val pin
     fun sendStatus(currentLife: Int = life) {
         val status = Libre3Bytes.parseHex("9d280000e0000704e4381300")!!
         Libre3Bytes.putU16le(status, 2, errorData)
+        status[7] = patchState.toByte()
         Libre3Bytes.putU16le(status, 8, currentLife)
         notify(Libre3Gatt.PATCH_STATUS, session.encryptInbound(Libre3Channel.PATCH_STATUS, status, inbound++))
     }

@@ -511,7 +511,7 @@ fun CalibrationBottomSheet(
                                 onDismiss()
                             } else {
                                 // New
-                                CalibrationManager.addCalibration(
+                                val added = CalibrationManager.addCalibration(
                                     timestamp = selectedTimestamp,
                                     sensorValue = selectedAutoValue,
                                     sensorValueRaw = selectedRawValue,
@@ -527,6 +527,13 @@ fun CalibrationBottomSheet(
                                         .stockAt(currentSensor, selectedTimestamp)
                                         .takeIf { it.isFinite() && it > 0f } ?: 0f
                                 )
+                                if (!added && tk.glucodata.IntegratedStockBaseline.isAtFloor(currentSensor, selectedTimestamp)) {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        R.string.calibration_signal_too_low,
+                                        android.widget.Toast.LENGTH_LONG,
+                                    ).show()
+                                }
                                 onDismiss()
                             }
                         }

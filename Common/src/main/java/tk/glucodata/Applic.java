@@ -319,11 +319,7 @@ public class Applic extends Application implements androidx.work.Configuration.P
         }
     }
 
-    static final String[] foregroundscanpermissions = ((Build.VERSION.SDK_INT >= 31)
-            ? (new String[] { Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_ADVERTISE,
-                    Manifest.permission.BLUETOOTH_CONNECT })
-            : new String[] { Manifest.permission.ACCESS_COARSE_LOCATION,
-                    Manifest.permission.ACCESS_FINE_LOCATION });
+    static final String[] foregroundscanpermissions = BluetoothScanPermissions.foreground();
 
     static final String[] scanpermissions = ((Build.VERSION.SDK_INT >= 31)
             ? foregroundscanpermissions

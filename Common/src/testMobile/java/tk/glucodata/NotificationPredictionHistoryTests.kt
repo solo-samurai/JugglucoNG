@@ -2,12 +2,53 @@ package tk.glucodata
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import tk.glucodata.data.prediction.WearForecast
+import tk.glucodata.data.prediction.WearForecastAnchor
+import tk.glucodata.data.prediction.WearForecastLines
 import tk.glucodata.data.prediction.GlucosePredictionSeriesKind
 import tk.glucodata.data.prediction.PredictiveSimulationSettings
 import tk.glucodata.ui.buildPredictionSeriesForChart
 
 class NotificationPredictionHistoryTests {
+    @Test
+    fun wearForecastStartsAtFilteredChartWhileIdentityUsesTheMeasurement() {
+        for (mmol in listOf(false, true)) {
+            val unit = if (mmol) 18.0182f else 1f
+            val sensor = "X-222227KUFY"
+            val measured = (0..15).map { i ->
+                val spike = if (i == 15) 50f else 0f
+                GlucosePoint(1_800_000_000_000L + i * 60_000L, (100f + spike) / unit, (90f + spike) / unit)
+                    .also { it.sensorSerial = sensor }
+            }
+            val latest = measured.last()
+            val shown = DataSmoothing.smoothNativePointsCausal(measured, 3, false, unit).last()
+            fun tenths(value: Float) = WearForecastAnchor.tenthsMgdl(value, mmol)
+            val anchor = WearForecastAnchor(sensor, latest.timestamp / 1000, tenths(latest.value), 2,
+                mmol, 0, 0, tenths(shown.value), tenths(shown.rawValue))
+            assertTrue(anchor.matchesReading(latest.timestamp, tenths(latest.value)))
+            assertTrue(!anchor.matchesLane(latest.timestamp, latest.value, false))
+            val off = buildNotificationPredictionHistory(measured, sensor, mmol, minutes = 0, causal = true)
+            assertEquals(latest.value, off.last().value, 0f)
+            val series = buildPredictionSeriesForChart(
+                points = buildNotificationPredictionHistory(measured, sensor, mmol, minutes = 3, causal = true),
+                viewMode = 2,
+                journalEntries = emptyList(),
+                insulinPresetsById = emptyMap(),
+                unit = if (mmol) "mmol/L" else "mg/dL",
+                targetLow = 70f / unit,
+                targetHigh = 180f / unit,
+                settings = PredictiveSimulationSettings(enabled = true, trendMomentumEnabled = false)
+            ).associateBy { it.kind }
+            val lines = WearForecastLines(series.getValue(GlucosePredictionSeriesKind.AUTO).points,
+                series.getValue(GlucosePredictionSeriesKind.RAW).points)
+            val reply = requireNotNull(WearForecast.decodeReply(WearForecast.encodeReply(anchor, lines), anchor))
+            assertTrue(reply.auto.isNotEmpty())
+            assertTrue(reply.raw.isNotEmpty())
+        }
+    }
+
     @Test
     fun notificationForecastStartsFromTheRecordAfterSwitchingLanes() {
         for (isMmol in listOf(false, true)) {

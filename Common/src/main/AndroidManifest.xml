@@ -102,7 +102,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <meta-data android:name="android.nfc.action.TECH_DISCOVERED" android:resource="@xml/nfc_tech_filter" />
         </activity>
 
         <activity
@@ -112,12 +111,20 @@
             android:exported="false" />
 
 
+        <activity
+            android:name=".SensorTagReceiverActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <activity-alias
             android:name=".glucodata"
             android:enabled="true"
             android:exported="true"
             android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".SensorTagReceiverActivity">
             <intent-filter>
                 <action android:name="android.nfc.action.TECH_DISCOVERED" />
 

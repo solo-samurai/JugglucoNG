@@ -33,9 +33,9 @@ class SettingsSearchResolveTests {
     }
 
     @Test
-    fun watchAlarmsOpensTheSharedSettingsEvenWithoutAConnectedWatch() {
+    fun watchAlarmsOpensWatchAlarmSettingsEvenWithoutAConnectedWatch() {
         val result = checkNotNull(resolve(shown = false).of(R.string.wear_alarms_title))
-        assertEquals(SettingsSearchTarget.Route("settings/alerts"), result.entry.target)
+        assertEquals(SettingsSearchTarget.Route("settings/watch/wearos-alerts"), result.entry.target)
         assertNull(result.anchor)
     }
 

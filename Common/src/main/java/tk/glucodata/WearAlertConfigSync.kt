@@ -1,12 +1,16 @@
 package tk.glucodata
 
+import android.content.Context
 import kotlin.math.round
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import tk.glucodata.alerts.AlertConfig
 import tk.glucodata.alerts.AlertDefaults
 import tk.glucodata.alerts.AlertDeliveryMode
 import tk.glucodata.alerts.AlertNotificationDismissAction
 import tk.glucodata.alerts.AlertRepository
 import tk.glucodata.alerts.AlertType
+import tk.glucodata.alerts.WearAlertDeliveryPreferences
 import tk.glucodata.alerts.sanitizeAlertDurationSeconds
 import tk.glucodata.alerts.sanitizeExpiryWarningMinutes
 import tk.glucodata.alerts.sanitizeSoundDelaySeconds
@@ -30,8 +34,17 @@ object WearAlertConfigSync {
     private const val NONE = "none"
 
     private const val KEY_UNIT = "unit"
+    private const val KEY_REVISION = "rev"
     private const val PREFIX_GLOBAL = "g:"
     private const val PREFIX_ALERT = "a:"
+
+    private const val SYNC_PREFS_NAME = "wear_alert_config_sync"
+    private const val PREF_PHONE_REVISION = "phone_rev"
+    private const val PREF_WATCH_APPLIED_REVISION = "watch_applied_rev"
+
+    private val phoneRevisionLock = Any()
+    private var lastPhoneRevision = 0L
+    private val watchApplyLock = Any()
 
     private const val GLOBAL_SAME_DIR_SUPP = "sameDirSupp"
     private const val GLOBAL_ACK_HIGH_COV = "ackHighCov"
@@ -77,13 +90,21 @@ object WearAlertConfigSync {
         val notificationDismissAction: AlertNotificationDismissAction = AlertNotificationDismissAction.DISMISS,
         // Older watches can still apply the known types, but must not acknowledge the whole payload.
         val hasUnsupportedTypes: Boolean = false,
+        // Optional monotonic revision emitted by phone deliveries so the watch ignores stale
+        // out-of-order snapshots; null for legacy phones and unit fixtures.
+        val revision: Long? = null,
     )
 
     @JvmStatic
-    fun currentSnapshot(): Snapshot {
+    fun currentSnapshot(): Snapshot = currentSnapshot(revision = null)
+
+    internal fun currentSnapshot(revision: Long?): Snapshot {
         val isMmol = runCatching { Applic.unit == 1 }.getOrDefault(false)
         val configs = AlertType.settingsEntries.mapNotNull { type ->
-            runCatching { AlertRepository.loadConfig(type) }.getOrNull()
+            runCatching {
+                val config = AlertRepository.loadConfig(type)
+                if (Applic.isWearable) config else WearAlertDeliveryPreferences.resolveForWatch(config)
+            }.getOrNull()
         }
         return Snapshot(
             sourceIsMmol = isMmol,
@@ -97,6 +118,7 @@ object WearAlertConfigSync {
             notificationDismissAction = runCatching {
                 AlertRepository.loadNotificationDismissAction()
             }.getOrDefault(AlertNotificationDismissAction.DISMISS),
+            revision = revision,
         )
     }
 
@@ -104,6 +126,9 @@ object WearAlertConfigSync {
     fun encode(snapshot: Snapshot): ByteArray = buildString {
         append(WearProtocol.versionLine()).append('\n')
         append(KEY_UNIT).append('=').append(if (snapshot.sourceIsMmol) 1 else 0).append('\n')
+        snapshot.revision?.takeIf { it > 0L }?.let { rev ->
+            append(KEY_REVISION).append('=').append(rev).append('\n')
+        }
         append(PREFIX_GLOBAL).append(GLOBAL_SAME_DIR_SUPP).append('=').append(snapshot.sameDirectionSuppressionMinutes).append('\n')
         append(PREFIX_GLOBAL).append(GLOBAL_ACK_HIGH_COV).append('=').append(snapshot.acknowledgedHighCoverageEnabled).append('\n')
         append(PREFIX_GLOBAL).append(GLOBAL_DISMISS_ACTION).append('=').append(snapshot.notificationDismissAction.name).append('\n')
@@ -166,6 +191,7 @@ object WearAlertConfigSync {
         }
 
         var unitValue: Int? = null
+        var revisionValue: Long? = null
         val globals = HashMap<String, String>()
         val perAlert = LinkedHashMap<Int, MutableMap<String, String>>()
 
@@ -176,6 +202,7 @@ object WearAlertConfigSync {
             val value = line.substring(eq + 1).trim()
             when {
                 key == KEY_UNIT -> unitValue = value.toIntOrNull()?.takeIf { it == 0 || it == 1 }
+                key == KEY_REVISION -> revisionValue = value.toLongOrNull()?.takeIf { it > 0L }
                 key.startsWith(PREFIX_GLOBAL) -> globals[key.removePrefix(PREFIX_GLOBAL)] = value
                 key.startsWith(PREFIX_ALERT) -> {
                     val rest = key.removePrefix(PREFIX_ALERT)
@@ -263,6 +290,7 @@ object WearAlertConfigSync {
             acknowledgedHighCoverageEnabled = ackHighCov,
             notificationDismissAction = dismissAction,
             hasUnsupportedTypes = perAlert.size != configs.size,
+            revision = revisionValue,
         )
     }
 
@@ -321,33 +349,46 @@ object WearAlertConfigSync {
         hapticProfile = existingLocal.hapticProfile,
     )
 
-    internal fun apply(snapshot: Snapshot, targetIsMmol: Boolean, onComplete: () -> Unit = {}): Int {
-        val globals = runCatching {
-            AlertRepository.applySyncedGlobalsFromPhone(
-                sameDirectionSuppressionMinutes = snapshot.sameDirectionSuppressionMinutes,
-                acknowledgedHighCoverageEnabled = snapshot.acknowledgedHighCoverageEnabled,
-                notificationDismissAction = snapshot.notificationDismissAction,
-            )
-        }.onFailure { Log.stack(LOG_ID, "apply globals", it) }
+    internal fun apply(snapshot: Snapshot, targetIsMmol: Boolean, onComplete: () -> Unit = {}): Int =
+        synchronized(watchApplyLock) {
+            val incomingRevision = snapshot.revision
+            if (incomingRevision != null) {
+                val lastApplied = readLastAppliedRevision()
+                if (lastApplied > 0L && incomingRevision < lastApplied) {
+                    Log.i(LOG_ID, "ignoring stale alert config rev=$incomingRevision < lastApplied=$lastApplied")
+                    return 0
+                }
+            }
 
-        var applied = 0
-        snapshot.configs.forEach { incoming ->
-            runCatching {
-                val existingLocal = AlertRepository.loadConfig(incoming.type)
-                val resolved = resolveForTarget(incoming, existingLocal, snapshot.sourceIsMmol, targetIsMmol)
-                // A phone sending mg/dL already supplied the exact margin. The
-                // watch's rounded display value can represent two different edits.
-                AlertRepository.applySyncedConfigFromPhone(
-                    resolved,
-                    phoneMarginMgdl = if (snapshot.sourceIsMmol) null else incoming.rearmMargin,
+            val globals = runCatching {
+                AlertRepository.applySyncedGlobalsFromPhone(
+                    sameDirectionSuppressionMinutes = snapshot.sameDirectionSuppressionMinutes,
+                    acknowledgedHighCoverageEnabled = snapshot.acknowledgedHighCoverageEnabled,
+                    notificationDismissAction = snapshot.notificationDismissAction,
                 )
-                applied++
-            }.onFailure { Log.stack(LOG_ID, "apply ${incoming.type}", it) }
+            }.onFailure { Log.stack(LOG_ID, "apply globals", it) }
+
+            var applied = 0
+            snapshot.configs.forEach { incoming ->
+                runCatching {
+                    val existingLocal = AlertRepository.loadConfig(incoming.type)
+                    val resolved = resolveForTarget(incoming, existingLocal, snapshot.sourceIsMmol, targetIsMmol)
+                    // A phone sending mg/dL already supplied the exact margin. The
+                    // watch's rounded display value can represent two different edits.
+                    AlertRepository.applySyncedConfigFromPhone(
+                        resolved,
+                        phoneMarginMgdl = if (snapshot.sourceIsMmol) null else incoming.rearmMargin,
+                    )
+                    applied++
+                }.onFailure { Log.stack(LOG_ID, "apply ${incoming.type}", it) }
+            }
+            if (incomingRevision != null && applied > 0) {
+                writeLastAppliedRevision(incomingRevision)
+            }
+            if (applied > 0) UiRefreshBus.requestStatusRefresh()
+            if (globals.isSuccess && !snapshot.hasUnsupportedTypes && applied > 0 && applied == snapshot.configs.size) onComplete()
+            applied
         }
-        if (applied > 0) UiRefreshBus.requestStatusRefresh()
-        if (globals.isSuccess && !snapshot.hasUnsupportedTypes && applied > 0 && applied == snapshot.configs.size) onComplete()
-        return applied
-    }
 
     // ------------------------------------------------------------- watch side
 
@@ -363,16 +404,130 @@ object WearAlertConfigSync {
 
     // ------------------------------------------------------------- phone side
 
+    /**
+     * Serializes and coalesces outgoing alert-config snapshots so rapid toggle bursts
+     * collapse into at most one in-flight send plus one latest-state follow-up rather
+     * than racing concurrent MessageClient sends.
+     */
+    internal class CoalescingDelivery(
+        private val encode: () -> ByteArray,
+        private val send: suspend (String?, ByteArray) -> Unit,
+        private val launch: (suspend () -> Unit) -> Unit,
+    ) {
+        private val lock = Any()
+        private var running = false
+        private var pendingBroadcast = false
+        private val pendingNodes = LinkedHashSet<String>()
+
+        fun push() = enqueue(null)
+
+        fun pushTo(nodeName: String?) {
+            if (nodeName != null) enqueue(nodeName)
+        }
+
+        private fun enqueue(nodeName: String?) {
+            val shouldStart = synchronized(lock) {
+                if (nodeName == null) {
+                    pendingBroadcast = true
+                    pendingNodes.clear()
+                } else if (!pendingBroadcast) {
+                    pendingNodes.add(nodeName)
+                }
+                if (running) {
+                    false
+                } else {
+                    running = true
+                    true
+                }
+            }
+            if (shouldStart) {
+                try {
+                    launch { drain() }
+                } catch (th: Throwable) {
+                    synchronized(lock) { running = false }
+                    throw th
+                }
+            }
+        }
+
+        private suspend fun drain() {
+            var normalExit = false
+            try {
+                while (true) {
+                    val batch: List<String?> = synchronized(lock) {
+                        when {
+                            pendingBroadcast -> {
+                                pendingBroadcast = false
+                                pendingNodes.clear()
+                                listOf(null)
+                            }
+                            pendingNodes.isNotEmpty() -> {
+                                val nodes = pendingNodes.toList()
+                                pendingNodes.clear()
+                                nodes
+                            }
+                            else -> {
+                                running = false
+                                normalExit = true
+                                return
+                            }
+                        }
+                    }
+                    try {
+                        val payload = encode()
+                        if (payload.isNotEmpty()) {
+                            for (target in batch) {
+                                send(target, payload)
+                            }
+                        }
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (th: Throwable) {
+                        Log.stack(LOG_ID, "drain", th)
+                    }
+                }
+            } finally {
+                if (!normalExit) {
+                    synchronized(lock) { running = false }
+                }
+            }
+        }
+    }
+
+    internal fun nextPhoneRevision(): Long = synchronized(phoneRevisionLock) {
+        val prefs = runCatching {
+            Applic.app?.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+        }.getOrNull()
+        val persisted = prefs?.getLong(PREF_PHONE_REVISION, 0L) ?: 0L
+        val next = maxOf(System.currentTimeMillis(), lastPhoneRevision + 1L, persisted + 1L)
+        lastPhoneRevision = next
+        prefs?.edit()?.putLong(PREF_PHONE_REVISION, next)?.apply()
+        next
+    }
+
+    private fun readLastAppliedRevision(): Long = runCatching {
+        Applic.app?.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+            ?.getLong(PREF_WATCH_APPLIED_REVISION, 0L) ?: 0L
+    }.getOrDefault(0L)
+
+    private fun writeLastAppliedRevision(revision: Long) {
+        runCatching {
+            Applic.app?.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+                ?.edit()?.putLong(PREF_WATCH_APPLIED_REVISION, revision)?.apply()
+        }
+    }
+
     // MessageClient completion does not acknowledge application on the watch. Answer every
-    // request with a snapshot: the next request retries a lost reply, independently per node.
-    internal val delivery = WearPrefsDelivery(
-        encode = { encode(currentSnapshot()) },
+    // request with a snapshot while serializing and coalescing bursts on the phone.
+    internal val delivery = CoalescingDelivery(
+        encode = { encode(currentSnapshot(revision = nextPhoneRevision())) },
         send = { node, payload ->
             val sender = MessageSender.getMessageSender()
             if (sender != null && MessageSender.outgoingAllowed()) {
-                if (node == null) sender.sendAlertConfig(payload) else sender.sendAlertConfig(node, payload)
+                sender.sendAlertConfigSequential(node, payload)
             }
         },
+        launch = { block -> MessageSender.scope.launch { block() } },
     )
 
     @JvmStatic

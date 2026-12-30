@@ -23,9 +23,6 @@ package tk.glucodata.settings;
 
 //import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
 //import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
-import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
-import static android.content.pm.PackageManager.DONT_KILL_APP;
 import static android.graphics.Color.BLACK;
 import static android.view.View.GONE;
 import static android.view.View.INVISIBLE;
@@ -61,11 +58,8 @@ import static tk.glucodata.util.getlocale;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.Application;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.os.Build;
@@ -148,32 +142,6 @@ public static String    float2string(Float get) {
 public static String    float2string(Float get) {
       return String.format("%.1f",get);
     }  */
-boolean IntentscanEnabled() {
-    try{
-    Application app= activity.getApplication();
-      PackageManager manage = app.getPackageManager();
-    ComponentName  scan= new ComponentName(app, "tk.glucodata.glucodata");
-    return manage.getComponentEnabledSetting(scan)!=COMPONENT_ENABLED_STATE_DISABLED;
-    }
-    catch (Throwable e) {
-
-        Log.stack(LOG_ID,e);
-    }
-    return false;
-    }
-void EnableIntentScanning(boolean val) {
-    try{
-    Application app= activity.getApplication();
-      PackageManager manage = app.getPackageManager();
-    ComponentName  scan= new ComponentName(app, "tk.glucodata.glucodata");
-    int com=val?COMPONENT_ENABLED_STATE_ENABLED:COMPONENT_ENABLED_STATE_DISABLED;
-       manage.setComponentEnabledSetting(scan,com , DONT_KILL_APP);
-    }
-    catch (Throwable e) {
-
-        Log.stack(LOG_ID,e);
-    }
-    }
 static private Settings thisone=null;
 public static void set(MainActivity act) {
     act.lightBars(false);
@@ -359,7 +327,6 @@ public static float edit2float(EditText ed) {
 void hidekeyboard() {
  tk.glucodata.help.hidekeyboard(activity) ;
  }
-boolean scanenabled=true;
 //int addindex=-1;
 
 //EditText glow, ghigh ,tlow,thigh;
@@ -913,7 +880,7 @@ final private static String  codestr=String.valueOf(BuildConfig.VERSION_CODE);
 //static private final List<String> supportedlanguages= Arrays.asList("Language","be","de","en","fr","it","nl","pl","pt","sv","uk","zh");
 //  static private final List<String> supportedlanguages= Arrays.asList("Language","be","de","en","fr","it","nl","pl","pt","sv","uk");
 //static private final List<String> supportedlanguages= Arrays.asList("Language","be","de","en","fr","it","nl","pl","pt");
-static private final List<String> supportedlanguages= SPANISH?Arrays.asList("Language","be","de","en","es","fr","hu","it","nl","pl","pt","ru","sk","so","sv","tr","uk","zh"):Arrays.asList("Language","be","de","en","fr","hu","it","nl","pl","pt","ru","sk","so","sv","tr","uk","zh");
+static private final List<String> supportedlanguages= SPANISH?Arrays.asList("Language","be","cs","de","en","es","fr","hu","it","nl","pl","pt","ru","sk","so","sv","tr","uk","zh"):Arrays.asList("Language","be","cs","de","en","fr","hu","it","nl","pl","pt","ru","sk","so","sv","tr","uk","zh");
 
 //static private final List<String> supportedlanguages= IWRU?Arrays.asList("Language","be","de","en","es","fr","it","iw","nl","pl","pt","ru","sv","uk"):Arrays.asList("Language","be","de","en","es","fr","it","nl","pl","pt","sv","uk");
 static public Spinner getGenSpin(Activity context) {
@@ -1219,17 +1186,16 @@ private    void mksettings(MainActivity context) {
      close.setVisibility(GONE);
 //    CheckBox bluetooth= new CheckBox(context);
    CheckBox globalscan = new CheckBox(context);
-    globalscan.setText(R.string.startsapp);
+    globalscan.setText(R.string.libre2_global_nfc);
 
-    final var hasnfc=MainActivity.hasnfc;
+    final var hasnfc = tk.glucodata.LibreNfc.isSupported(context);
       final  CheckBox nfcsound=hasnfc?new CheckBox(context):null;
     if(hasnfc)  {
         nfcsound.setText(R.string.nfcsound);
         nfcsound.setChecked(Natives.nfcsound());
-        scanenabled=IntentscanEnabled();
-        globalscan.setChecked(scanenabled) ; //Value
-        globalscan.setOnCheckedChangeListener( (buttonView,  isChecked) -> 
-                EnableIntentScanning(isChecked));
+        globalscan.setChecked(tk.glucodata.LibreNfc.globalEnabled(context));
+        globalscan.setOnCheckedChangeListener( (buttonView,  isChecked) ->
+                tk.glucodata.LibreNfc.setGlobalEnabled(context, isChecked));
            nfcsound.setOnCheckedChangeListener((buttonView,  isChecked) -> {
                 Natives.setnfcsound(isChecked);
                 context.setnfc();

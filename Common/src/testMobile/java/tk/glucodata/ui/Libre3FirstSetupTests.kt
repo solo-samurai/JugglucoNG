@@ -1,6 +1,11 @@
 package tk.glucodata.ui
 
 import android.content.Context
+import androidx.activity.compose.LocalActivity
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import tk.glucodata.LibreNfc
+import tk.glucodata.MainActivity
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.compose.material3.Text
@@ -89,7 +94,7 @@ class Libre3FirstSetupTests {
     @Test fun firstSetupWizardOpensControlsAndKeepsCredentialToolsCollapsed() {
         compose.setContent {
             JugglucoTheme(ThemeMode.DARK) {
-                LibreSetupWizard(onDismiss = {}, onScanNfc = {})
+                LibreSetupWizard(onDismiss = {})
             }
         }
         compose.onNodeWithText(app.getString(R.string.libre3_managed_title)).performScrollTo().performClick()
@@ -100,6 +105,37 @@ class Libre3FirstSetupTests {
         compose.onNodeWithText(app.getString(R.string.libre3_managed_source_url)).assertDoesNotExist()
         compose.onNodeWithText(app.getString(R.string.libre3_managed_source_title)).performScrollTo().performClick()
         compose.onNodeWithText(app.getString(R.string.libre3_managed_source_url)).assertExists()
+    }
+
+    @Test fun scanStaysInWizardAndAdvancedSwitchControlsOnlyGlobalScanning() {
+        var complete: Runnable? = null
+        var dismissed = false
+        val host = object : MainActivity() {
+            override fun setLibreSetupComplete(callback: Runnable?) { complete = callback }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalActivity provides host) {
+                JugglucoTheme(ThemeMode.LIGHT) {
+                    LibreSetupWizard(onDismiss = { dismissed = true })
+                }
+            }
+        }
+        val global = compose.onNodeWithText(app.getString(R.string.libre2_global_nfc))
+        global.assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.scan_libre_sensor)).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertFalse(dismissed)
+            assertNotNull(complete)
+        }
+        compose.onNodeWithText(app.getString(R.string.advanced)).performScrollTo().performClick()
+        global.performScrollTo().assertIsOn().performClick()
+        global.assertIsOff()
+        compose.runOnIdle {
+            assertFalse(LibreNfc.globalEnabled(app))
+            assertNotNull(complete)
+        }
+        compose.onNodeWithText(app.getString(R.string.libre3_managed_title)).performScrollTo().performClick()
+        compose.runOnIdle { assertNull(complete) }
     }
 
     @Test fun automaticSwitchPreferencePersistsEvenIfWatchPushIsUnavailable() {

@@ -56,6 +56,7 @@ import tk.glucodata.WearDirectSet
 import tk.glucodata.WearSensorClaimState
 import tk.glucodata.WearSensorClaimStatus
 import tk.glucodata.WearToggleSync
+import tk.glucodata.alerts.WearAlertDeliveryPreferences
 import tk.glucodata.drivers.ManagedSensorIdentityRegistry
 import tk.glucodata.drivers.ManagedSensorUiFamily
 import tk.glucodata.ui.components.*
@@ -103,6 +104,7 @@ fun WearOsConfigScreen(navController: NavController) {
         mutableStateOf((initialPreview?.firstOrNull { it.appReachable } ?: initialPreview?.firstOrNull())?.id)
     }
     var automatic by remember { mutableStateOf(AutoSensorSwitch.isEnabled()) }
+    var independentWatchAlarms by remember { mutableStateOf(WearAlertDeliveryPreferences.isIndependentEnabled()) }
     var busy by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(initialPreview != null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -110,6 +112,12 @@ fun WearOsConfigScreen(navController: NavController) {
     val reports by WearProtocol.peerReports.collectAsStateWithLifecycle()
     val available = remember { WatchInterop.isGooglePlayServicesAvailable() }
     var enabled by remember { mutableStateOf(available && WatchInterop.isWearOsEnabled()) }
+
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            independentWatchAlarms = WearAlertDeliveryPreferences.isIndependentEnabled()
+        }
+    }
 
     // A missing capability may require a read-only app probe. Never start
     // sync or a sensor handoff as a side effect of viewing this screen.
@@ -183,7 +191,8 @@ fun WearOsConfigScreen(navController: NavController) {
             }
         },
         onSelect = { selectedId = it },
-        onAlerts = { navController.navigate("settings/alerts") },
+        onAlerts = { navController.navigate("settings/watch/wearos-alerts") },
+        independentWatchAlarms = independentWatchAlarms,
         onSync = { if (node != null) runAction(notify = true) { WatchInterop.syncWearNow(node.id) } },
         onRestart = { if (node != null) runAction(notify = true) { WatchInterop.startWearApp(node.id, node.isGalaxy) } },
         onReset = { if (node != null) runAction(notify = true) { WatchInterop.applyWearDefaults(node.id, node.isGalaxy) } },
@@ -239,6 +248,7 @@ internal fun WearOsContent(
     onEnter: (Boolean) -> Unit,
     applicationId: String = BuildConfig.APPLICATION_ID,
     onEnable: (() -> Unit)? = null,
+    independentWatchAlarms: Boolean = false,
 ) {
     val connected = enabled && selected?.appReachable == true
     val canChange = connected && !busy
@@ -310,6 +320,13 @@ internal fun WearOsContent(
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     SettingsItem(
                                         title = stringResource(R.string.wear_alarms_title),
+                                        subtitle = stringResource(
+                                            if (independentWatchAlarms) {
+                                                R.string.wear_alarms_independent_title
+                                            } else {
+                                                R.string.wear_alarms_following_phone
+                                            }
+                                        ),
                                         icon = Symbols.NotificationsFilled,
                                         iconTint = MaterialTheme.colorScheme.secondary,
                                         position = CardPosition.TOP,

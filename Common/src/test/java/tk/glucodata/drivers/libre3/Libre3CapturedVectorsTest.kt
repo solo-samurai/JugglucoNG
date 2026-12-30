@@ -193,13 +193,51 @@ class Libre3CapturedVectorsTest {
         assertFalse(st.isTerminated)
         assertEquals(Libre3PatchStatus.Attention.NONE, st.attention)
 
-        fun error(word: String) = Libre3PatchStatus.parse(h("9d28${word}e0000704e4381300"))!!
-        assertEquals(Libre3PatchStatus.Attention.INSERTION_FAILED, error("0300").attention)
-        assertEquals(Libre3PatchStatus.Attention.ENDED, error("0500").attention)
-        assertFalse(error("0500").isTerminated)
-        assertTrue(error("0600").isTerminated)
-        assertTrue(error("0800").isTerminated)
-        assertFalse(error("0700").isTerminated)
+        fun state(patchState: Int, errorWord: String = "0000") =
+            Libre3PatchStatus.parse(h("9d28${errorWord}e00007%02xe4381300".format(patchState)))!!
+        assertEquals(Libre3PatchStatus.Attention.INSERTION_FAILED, state(3).attention)
+        assertFalse(state(3).isTerminated)
+        assertEquals(Libre3PatchStatus.Attention.ENDED, state(5).attention)
+        assertFalse(state(5).isTerminated)
+        assertEquals(Libre3PatchStatus.Attention.REPLACE, state(6).attention)
+        assertTrue(state(6).isTerminated)
+        assertEquals(Libre3PatchStatus.Attention.CHECK_SENSOR, state(7).attention)
+        assertFalse(state(7).isTerminated)
+        assertEquals(Libre3PatchStatus.Attention.REPLACE, state(8).attention)
+        assertTrue(state(8).isTerminated)
+    }
+
+    @Test fun currentPatchStateIsAuthoritativeOverHistoricalEventCodes() {
+        val active = Libre3PatchStatus.parse(h("9d280700e0000704e4381300"))!!
+        // Historical event codes stay diagnostic while the patch is active, regardless of event age.
+        for (code in listOf(0, 3, 5, 6, 7, 8, 99)) {
+            val lagging = active.copy(errorData = code)
+            assertFalse("active error $code", lagging.isTerminated)
+            assertEquals("active error $code", Libre3PatchStatus.Attention.NONE, lagging.attention)
+            val concurrent = lagging.copy(lifeCount = active.currentLifeCount)
+            assertFalse("active concurrent error $code", concurrent.isTerminated)
+            assertEquals("active concurrent error $code", Libre3PatchStatus.Attention.NONE, concurrent.attention)
+        }
+        // Current non-active patch states drive attention and termination even with another event code.
+        val expected = mapOf(
+            0 to Libre3PatchStatus.Attention.NONE,
+            1 to Libre3PatchStatus.Attention.NONE,
+            2 to Libre3PatchStatus.Attention.NONE,
+            3 to Libre3PatchStatus.Attention.INSERTION_FAILED,
+            4 to Libre3PatchStatus.Attention.NONE,
+            5 to Libre3PatchStatus.Attention.ENDED,
+            6 to Libre3PatchStatus.Attention.REPLACE,
+            7 to Libre3PatchStatus.Attention.CHECK_SENSOR,
+            8 to Libre3PatchStatus.Attention.REPLACE,
+            255 to Libre3PatchStatus.Attention.NONE,
+        )
+        for ((state, attention) in expected) {
+            for (code in listOf(0, 3, 5, 6, 7, 8, 99)) {
+                val status = active.copy(patchState = state, errorData = code)
+                assertEquals("state $state error $code", attention, status.attention)
+                assertEquals("state $state error $code", state == 6 || state == 8, status.isTerminated)
+            }
+        }
     }
 
     @Test fun capturedHistoricalPagesParse() {

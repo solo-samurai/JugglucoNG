@@ -40,6 +40,78 @@ object HistorySyncAccess {
         CloneSensorRegistry.reconcilePrimaryCloneSensor(serial)
     }
 
+    /** Only the selected authenticated Wear companion, or the one unambiguous
+     * Data Layer peer before a Direct route exists, can supply a relay. */
+    internal fun wearCloneCompanion(): String? {
+        if (!Applic.isWearable || !MessageSender.outgoingAllowed()) return null
+        val directActive = WearDirectSet.watchSnapshot()?.enabled == true
+        val routeNode = WearDirectSet.watchNode()
+        val known = MessageSender.ownershipTargets()
+        // The exact profile remembers its verified companion across process
+        // death; an obsolete OFF route is not a newer pairing selection.
+        val selected = if (directActive || known.isNotEmpty()) routeNode
+            else SyncedWearCalibrationProvider.lastVerifiedSourceNode() ?: routeNode
+        return WearCloneLanePolicy.companionNode(selected, directActive, known)
+    }
+
+    private val cloneRelayReceipts = WearCloneRelayReceipts()
+    private fun cloneRelayKey(serial: String): String =
+        (SensorIdentity.canonicalSensorId(serial) ?: serial).lowercase(java.util.Locale.ROOT)
+
+    internal fun noteWearCloneCompanionReceipt(serial: String, node: String, sampleMs: Long) {
+        if (node != wearCloneCompanion() || SensorOwnershipRuntime.readsLocally(serial)) return
+        cloneRelayReceipts.note(cloneRelayKey(serial), node, sampleMs)
+        wakeWearCloneSourcesAfterReceipt()
+    }
+
+    internal fun clearWearCloneCompanionReceipt(serial: String) {
+        cloneRelayReceipts.clear(cloneRelayKey(serial))
+    }
+
+    /** Native publication requires exact matching source provenance. Importing
+     * paired-phone samples is never a local BLE receipt or an ownership claim. */
+    @JvmStatic
+    fun maySendWearCloneLane(serial: String?, sampleSec: Long, nativeSource: Int): Boolean {
+        if (!Applic.isWearable || serial.isNullOrBlank() ||
+            !SensorIdentity.isUsableSensorId(serial) || sampleSec <= 0L) return false
+        return runCatching {
+            val proof = when (nativeSource) {
+                1 -> SensorOwnershipRuntime.freshLocalReadingSample(serial)
+                2 -> if (!SensorOwnershipRuntime.readsLocally(serial))
+                    cloneRelayReceipts.sample(cloneRelayKey(serial), wearCloneCompanion()) else null
+                else -> null
+            }
+            WearCloneLanePolicy.allows(
+                clone = CloneSensorRegistry.isCloneSensor(serial),
+                proofMs = proof,
+                nativeSampleSec = sampleSec,
+                nowMs = System.currentTimeMillis(),
+                maxAgeMs = Notify.glucosetimeout,
+                profileReady = CalibrationProfileAccess.exportProfileForSensorAsJson(serial) != null,
+            )
+        }.getOrDefault(false)
+    }
+
+    /** Native sender refreshes source presentation metadata before copying info.dat. */
+    @JvmStatic
+    fun refreshManagedPresentationLifecycle(serial: String?) {
+        runCatching { ManagedPresentationLifecycleSync.refreshNative(serial) }
+    }
+
+    private val sourceWakeQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Optional peer networking never waits on the BLE callback. */
+    @JvmStatic
+    fun wakeWearCloneSourcesAfterReceipt() {
+        if (!Applic.isWearable || !sourceWakeQueued.compareAndSet(false, true)) return
+        runCatching {
+            Applic.scheduler.execute {
+                sourceWakeQueued.set(false)
+                runCatching { Natives.wakeWearCloneSources() }
+            }
+        }.onFailure { sourceWakeQueued.set(false) }
+    }
+
     // ---- Clone IOB / journal snapshots ----
 
     @JvmStatic

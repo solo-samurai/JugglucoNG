@@ -42,6 +42,9 @@ helpers = '\n'.join(extract(header, s) for s in [
     'void repairDexcomMinuteSlots()', 'void consecutivelifecount()',
     'std::span<const ScanData> getPolldata() const',
     'int dexAnchorSlot() const', 'bool takeDexcomPeerAnchor(',
+    'const ScanData *lastValidStream() const',
+    'void noteWearCloneCommit(time_t timestamp, bool local)',
+    'bool hasWearCloneLocalCommit(uint32_t timestamp) const',
 ])
 # The cursor rewind a writer makes after storing a sample.
 backstream = extract((root / 'Common/src/main/cpp/glucose.cpp').read_text(),
@@ -97,6 +100,8 @@ fixture = r'''
 #include <thread>
 #include <vector>
 #define NOLOG
+#include "wearclonesource.hpp"
+/* SCAN LIMITS */
 constexpr float convfactordL = 180.182f;
 #define LOGGER(...) do{if(false)printf(__VA_ARGS__);}while(0)
 #define LOGAR(...) do{}while(0)
@@ -113,7 +118,11 @@ struct WearSyncedPrecision {
     }
 };
 struct RawData { uint16_t raw; };
-struct ScanData { uint32_t t; int32_t id; int32_t g; int32_t tr; float ch; uint32_t gettime() const { return t; } };
+struct ScanData {
+    uint32_t t; int32_t id; int32_t g; int32_t tr; float ch;
+    uint32_t gettime() const { return t; }
+    /* SCAN VALIDITY */
+};
 struct Info {
     uint32_t starttime = 0, pollcount = 0;
     uint16_t pollstart = 0, lastLifeCountReceived = 0;
@@ -126,6 +135,7 @@ struct SensorGlucoseData {
     vector<RawData> rawpolls = vector<RawData>(4000);
     vector<uint16_t> temppolls = vector<uint16_t>(4000);
     mutable WearSyncedPrecision wearSyncedPrecision;
+    WearCloneCommitProof wearCloneCommitProof;
     string_view getsensordir() const { return ""; }
     int getDexMaxSecs() const { return 10 * 86400; }
     int getmaxdexcount() const { return 2880; }
@@ -296,12 +306,32 @@ int main() {
     {   // Each writer waits for a repair in flight before its first write, and the two
         // that move the count do so before they release the lock.
         const uint32_t t = 1790000000u + 10 * 300;
-        waitsForRepair([&](SensorGlucoseData &d) { d.savepollallIDsonly<300>(t, 10, 105, 0, 0.f); });
-        waitsForRepair([&](SensorGlucoseData &d) { d.savepollallIDsonlyQuiet<300>(t, 10, 105, 0, 0.f); });
+        auto inner = waitsForRepair([&](SensorGlucoseData &d) { d.savepollallIDsonly<300>(t, 10, 105, 0, 0.f); });
+        auto innerQuiet = waitsForRepair([&](SensorGlucoseData &d) { d.savepollallIDsonlyQuiet<300>(t, 10, 105, 0, 0.f); });
+        assert(!inner->hasWearCloneLocalCommit(t) && !innerQuiet->hasWearCloneLocalCommit(t));
         auto loud = waitsForRepair([&](SensorGlucoseData &d) { assert(d.savepollallIDs<300>(t, 10, 105, 0, 0.f)); });
-        assert(loud->pollcount() == 11);
+        assert(loud->pollcount() == 11 && loud->hasWearCloneLocalCommit(t));
         auto quiet = waitsForRepair([&](SensorGlucoseData &d) { assert(d.savepollallIDsQuiet<300>(t, 10, 105, 0, 0.f)); });
-        assert(quiet->pollcount() == 11);
+        assert(quiet->pollcount() == 11 && quiet->hasWearCloneLocalCommit(t));
+    }
+    {   // Clone authority is from the actual terminal store, not from an
+        // earlier history write or an unsuccessful new-slot write. A peer
+        // replacing the terminal slot, even at the same time, clears it.
+        SensorGlucoseData d; d.metadata.starttime = S;
+        const uint32_t terminal = S + 10 * 300;
+        assert(d.savepollallIDs<300>(terminal, 10, 105, 0, 0.f));
+        assert(d.hasWearCloneLocalCommit(terminal));
+        assert(d.savepollallIDsQuiet<300>(terminal - 300, 9, 104, 0, 0.f));
+        assert(d.hasWearCloneLocalCommit(terminal) && !d.hasWearCloneLocalCommit(terminal - 300));
+        const int pastCapacity = int(d.pollStorageCapacity());
+        assert(!d.savepollallIDs<300>(S + pastCapacity * 300, pastCapacity, 106, 0, 0.f));
+        assert(d.hasWearCloneLocalCommit(terminal) && !d.hasWearCloneLocalCommit(S + pastCapacity * 300));
+        assert(d.savepollallIDsQuiet<300>(terminal, 10, 107, 0, 0.f, 0, 0, false));
+        assert(!d.hasWearCloneLocalCommit(terminal));
+        assert(d.savepollallIDs<300>(terminal + 300, 11, 106, 0, 0.f, 0, 0, false));
+        assert(!d.hasWearCloneLocalCommit(terminal + 300));
+        assert(d.savepollallIDsQuiet<300>(terminal + 600, 12, 108, 0, 0.f));
+        assert(d.hasWearCloneLocalCommit(terminal + 600));
     }
     {   // The cursor rewind after a store is a read-compare-write too. It waits for a
         // repair in flight, so it cannot write back the higher cursor it read first
@@ -431,6 +461,7 @@ int main() {
         }
         SensorGlucoseData watch; watch.metadata.starttime = S;
         assert(watch.takeDexcomPeerAnchor(S, anchor, a->t, a->g, a->tr, a->ch));
+        assert(!watch.hasWearCloneLocalCommit(a->t));
         assert(!watch.takeDexcomPeerAnchor(S, anchor, a->t, a->g, a->tr, a->ch));   // once, into an empty record
         // The deep serve: every phone reading, oldest first, through the mirror
         // writer's rule (dexSlotFor, fill only slots the sensor has not filled).
@@ -438,15 +469,17 @@ int main() {
             const int slot = watch.dexSlotFor(phoneTime(k));
             assert(slot == k);
             if (slot < watch.pollcount() && watch.polls[slot].g) return;
-            assert(watch.savepollallIDs<300>(phoneTime(k), slot, 100 + k % 50, 0, 0.f));
+            assert(watch.savepollallIDs<300>(phoneTime(k), slot, 100 + k % 50, 0, 0.f, 0, 0, false));
         };
         for (int k = 100; k <= 400; ++k) mirror(k);
+        assert(!watch.hasWearCloneLocalCommit(phoneTime(400)));
         // The watch then reads the sensor itself, its clock 30 s ahead.
         for (int k = 401; k <= 410; ++k)
             assert(watch.savepollallIDs<300>(S + k * 300 + 30, k, 200, 0, 0.f));
         // A late copy of a reading the watch already has lands on it and is dropped.
         for (int k = 401; k <= 410; ++k) assert(watch.dexSlotFor(phoneTime(k)) == k);
         assert(watch.getstarttime() == S && watch.pollcount() == 411);
+        assert(watch.hasWearCloneLocalCommit(S + 410 * 300 + 30));
         for (int k = 100; k <= 400; ++k) assert(watch.polls[k].id == k && watch.polls[k].g == 100 + k % 50);
         for (int k = 401; k <= 410; ++k) assert(watch.polls[k].g == 200);
         for (int k = 101; k <= 410; ++k) assert(watch.polls[k].t > watch.polls[k - 1].t);
@@ -462,10 +495,18 @@ int main() {
     puts("PASS: Dexcom minute-indexed copies are moved to their slots or dropped, repair is serialized with writes, the stream ends at the newest reading, and skewed copies keep their slot");
 }
 '''.replace('/* HELPERS */', helpers + '\n' + backstream + '\n' + writers).replace('/* BACKFILL */', backfill)
+# Use the production terminal validity predicate as well as the production proof
+# and writers, not a fixture no-op or a weaker synthetic validity test.
+fixture = fixture.replace('/* SCAN LIMITS */', '\n'.join(
+    re.search(r'constexpr int ' + name + r' = [^;]+;', header).group(0)
+    for name in ('maxdays', 'maxminutes')
+)).replace('/* SCAN VALIDITY */', '\n'.join(
+    extract(header, sig) for sig in ('uint16_t getmgdL() const', 'bool valid(int pos = 1) const')
+))
 
 with tempfile.TemporaryDirectory(prefix='dexcom-slot-repair-') as directory:
     directory = Path(directory)
     source, binary = directory / 'repair.cpp', directory / 'repair'
     source.write_text(fixture)
-    subprocess.run(shlex.split(os.environ.get('CXX', 'c++')) + ['-std=c++20', '-Wall', '-pthread', str(source), '-o', str(binary)], check=True)
+    subprocess.run(shlex.split(os.environ.get('CXX', 'c++')) + ['-std=c++20', '-Wall', '-pthread', '-I', str(root / 'Common/src/main/cpp'), str(source), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

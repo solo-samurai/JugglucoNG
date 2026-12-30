@@ -23,6 +23,7 @@ import tk.glucodata.data.DeletedHistoryReading
 import tk.glucodata.data.HistoryDatabase
 import tk.glucodata.data.HistoryRepository
 import tk.glucodata.data.MobileHistoryRepositoryBridge
+import tk.glucodata.wear.WearHistoryRepair
 
 /** Exercise decode -> real Room write -> exchange resolver -> public intent, not just a dispatch mock. */
 @RunWith(RobolectricTestRunner::class)
@@ -193,6 +194,49 @@ class WearSyncedExchangeTests {
         }
     }
 
+    @Test fun phoneTailPreservesLowMeasuredStockBeforeCalibration() {
+        val sample = now * 1000L
+        fun save(lane: String, time: Long, value: Float, raw: Float = 0f) = runBlocking(Dispatchers.IO) {
+            HistoryRepository().storeReading(time, value, raw, 0f, lane, GlucoseReadingSource.SENSOR)
+        }
+        save(a, sample, 110f)
+        save(b, sample - 540_000L, 0.4f) // wire tenths round to absent zero in native polls
+        save(b, sample - 480_000L, 0.5f) // smallest positive representable wire sample
+        save(b, sample - 420_000L, 551.9f) // native precision preserves values just below 552
+        save(b, sample - 360_000L, 551.96f) // wire rounds to invalid 5520 tenths
+        save(b, sample - 300_000L, 0f, 85f) // missing stock; raw is not a substitute
+        save(b, sample - 240_000L, 0.1f) // zero in native whole-mg/dL storage
+        save(b, sample - 180_000L, 11557f) // diagnostic, not glucose
+        save(b, sample - 120_000L, 20f)
+        save(b, sample - 60_000L, 14.4f)
+        save(b, sample, 19.9f)
+        val old = CalibrationAccess::class.java.getDeclaredField("provider").apply { isAccessible = true }
+        val previous = old.get(null)
+        CalibrationAccess.register(object : CalibrationProvider {
+            override fun hasActiveCalibration(isRawMode: Boolean, sensorId: String?) = !isRawMode && sensorId == b
+            override fun getCalibratedValue(value: Float, timestamp: Long, isRawMode: Boolean,
+                                            emitDiagnostics: Boolean, sensorId: String?) =
+                if (hasActiveCalibration(isRawMode, sensorId)) value + 70f else value
+        })
+        try {
+            val phone = requireNotNull(CurrentDisplaySource.resolveIncomingReading(
+                LiveReadingLanes.stock(19.9f, Float.NaN), 0f, sample, b, preferIncomingSample = true,
+            ))
+            assertEquals(89.9f, phone.primaryValue, 0.01f)
+            fun sent(lane: String) = WearSync2.phoneLiveTailForSend(
+                lane, now - 600L, WearTailPushCoalescer(45_000L), System.currentTimeMillis(), 0L, {},
+            ).orEmpty()
+            assertEquals(listOf(110f), sent(a).map { it.value })
+            val low = sent(b)
+            assertEquals(listOf(sample - 480_000L, sample - 420_000L, sample - 120_000L, sample - 60_000L, sample), low.map { it.timestamp })
+            assertEquals(listOf(0.5f, 551.9f, 20f, 14.4f, 19.9f), low.map { it.value })
+            val window = WearHistoryRepair.Window(now - 600L, now)
+            assertEquals(low.map { it.timestamp / 1000L }.toSet(), WearSync2.storedStamps(b, window))
+        } finally {
+            old.set(null, previous)
+        }
+    }
+
     @Test fun normalizedRoomHistoryIsNotWithheldOrPromotedAndRetryStopsWhenOwnershipEnds() {
         val serial = b
         val key = serial.lowercase()
@@ -253,6 +297,15 @@ class WearSyncedExchangeTests {
         assertEquals(listOf(101f, 126f), stored(b).map { it.value })
         assertEquals(listOf(b, a, a, b), NativeInputs.imports)
         assertEquals(4, NativeInputs.wakes.size)
+    }
+
+    @Test fun lowStockWatchTailStillStoresHistoryWithoutChangingLiveExchangePolicy() {
+        receive(a, now - 60L to 144)
+        flush()
+        assertEquals(listOf(14.4f), stored(a).map { it.value })
+        assertTrue(events().isEmpty())
+        assertTrue(numdata.isEmpty())
+        assertNull(WearSync2.watchReadingArrivalMs(a, (now - 60L) * 1000L))
     }
 
     @Test fun legacyPartialStaleFutureAndOwnEchoAreNotLiveEvenForTheSelectedPrimary() {

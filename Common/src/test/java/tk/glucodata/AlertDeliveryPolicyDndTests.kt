@@ -153,4 +153,46 @@ class AlertDeliveryPolicyDndTests {
             }
         assertEquals(16, cases)
     }
+
+    @Test
+    fun vibrationOnlyWithOverrideStillLiftsDoNotDisturbFilter() {
+        val dndActive = AlertDeliveryPolicy.isDoNotDisturbActive(none)
+        val dndBlocks = AlertDeliveryPolicy.dndBlocksEffects(dndActive, true)
+        val willVibrate = AlertDeliveryPolicy.shouldVibrate(true, false, dndBlocks)
+        assertTrue(willVibrate)
+        assertTrue(
+            "vibration-only watch alarm with Override DND must lift restrictive DND",
+            AlertDeliveryPolicy.shouldOverrideDndFilter(dndActive, true, false, willVibrate),
+        )
+    }
+
+    @Test
+    fun silentAlertAndUnoverriddenDndNeverLiftDoNotDisturbFilter() {
+        // Silent phone (sound OFF, vibration OFF) with Override DND still on for the watch
+        // must not lift the phone's own DND filter.
+        assertFalse(AlertDeliveryPolicy.shouldOverrideDndFilter(true, true, false, false))
+        // Override off never lifts DND, even if sound/vibrate are enabled.
+        assertFalse(AlertDeliveryPolicy.shouldOverrideDndFilter(true, false, true, true))
+        // Inactive DND never needs lifting.
+        assertFalse(AlertDeliveryPolicy.shouldOverrideDndFilter(false, true, true, true))
+        // Quiet window suppressing both sound and vibration must not lift DND.
+        val quietSuppressedSound = AlertDeliveryPolicy.shouldSilenceSound(true, false)
+        val quietSuppressedVibrate = AlertDeliveryPolicy.shouldSuppressVibration(
+            true, AlertDeliveryPolicy.QUIET_NOTIFICATION_ONLY, false,
+        )
+        assertFalse(
+            AlertDeliveryPolicy.shouldOverrideDndFilter(
+                true, true, !quietSuppressedSound, !quietSuppressedVibrate,
+            ),
+        )
+        // Quiet window in vibrate-only mode still lifts DND when Override DND is enabled.
+        val quietVibrateOnlySuppresses = AlertDeliveryPolicy.shouldSuppressVibration(
+            true, AlertDeliveryPolicy.QUIET_VIBRATE_ONLY, false,
+        )
+        assertTrue(
+            AlertDeliveryPolicy.shouldOverrideDndFilter(
+                true, true, !quietSuppressedSound, !quietVibrateOnlySuppresses,
+            ),
+        )
+    }
 }

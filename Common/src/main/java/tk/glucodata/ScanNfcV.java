@@ -158,9 +158,12 @@ public class ScanNfcV {
         return managed;
     }
 
-    static public synchronized void scan(GlucoseCurve curve, Tag tag) {
+    static synchronized boolean scan(GlucoseCurve curve, Tag tag, Runnable setup) {
+        boolean completed;
         askpermission = false;
         MainActivity main = (MainActivity) (curve.getContext());
+        final boolean isLibre3 = tk.glucodata.drivers.libre3.Libre3ManagedNfc.isLibre3Tag(tag);
+        if (isLibre3 && !main.isLibreScanStepActive(setup)) return false;
         if (!isWearable) {
             if (LegacyScreensAccess.getMenusOn()) {
                 Applic.RunOnUiThread(() -> {
@@ -174,10 +177,10 @@ public class ScanNfcV {
         curve.render.stepresult = GlucoseCurve.STEPBACK;
         {
             // Libre 3 needs no library; this check is for Libre 1/2 only.
-            if (!tk.glucodata.drivers.libre3.Libre3ManagedNfc.isLibre3Tag(tag) && !Natives.gethaslibrary()) {
+            if (!isLibre3 && !Natives.gethaslibrary()) {
                 vibrator.cancel();
                 failure(vibrator);
-                return;
+                return false;
             }
             int value = 0;
             int ret = 0x100000;
@@ -196,16 +199,7 @@ public class ScanNfcV {
                     }
                     ;
                 }
-                /*
-                 * if(uid.length==8&&uid[6]!=7) {
-                 * int[] uit= libre3scan(curve,main,vibrator,tag);
-                 * ret=uit[0];
-                 * value=uit[1];
-                 * }
-                 * else
-                 */
                 {
-                    var isLibre3 = uid.length == 8 && uid[6] != 7;
                     byte[] info = AlgNfcV.nfcinfotimes(tag, (isLibre3 || doLog) ? 1 : 10);
                     // Restricted mode: a tap may still read a sensor this phone already has,
                     // but activating or adding one needs Libre on the adult's list.
@@ -218,6 +212,11 @@ public class ScanNfcV {
                                 android.widget.Toast.LENGTH_LONG);
                     } else if (info == null || info.length != 6) {
                         if (isLibre3) {
+                            // The user can leave setup during the initial NFC probe.
+                            if (!main.isLibreScanStepActive(setup)) {
+                                vibrator.cancel();
+                                return false;
+                            }
                             int[] uit = libre3scan(curve, main, vibrator, tag);
                             ret = uit[0];
                             value = uit[1];
@@ -388,16 +387,15 @@ public class ScanNfcV {
                 failure(vibrator);
 
             }
+            // A successful pairing, reading or warm-up finishes setup. Leave failures
+            // and a first activation needing another tap on the scan step.
+            completed = completesSetup(ret, value);
             if (value == 0) {
                 curve.render.badscan = ret;
                 failure(vibrator);
             }
         }
         curve.requestRender();
-        if (curve.waitnfc) {
-            curve.waitnfc = false;
-            ((MainActivity) curve.getContext()).setnfc();
-        }
         main.runOnUiThread(() -> {
             if (main.curve.numcontrol != null)
                 main.curve.numcontrol.setVisibility(GONE);
@@ -406,10 +404,17 @@ public class ScanNfcV {
             if (askpermission)
                 main.finepermission();
         });
+        return completed;
     }
 
     /** Set by {@code Natives.nfcdata} (g.cpp {@code restartBleFlag}), after the shift by 16. */
     static final int RESTART_BLE_FLAG = 0x40;
+
+    static boolean completesSetup(int resultCode, int value) {
+        // After the streaming flags are handled, the high byte still carries warm-up minutes.
+        int status = resultCode & 0xFF;
+        return value > 0 || status == 5 || status == 7;
+    }
 
     static boolean shouldSyncDecodedHistory(int resultCode, int glucoseValue) {
         return glucoseValue > 0 || (resultCode & 0x7F) <= 9;

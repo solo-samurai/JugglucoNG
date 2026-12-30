@@ -82,13 +82,15 @@ object NotificationHistorySource {
                 Log.w(TAG, "loadHistory($name, $startSec) failed", t)
                 null
             } ?: continue
-            val points = nativePoints(history, isMmol, if (Applic.isWearable) resolvedSerial else null)
+            val points = nativePoints(history, isMmol, resolvedSerial, Applic.isWearable)
             if (points.isNotEmpty()) return points
         }
         return emptyList()
     }
 
-    private fun nativePoints(history: LongArray, isMmol: Boolean, wearSealedSerial: String?): List<GlucosePoint> {
+    internal fun nativePoints(
+        history: LongArray, isMmol: Boolean, sensorId: String, wear: Boolean,
+    ): List<GlucosePoint> {
         val orderedPoints = TreeMap<Long, GlucosePoint>()
         for (i in history.indices step 3) {
             if (i + 2 >= history.size) break
@@ -104,8 +106,11 @@ object NotificationHistorySource {
             }
 
             val candidate = GlucosePoint(timestamp, value, rawValue)
-            if (wearSealedSerial != null) {
-                WearSealedDisplayStore.lookup(wearSealedSerial, timestamp)?.let { sealed ->
+            // The JNI array is per sensor. Keep that identity when the chart
+            // appends a live sample, or the filter sees a false sensor change.
+            candidate.sensorSerial = sensorId
+            if (wear) {
+                WearSealedDisplayStore.lookup(sensorId, timestamp)?.let { sealed ->
                     candidate.sealedDisplayValue = if (isMmol) sealed.displayMgdl / MGDL_PER_MMOL else sealed.displayMgdl
                     candidate.sealedDisplayViewMode = sealed.viewMode
                 }

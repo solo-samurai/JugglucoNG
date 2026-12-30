@@ -696,9 +696,73 @@ extern std::string_view getdeltaname(float change);
 //CurrentDisplaySource.resolveCurrentForExchange. The Nightscout uploader builds its
 //entries here, straight from the stored polls, so it has to run the same filter
 //itself or Nightscout stays the one destination carrying unsmoothed values.
-//Read/written by the uploader thread only, refreshed once per upload pass so a
-//120-item backfill chunk does not cross into Java per sample.
+// Snapshot the method and interval on the uploader thread, once per pass.
 static int uploadSmoothingSeconds=0;
+static bool uploadKalman=false;
+
+static bool useUploadKalman() {
+    auto env=getenv();
+    if(!env||!nightscoutcalibrationclass)
+        return false;
+    static const jmethodID method=env->GetStaticMethodID(nightscoutcalibrationclass,"useUploadKalman","()Z");
+    const bool enabled=method && env->CallStaticBooleanMethod(nightscoutcalibrationclass,method);
+    if(env->ExceptionCheck()) {
+        env->ExceptionClear();
+        LOGSTRING("Nightscout: cannot read Kalman setting\n");
+        return false;
+        }
+    return enabled;
+    }
+
+// Use the same Kotlin estimator as live exchange. The window ends at this poll,
+// even during a resend. Never feed an upstream final value into a measured lane.
+template <class Getvalue>
+static int kalmanPollWindow(std::span<const ScanData> gdata,int pos,bool raw,Getvalue getvalue) {
+    if(pos<0||pos>=(int)gdata.size()||gdata[pos].hasResolvedGlucose()||getvalue(pos)<=0)
+        return 0;
+    const uint32_t end=gdata[pos].gettime();
+    if(!end)
+        return 0;
+    int first=pos;
+    while(first>0) {
+        const auto &prev=gdata[first-1];
+        const uint32_t time=prev.gettime();
+        if(!time||time>gdata[first].gettime()||end-time>=3600||prev.hasResolvedGlucose())
+            break;
+        --first;
+        }
+    if(first==pos)
+        return 0;
+    auto env=getenv();
+    if(!env||!nightscoutcalibrationclass)
+        return 0;
+    static const jmethodID estimate=env->GetStaticMethodID(nightscoutcalibrationclass,"estimateUpload","([IZ)I");
+    if(!estimate) {
+        env->ExceptionClear();
+        LOGSTRING("Nightscout: missing Kalman estimator\n");
+        return 0;
+        }
+    std::vector<jint> samples;
+    samples.reserve(2*(pos-first+1));
+    for(int i=first;i<=pos;++i) {
+        samples.push_back((jint)gdata[i].gettime());
+        samples.push_back(getvalue(i));
+        }
+    auto input=env->NewIntArray(samples.size());
+    int result=0;
+    if(input) {
+        env->SetIntArrayRegion(input,0,samples.size(),samples.data());
+        if(!env->ExceptionCheck())
+            result=env->CallStaticIntMethod(nightscoutcalibrationclass,estimate,input,(jboolean)raw);
+        env->DeleteLocalRef(input);
+        }
+    if(env->ExceptionCheck()) {
+        env->ExceptionClear();
+        LOGSTRING("Nightscout: Kalman estimation failed, retaining stored lane\n");
+        return 0;
+        }
+    return result;
+    }
 
 //Mirrors GlucoseSmoothing.smoothLane: complete windows use their centred mean;
 //when a series boundary clips the window, a degree-1 time regression is evaluated
@@ -791,22 +855,24 @@ static int smoothedUploadMgdl(std::span<const ScanData> gdata,const int pos) {
     // final value in both upload paths, even when stock history is smoothed.
     if(pos<0||pos>=(int)gdata.size()||gdata[pos].hasResolvedGlucose())
         return 0;
-    return smoothPollWindow(gdata,pos,[gdata,pos](const int i) {
+    const auto value=[gdata,pos](const int i) {
         // An upgrade can leave both stock and final samples in this window.
         // Average only the representation to which the caller's calibration applies.
         if(gdata[i].hasResolvedGlucose()!=gdata[pos].hasResolvedGlucose())
             return 0;
         const int g=gdata[i].getmgdL();
         return (g>0&&g<552)?g:0;
-        });
+        };
+    return uploadKalman ? kalmanPollWindow(gdata,pos,false,value) : smoothPollWindow(gdata,pos,value);
     }
 
 //getRawForPoll indexes by pointer offset into the polls array, which is exactly what
 //gdata spans here, so neighbouring raw values line up with their auto counterparts.
 static int smoothedUploadRaw(const SensorGlucoseData *sens,std::span<const ScanData> gdata,const int pos) {
-    return smoothPollWindow(gdata,pos,[sens,gdata](const int i) {
+    const auto value=[sens,gdata](const int i) {
         return (int)sens->getRawForPoll(&gdata[i]);
-        });
+        };
+    return uploadKalman ? kalmanPollWindow(gdata,pos,true,value) : smoothPollWindow(gdata,pos,value);
     }
 
 //The mg/dL the reading at pos is uploaded with, by both entry formats: the stored value smoothed
@@ -1233,6 +1299,7 @@ static nightscout_backlog::Pass uploadCGM3(const bool prioritizeRecent=false,con
     using namespace nightscout_backlog;
     LOGSTRING("upload\n");
     uploadSmoothingSeconds=getExchangeSmoothingSeconds();
+    uploadKalman=uploadSmoothingSeconds>0 && useUploadKalman();
     uploadIntervalSeconds=getExchangeOutputIntervalSeconds();
     int last=sensors->last();
     if(last<0) {
@@ -1344,6 +1411,7 @@ static nightscout_backlog::Pass uploadCGM(const bool prioritizeRecent=false,cons
     using namespace nightscout_backlog;
     LOGSTRING("upload\n");
     uploadSmoothingSeconds=getExchangeSmoothingSeconds();
+    uploadKalman=uploadSmoothingSeconds>0 && useUploadKalman();
     uploadIntervalSeconds=getExchangeOutputIntervalSeconds();
     int last=sensors->last();
     if(last<0) {

@@ -8,6 +8,8 @@ import tk.glucodata.NovoPen.Scan
  * whole `NovoPen` package stays in this source set; only the tag hand-off is shared.
  */
 object MobileNovoPenScan : NovoPenScan {
+    override fun isEnabled(): Boolean = InsulinPenManager.isEnabled()
+
     override fun onTag(activity: MainActivity, tag: Tag) {
         Scan.onTag(activity, tag)
     }

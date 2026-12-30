@@ -411,6 +411,9 @@ object AnytimeConstants {
     /** Linear fallback Auto floor only; Raw remains unclamped and native values bypass this. */
     const val ALGO_MMOL_FLOOR = 2.2
 
+    /** Lowest glucose the CT3 native port reports; anything below is clamped to it. */
+    const val CT3_NATIVE_MMOL_FLOOR = 1.7f
+
     // ---- CT-14 empirical model (Apex/Blueberry reference, 2026-09-14) ----
     //
     // "CT-14" is the product (transmitter names SN04/SN08/SN20/SN48/SN50/SN52 in
@@ -700,6 +703,7 @@ object AnytimeConstants {
     const val PREF_DEVICE_NAME_PREFIX = "anytime_device_name_"
     const val PREF_TRANSMITTER_VERSION_PREFIX = "anytime_tx_version_"
     const val PREF_BOUND_PREFIX = "anytime_bound_"
+    const val PREF_PENDING_KR_PUSH_PREFIX = "anytime_pending_kr_push_"
     const val PREF_REF_BG_MGDL_TIMES10_PREFIX = "anytime_ref_bg_x10_"
     const val PREF_REF_BG_GLUCOSE_ID_PREFIX = "anytime_ref_bg_id_"
     const val PREF_REF_BG_APPLIED_GLUCOSE_ID_PREFIX = "anytime_ref_bg_applied_id_"
@@ -709,6 +713,8 @@ object AnytimeConstants {
     const val PREF_CALIBRATOR_FILTERED_PREV_PREFIX = "anytime_calib_filtered_"
     const val PREF_CALIBRATOR_LAST_ID_PREFIX = "anytime_calib_last_id_"
     const val PREF_CT3_NATIVE_STATE_PREFIX = "anytime_ct3_native_state_"
+    const val PREF_CT3_PROVISIONAL_PREFIX = "anytime_ct3_provisional_"
+    const val PREF_CT3_STOCK_PREFIX = "anytime_ct3_stock_"
     const val PREF_TEMPERATURE_HISTORY_PREFIX = "anytime_temp_history_"
     const val PREF_CT5_CIPHER_KEY_PREFIX = "anytime_ct5_cipher_"
 

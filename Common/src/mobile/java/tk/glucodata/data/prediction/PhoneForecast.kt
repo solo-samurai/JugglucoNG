@@ -63,6 +63,8 @@ object PhoneForecast {
 
         val low = Natives.targetlow().takeIf { it.isFinite() && it > 0f } ?: GlucoseRangeColors.defaultLow(isMmol)
         val high = Natives.targethigh().takeIf { it.isFinite() && it > low } ?: GlucoseRangeColors.defaultHigh(isMmol)
+        // Match the backing reading before the shared notification/Wear
+        // forecast applies the chart filter. The reply must still match the shown lanes.
         val series = NotificationPredictionOverlay.calculatePredictionSeries(
             context, history, isMmol, viewMode, sensor, low, high, reuseRecent = true,
         )

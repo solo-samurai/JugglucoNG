@@ -26,11 +26,12 @@ import tk.glucodata.R
 import tk.glucodata.UiRefreshBus
 import tk.glucodata.WearToggleSync
 import tk.glucodata.ui.WearSectionTitle
+import tk.glucodata.ui.WearNavigationRow
 
 /**
  * On/off for the exchange outputs that are a plain switch.
  *
- * The phone is the authority: the outputs only ever run there, so a switch here
+ * The phone is the authority for these mirrored switches, so a switch here
  * asks it to change and renders what it reports back. A flip that does not take
  * therefore returns on its own rather than showing a state that is not real.
  *
@@ -40,7 +41,7 @@ import tk.glucodata.ui.WearSectionTitle
  * should not do silently.
  */
 @Composable
-fun ExchangeScreen() {
+fun ExchangeScreen(onOpenCloneSource: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
@@ -54,6 +55,7 @@ fun ExchangeScreen() {
             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 28.dp),
         ) {
             item { WearSectionTitle(stringResource(R.string.wear_exchange_title)) }
+            item { WearNavigationRow(stringResource(R.string.wear_clone_source_title), onClick = onOpenCloneSource) }
             items(ExchangeToggles.all) { toggle ->
                 val known = remember(revision, toggle.id) {
                     WearToggleSync.knownEnabled(WearToggleSync.SCOPE_EXCHANGE, toggle.id)

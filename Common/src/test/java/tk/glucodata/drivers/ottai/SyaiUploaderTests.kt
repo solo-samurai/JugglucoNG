@@ -11,6 +11,15 @@ class SyaiUploaderTests {
         5.25f, 1700000000123L, 1700000123456L,
     )
 
+    @Test fun uploadUsesTheSameElapsedSecondsAsTheSensorTimestamp() {
+        val r = OttaiRecord(240, 1, 14400, 17000, 32.25, ByteArray(12), sensorElapsedSec = 14462)
+        val sample = 1_700_000_000_000L + r.elapsedSec * 1000L
+        val row = SyaiUploadQueue.entry(r, 5.25f, sample, sample + 19_000L)
+        assertEquals(14462, row.getInt("runSec"))
+        assertEquals(sample, row.getLong("time"))
+        assertEquals(sample + 19_000L, row.getLong("timeAppReceive"))
+    }
+
     @Test fun syaiKitFieldsAndCheckpointPreserveSensorUnitsAndDates() {
         val queue = SyaiUploadQueue()
         listOf(0, 4, 5).forEach { queue.add(sample(it)) }

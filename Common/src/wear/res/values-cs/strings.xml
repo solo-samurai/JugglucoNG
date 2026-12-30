@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="libresetalllabels">Na spárovaném telefonu nejprve u každého štítku určete, jak se má použít.</string>
+    <string name="colors_style_setting">@string/colors</string>
+    <string name="ambient_style_name">Ambientní režim</string>
+    <string name="red_style_name">Červený styl</string>
+    <string name="green_style_name">Zelený styl</string>
+    <string name="blue_style_name">Modrý styl</string>
+    <string name="gray_style_name">Šedý styl</string>
+    <string name="yellow_style_name">Žlutý styl</string>
+    <string name="white_style_name">Bílý styl</string>
+    <string name="title_activity_watch_face_config">Konfigurace</string>
+    <string name="wear_sensor_day_label">Den</string>
+    <string name="wear_sensor_day_format">Den %1$s</string>
+    <string name="wear_return_sensor_to_phone">Vrátit senzor do telefonu</string>
+    <string name="wear_claim_watch_owns">Hodinky čtou senzor</string>
+    <string name="wear_claim_waiting">Čeká se na připojení k senzoru</string>
+    <string name="wear_calibration_on">Kalibrace je zapnutá</string>
+    <string name="wear_calibration_off">Kalibrace je vypnutá</string>
+    <string name="wear_calibration_clear">Smazat kalibrace</string>
+    <string name="wear_calibration_delete">Odstranit kalibraci</string>
+    <string name="wear_color_in_range">Barvit hodnoty v cílovém rozmezí</string>
+    <string name="wear_color_in_range_on">Všechny hodnoty jsou barevné</string>
+    <string name="wear_color_in_range_off">Barevné jsou jen vysoké a nízké hodnoty</string>
+    <string name="wear_journal_disabled">Zapněte deník v telefonu, abyste ho mohli používat i zde.</string>
+    <string name="wear_journal_insulin">Inzulin</string>
+    <string name="wear_journal_carbs">Sacharidy</string>
+    <string name="wear_journal_add">Přidat položku do deníku</string>
+    <string name="wear_reading_actions_title">Hodnota</string>
+    <string name="wear_calibration_edit">Upravit kalibraci</string>
+    <string name="wear_journal_delete">Odstranit</string>
+    <string name="wear_journal_pending">Čeká se na telefon</string>
+    <string name="wear_sensor_forget">Zapomenout senzor</string>
+    <string name="wear_multi_sensor_complication">Hodnoty z více senzorů</string>
+    <string name="wear_multi_sensor_arrow_complication">Hodnoty z více senzorů + šipky</string>
+    <string name="wear_journal_derived_title">IOB / COB v deníku</string>
+    <string name="wear_journal_iob">IOB %1$s</string>
+    <string name="wear_journal_cob">COB %1$s</string>
+</resources>

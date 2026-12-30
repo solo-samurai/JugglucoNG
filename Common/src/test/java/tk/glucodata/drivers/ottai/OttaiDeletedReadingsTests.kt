@@ -378,6 +378,46 @@ class OttaiDeletedReadingsTests {
     }
 
     @Test
+    fun replayUsesExactStartsAcrossGapsAndInterleavedClocks() {
+        val journal = OttaiDatingJournal()
+        val base = start + 62_000L
+        journal.note(12, base + 12 * minute)
+        journal.note(10, base + 10 * minute - 1_000L)
+        journal.note(13, base + 13 * minute + 1_000L)
+        assertNull(journal.sampleTimeMs(11))
+        assertTrue(journal.note(11, base + 11 * minute + 500L))
+        assertFalse(journal.note(11, base + 11 * minute + 500L))
+        journal.note(14, base + 14 * minute + 2_000L)
+        journal.note(15, base + 15 * minute)
+
+        val restored = OttaiDatingJournal.parse(journal.serialize())
+        val offsets = listOf(-1_000L, 500L, 0L, 1_000L, 2_000L, 0L)
+        offsets.forEachIndexed { index, offset ->
+            val n = 10 + index
+            val time = base + n * minute + offset
+            assertEquals(time, restored.sampleTimeMs(n))
+            assertEquals(n, restored.dataNoOf(time))
+        }
+    }
+
+    @Test
+    fun onlyHistoryBeforeTheOldRecordsCanUseTheirStartMinute() {
+        val journal = OttaiDatingJournal()
+        val old = start + 20_000L
+        val current = start + 62_000L
+        journal.note(120, old + 120 * minute)
+        journal.note(122, current + 122 * minute)
+        assertEquals(old + 120 * minute, journal.sampleTimeMs(120))
+        assertNull(journal.sampleTimeMs(119))
+        assertEquals(old + 119 * minute, journal.sampleTimeMs(119, start))
+        assertNull(journal.sampleTimeMs(121, start))
+        assertNull(journal.sampleTimeMs(123, start))
+        journal.noteActivation(current + 130 * minute)
+        assertNull(journal.sampleTimeMs(120))
+        assertNull(journal.sampleTimeMs(119, start))
+    }
+
+    @Test
     fun theJournalSurvivesARestart() {
         store(start + 59_000L, 10..14)
         deleted = longArrayOf(start + 59_000L + 12 * minute)

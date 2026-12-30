@@ -232,11 +232,8 @@ object AutoSensorSwitch {
      * WearPrefsSync already aligns the watch's selected primary. Keep v1 for
      * known old peers, but do not infer legacy capability from silence. */
     internal fun primarySetupPayload(context: Context, sensor: String, refresh: Boolean, modern: Boolean?): ByteArray? {
-        val payload = when (modern) {
-            true -> ManagedSensorHandoff.createStandbyPayload(context, sensor, refresh)
-            false -> ManagedSensorHandoff.forSelectedSensor(context, sensor, refresh)
-            null -> return null
-        }
+        if (modern == null) return null
+        val payload = ManagedSensorHandoff.forAutoSetup(context, sensor, refresh, modern)
         // A sensor can retire or lose its native setup between the readiness
         // check and export. An empty envelope must not spend the hourly cache.
         return payload.takeIf { ManagedSensorHandoff.carriesAutoSetup(it, sensor) }

@@ -335,6 +335,6 @@ object VirtualGlucoseSensorBridge {
                     (reading.rawMgdl.isFinite() && reading.rawMgdl > 0f)
             )
 
-    private fun isPlausibleTimestamp(timestampMs: Long, nowMs: Long): Boolean =
+    internal fun isPlausibleTimestamp(timestampMs: Long, nowMs: Long): Boolean =
         timestampMs in MIN_REASONABLE_TIMESTAMP_MS..(nowMs + MAX_FUTURE_TIMESTAMP_DRIFT_MS)
 }

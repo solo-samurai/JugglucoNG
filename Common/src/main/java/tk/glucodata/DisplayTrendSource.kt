@@ -11,12 +11,29 @@ object DisplayTrendSource {
      */
     const val TREND_WINDOW_MS = 25L * 60L * 1000L
 
+    /** Use the measured lanes for charts, even when the displayed current value is filtered. */
+    @JvmStatic
+    fun augmentChartHistory(
+        historyPoints: List<GlucosePoint>?,
+        current: CurrentDisplaySource.Snapshot?,
+        activeSensorSerial: String?,
+        startTimeMs: Long
+    ): List<GlucosePoint> = augmentHistory(historyPoints, current, activeSensorSerial, startTimeMs, chart = true)
+
     @JvmStatic
     fun augmentHistory(
         historyPoints: List<GlucosePoint>?,
         current: CurrentDisplaySource.Snapshot?,
         activeSensorSerial: String?,
         startTimeMs: Long
+    ): List<GlucosePoint> = augmentHistory(historyPoints, current, activeSensorSerial, startTimeMs, chart = false)
+
+    private fun augmentHistory(
+        historyPoints: List<GlucosePoint>?,
+        current: CurrentDisplaySource.Snapshot?,
+        activeSensorSerial: String?,
+        startTimeMs: Long,
+        chart: Boolean,
     ): List<GlucosePoint> {
         val history = historyPoints ?: emptyList()
         if (current == null || current.timeMillis < startTimeMs) {
@@ -28,8 +45,8 @@ object DisplayTrendSource {
             return history
         }
 
-        var autoValue = current.autoValue
-        var rawValue = current.rawValue
+        var autoValue = if (chart) current.measuredAuto else current.autoValue
+        var rawValue = if (chart) current.measuredRaw else current.rawValue
         if (!autoValue.isFinite() || autoValue <= 0.1f) {
             autoValue = 0f
         }

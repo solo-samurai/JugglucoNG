@@ -204,11 +204,18 @@ class PreviousSensorTests {
     }
 
     @Test fun headerAvailabilityTracksStoredLocalSensors() = runBlocking {
+        assertEquals(
+            db.historyDao().localSensorIds(0L, Long.MAX_VALUE).first(),
+            db.historyDao().allLocalSensorIds().first(),
+        )
         assertTrue(repository.hasPreviousSensors().first())
         db.historyDao().deleteForSensor(active)
         db.historyDao().deleteForSensor(retired)
         // The unknown and imported rows left behind have no Previous sensors card.
         assertFalse(repository.hasPreviousSensors().first())
+        // Empty table returns an empty list without throwing.
+        db.historyDao().deleteAllReadings()
+        assertTrue(db.historyDao().allLocalSensorIds().first().isEmpty())
     }
 
     @Test fun previousOverlayDoesNotTriggerLiveTintOrHideDistinctTooltipValues() = runBlocking {

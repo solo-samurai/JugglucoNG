@@ -257,6 +257,7 @@ enum class TimeRange(val labelResId: Int, val hours: Int, val labelAmount: Int =
 fun DashboardScreen(
     viewModel: DashboardViewModel = viewModel(),
     calibrations: List<tk.glucodata.data.calibration.CalibrationEntity> = emptyList(),
+    isActiveRoute: Boolean = true,
     onNavigateToCalibrations: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
     onNavigateToMqAccount: () -> Unit = {},
@@ -328,12 +329,14 @@ fun DashboardScreen(
         } ?: MultiSensorDisplayData.EMPTY
     }
     val availableSensors by viewModel.availableSensorIds.collectAsStateWithLifecycle()
-    val archive by viewModel.previousChart.collectAsStateWithLifecycle(PreviousChart())
+    val archive by viewModel.previousChart.collectAsStateWithLifecycle()
     val previous = remember(archive, availableSensors, selectedSensorIds, sensorName, unit) {
         if (archive.unit == unit) archive.excluding(availableSensors + selectedSensorIds + sensorName)
         else PreviousChart()
     }
-    val chartHistory = remember(glucoseHistory, previous.hidden) { previous.visible(glucoseHistory) }
+    val chartHistory = remember(glucoseHistory, previous.hidden) {
+        viewModel.derivedCache.visibleHistory(glucoseHistory, previous)
+    }
     val chartSensors = remember(multiSensorDisplay, previous) {
         if (previous.series.isEmpty()) multiSensorDisplay
         else multiSensorDisplay.copy(previousSeries = previous.series)
@@ -354,6 +357,7 @@ fun DashboardScreen(
         mutableStateOf(tk.glucodata.ui.stats.PinnedWindow.TODAY)
     }
     val chartSmoothingMinutes by viewModel.chartSmoothingMinutes.collectAsStateWithLifecycle()
+    val causalSmoothing by viewModel.dataSmoothingCausal.collectAsStateWithLifecycle()
     val dataSmoothingTargets by viewModel.dataSmoothingTargets.collectAsStateWithLifecycle()
     // The chart's window and the reading's window, resolved once from the same switches.
     // The chart is presentation; everything else on this screen is what the app is going
@@ -435,7 +439,7 @@ fun DashboardScreen(
             onNavigateToSensors()
         }
     }
-    BackHandler(enabled = canManageSensorsHere && sensorControlsExpanded, onBack = dismissSensorControls)
+    BackHandler(enabled = isActiveRoute && canManageSensorsHere && sensorControlsExpanded, onBack = dismissSensorControls)
     val sensorSetupSkipped by viewModel.sensorSetupSkipped.collectAsStateWithLifecycle()
     val hasSensorContext = sensorName.isNotBlank() || activeSensorList.isNotEmpty()
     val sensorHoursRemaining by viewModel.sensorHoursRemaining.collectAsStateWithLifecycle()
@@ -444,15 +448,6 @@ fun DashboardScreen(
     val calibrationRevision by tk.glucodata.data.calibration.CalibrationManager.revision.collectAsStateWithLifecycle()
     val predictionHideInitial by tk.glucodata.data.calibration.CalibrationManager.hideInitialWhenCalibrated.collectAsStateWithLifecycle()
 
-    // Initialize Calibration Manager
-    LaunchedEffect(Unit) {
-        tk.glucodata.data.calibration.CalibrationManager.init(context)
-        tk.glucodata.data.calibration.CalibrationManager.loadCalibrations()
-        // Journal BG entries can arrive while the app is not running — a meter
-        // handing over its stored readings, a Nightscout pull — so the derived
-        // calibrations are re-paired once here rather than only on a live edit.
-        tk.glucodata.data.calibration.JournalCalibrationSync.onAppStart()
-    }
     // The alarm quiet window: a header chip while one runs, nothing otherwise.
     val quietWindowUntilMs by viewModel.quietWindowUntilMs.collectAsStateWithLifecycle()
     // State for wizards (matching SensorScreen pattern)
@@ -518,8 +513,10 @@ fun DashboardScreen(
     // is visual only — IOB, COB, the prediction and the dose hints below keep reading
     // scopedJournalEntries, so a hidden bolus still counts.
     val baseDashboardJournalEntries = remember(scopedJournalEntries, journalDashboardHiddenTypes) {
-        JournalDashboardVisibility.visible(scopedJournalEntries, journalDashboardHiddenTypes)
-            .filterNot { it.isRawHealthConnectStepBatch() }
+        viewModel.derivedCache.baseDashboardJournalEntries(scopedJournalEntries, journalDashboardHiddenTypes) {
+            JournalDashboardVisibility.visible(scopedJournalEntries, journalDashboardHiddenTypes)
+                .filterNot { it.isRawHealthConnectStepBatch() }
+        }
     }
     val showHealthConnectBloodPressure = healthConnectBloodPressureEnabled &&
         JournalEntryType.BLOOD_PRESSURE !in journalDashboardHiddenTypes
@@ -544,6 +541,26 @@ fun DashboardScreen(
     val markerShortcut by viewModel.journalChartShortcutEnabled.collectAsStateWithLifecycle()
     val canToggleMarkers = markerShortcut && journalEnabled && journalEditable
     var markersHidden by remember(canToggleMarkers) { mutableStateOf(false) }
+    LaunchedEffect(isActiveRoute) {
+        if (!isActiveRoute) {
+            sensorControlsExpanded = false
+            dashboardFabExpanded = false
+            markersHidden = false
+            journalActionTimestamp = null
+            journalEditorRequest = null
+            showSibionicsWizard = false
+            showLibreWizard = false
+            showDexcomWizard = false
+            showAccuChekWizard = false
+            showCareSensAirWizard = false
+            showAiDexWizard = false
+            showICanHealthWizard = false
+            showMQWizard = false
+            showAnytimeWizard = false
+            showOttaiWizard = false
+            showMedtrumWizard = false
+        }
+    }
     val showHealthConnectActivity = journalEnabled && healthConnectActivityEnabled &&
         JournalEntryType.ACTIVITY !in journalDashboardHiddenTypes
     val healthConnectExerciseEntries = remember(dashboardJournalEntries) {
@@ -560,29 +577,56 @@ fun DashboardScreen(
     // and keying on it rebuilt the list — and so recomposed the chart — on every
     // new reading, once a minute, for an identical result.
     val journalMarkerLocales = LocalConfiguration.current.locales
+    val journalMarkerLocaleTag = remember(journalMarkerLocales) { journalMarkerLocales.toLanguageTags() }
     val journalRowMarkers = remember(
         journalEnabled,
         showHealthConnectBloodPressure,
         dashboardJournalEntries,
-        journalPresetsById,
-        journalFoodsById,
+        journalInsulinPresets,
+        journalFoods,
         unit,
         context,
-        journalMarkerLocales,
+        journalMarkerLocaleTag,
     ) {
         if ((!journalEnabled && !showHealthConnectBloodPressure) || dashboardJournalEntries.isEmpty()) {
             emptyList()
         } else {
-            buildJournalChartMarkers(dashboardJournalEntries, journalPresetsById, unit, journalFoodsById, context = context)
+            viewModel.derivedCache.journalRowMarkers(
+                entries = dashboardJournalEntries,
+                presets = journalInsulinPresets,
+                foods = journalFoods,
+                unit = unit,
+                localeTag = journalMarkerLocaleTag,
+            ) {
+                buildJournalChartMarkers(dashboardJournalEntries, journalPresetsById, unit, journalFoodsById, context = context)
+            }
         }
     }
     // Temp basals pile up from AAPS every few minutes and are never pruned, so their
     // markers are built off the main thread. The previous markers stay up meanwhile.
-    val tempBasalMarkers by produceState(initialValue = emptyList<JournalChartMarker>(), dashboardTempBasals, unit, context, journalMarkerLocales) {
+    val initialTempBasalMarkers = remember(dashboardTempBasals, unit, journalMarkerLocaleTag) {
+        if (dashboardTempBasals.isEmpty()) {
+            emptyList()
+        } else {
+            viewModel.derivedCache.cachedTempBasalMarkers(dashboardTempBasals, unit, journalMarkerLocaleTag).orEmpty()
+        }
+    }
+    val tempBasalMarkers by produceState(
+        initialValue = initialTempBasalMarkers,
+        dashboardTempBasals,
+        unit,
+        context,
+        journalMarkerLocaleTag,
+    ) {
         value = if (dashboardTempBasals.isEmpty()) {
             emptyList()
         } else {
-            withContext(Dispatchers.Default) { buildJournalChartMarkers(dashboardTempBasals, emptyMap(), unit, context = context) }
+            viewModel.derivedCache.cachedTempBasalMarkers(dashboardTempBasals, unit, journalMarkerLocaleTag)
+                ?: withContext(Dispatchers.Default) {
+                    buildJournalChartMarkers(dashboardTempBasals, emptyMap(), unit, context = context)
+                }.also { built ->
+                    viewModel.derivedCache.storeTempBasalMarkers(dashboardTempBasals, unit, journalMarkerLocaleTag, built)
+                }
         }
     }
     val journalChartMarkers = remember(journalRowMarkers, tempBasalMarkers) {
@@ -638,19 +682,46 @@ fun DashboardScreen(
             adaptive = predictionAdaptiveEnabled
         )
     }
+    val isMmolUnit = remember(unit) { tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit) }
+    val consumerCollapseNowMs = if (evaluationCollapseMinutes > 0) System.currentTimeMillis() else 0L
+    val consumerCollapseBucket = if (evaluationCollapseMinutes > 0) {
+        consumerCollapseNowMs / (evaluationCollapseMinutes * 60_000L)
+    } else {
+        Long.MIN_VALUE
+    }
     val consumerHistory = remember(
+        causalSmoothing, isMmolUnit,
         glucoseHistory,
         evaluationSmoothingMinutes,
-        evaluationCollapseMinutes
+        evaluationCollapseMinutes,
+        consumerCollapseBucket,
     ) {
-        buildSmoothedConsumerHistory(
+        viewModel.derivedCache.smoothedConsumerHistory(
             points = glucoseHistory,
             evaluationSmoothingMinutes = evaluationSmoothingMinutes,
-            evaluationCollapseMinutes = evaluationCollapseMinutes
-        )
+            evaluationCollapseMinutes = evaluationCollapseMinutes,
+            nowMillis = consumerCollapseNowMs,
+            causal = causalSmoothing,
+            isMmol = isMmolUnit,
+        ) {
+            buildSmoothedConsumerHistory(
+                points = glucoseHistory,
+                evaluationSmoothingMinutes = evaluationSmoothingMinutes,
+                evaluationCollapseMinutes = evaluationCollapseMinutes,
+                causal = causalSmoothing,
+                isMmol = isMmolUnit,
+            )
+        }
     }
-    val consumerSensorHistory = remember(selectedSensorHistory, evaluationSmoothingMinutes) {
-        buildSmoothedPeerReadings(selectedSensorHistory, evaluationSmoothingMinutes)
+    val consumerSensorHistory = remember(selectedSensorHistory, evaluationSmoothingMinutes, causalSmoothing, isMmolUnit) {
+        viewModel.derivedCache.smoothedPeerReadings(
+            display = selectedSensorHistory,
+            evaluationSmoothingMinutes = evaluationSmoothingMinutes,
+            causal = causalSmoothing,
+            isMmol = isMmolUnit,
+        ) {
+            buildSmoothedPeerReadings(selectedSensorHistory, evaluationSmoothingMinutes, causalSmoothing, isMmolUnit)
+        }
     }
     val consumerPeerDisplay = if (multiSensorDisplay === selectedSensorHistory) {
         consumerSensorHistory
@@ -729,8 +800,14 @@ fun DashboardScreen(
         }
     }
     val primaryPredictionHistory = remember(consumerHistory, consumerPeerDisplay, sensorName) {
-        consumerPeerDisplay.primarySeries?.points ?: consumerHistory.filter {
-            sensorName.isNotBlank() && SensorIdentity.matches(it.sensorSerial, sensorName)
+        viewModel.derivedCache.primaryPredictionHistory(
+            consumerHistory = consumerHistory,
+            primarySeries = consumerPeerDisplay.primarySeries,
+            sensorName = sensorName,
+        ) {
+            consumerHistory.filter {
+                sensorName.isNotBlank() && SensorIdentity.matches(it.sensorSerial, sensorName)
+            }
         }
     }
     val predictionFreshnessCutoff = journalNow - tk.glucodata.GlucoseChartGap.THRESHOLD_MS
@@ -746,7 +823,7 @@ fun DashboardScreen(
         calibrationRevision,
         predictionHideInitial,
         scopedJournalEntries,
-        journalPresetsById,
+        journalInsulinPresets,
         unit,
         targetLow,
         targetHigh
@@ -756,16 +833,30 @@ fun DashboardScreen(
         if (!hasSensorContext || !primaryPredictionFresh) {
             emptyList()
         } else {
-            buildPredictionSeriesForChart(
-                points = primaryPredictionHistory,
-                journalEntries = if (journalEnabled) scopedJournalEntries else emptyList(),
-                insulinPresetsById = journalPresetsById,
+            val predictionJournal = if (journalEnabled) scopedJournalEntries else emptyList()
+            viewModel.derivedCache.primaryPredictionSeries(
+                history = primaryPredictionHistory,
+                journalEntries = predictionJournal,
+                presets = journalInsulinPresets,
                 unit = unit,
                 targetLow = targetLow,
                 targetHigh = targetHigh,
                 viewMode = viewMode,
-                settings = predictionSettings
-            )
+                settings = predictionSettings,
+                calibrationRevision = calibrationRevision,
+                hideInitial = predictionHideInitial,
+            ) {
+                buildPredictionSeriesForChart(
+                    points = primaryPredictionHistory,
+                    journalEntries = predictionJournal,
+                    insulinPresetsById = journalPresetsById,
+                    unit = unit,
+                    targetLow = targetLow,
+                    targetHigh = targetHigh,
+                    viewMode = viewMode,
+                    settings = predictionSettings
+                )
+            }
         }
     }
     val stateDoseHintProfileNoticeDue = StateDoseHintCalculator.profileNoticeDue(
@@ -786,26 +877,39 @@ fun DashboardScreen(
         calibrationRevision,
         predictionHideInitial,
         scopedJournalEntries,
-        journalPresetsById,
+        journalInsulinPresets,
         unit,
         targetLow,
         targetHigh
     ) {
-        if (!predictionSettings.enabled) {
+        if (!predictionSettings.enabled || freshPredictionPeers.isEmpty()) {
             emptyMap()
         } else {
-            freshPredictionPeers.associate { peer ->
-                peer.sensorId to buildPredictionSeriesForChart(
-                    points = peer.points,
-                    journalEntries = if (journalEnabled) scopedJournalEntries else emptyList(),
-                    insulinPresetsById = journalPresetsById,
-                    unit = unit,
-                    targetLow = targetLow,
-                    targetHigh = targetHigh,
-                    viewMode = peer.viewMode,
-                    settings = predictionSettings
-                )
-            }.filterValues { it.isNotEmpty() }
+            val predictionJournal = if (journalEnabled) scopedJournalEntries else emptyList()
+            viewModel.derivedCache.peerPredictionSeries(
+                peers = freshPredictionPeers,
+                journalEntries = predictionJournal,
+                presets = journalInsulinPresets,
+                unit = unit,
+                targetLow = targetLow,
+                targetHigh = targetHigh,
+                settings = predictionSettings,
+                calibrationRevision = calibrationRevision,
+                hideInitial = predictionHideInitial,
+            ) {
+                freshPredictionPeers.associate { peer ->
+                    peer.sensorId to buildPredictionSeriesForChart(
+                        points = peer.points,
+                        journalEntries = predictionJournal,
+                        insulinPresetsById = journalPresetsById,
+                        unit = unit,
+                        targetLow = targetLow,
+                        targetHigh = targetHigh,
+                        viewMode = peer.viewMode,
+                        settings = predictionSettings
+                    )
+                }.filterValues { it.isNotEmpty() }
+            }
         }
     }
     val journalEntriesById = remember(scopedJournalEntries) { scopedJournalEntries.associateBy { it.id } }
@@ -814,7 +918,6 @@ fun DashboardScreen(
         activityChartHistory?.requestBloodPressureRange(startMs, endMs)
         activityChartHistory?.requestRestingHeartRateRange(startMs, endMs)
     }
-    val isMmolUnit = remember(unit) { tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit) }
     val journalActionSuggestedDisplayValue = remember(journalActionSuggestedGlucoseMgDl, isMmolUnit) {
         journalActionSuggestedGlucoseMgDl?.let {
             tk.glucodata.ui.util.GlucoseFormatter.displayFromMgDl(it, isMmolUnit)
@@ -941,150 +1044,149 @@ fun DashboardScreen(
         }
     }
 
-    // Sibionics Setup Wizard (Full Screen)
-    if (showSibionicsWizard) {
-        tk.glucodata.ui.setup.SibionicsSetupWizard(
-            onDismiss = { showSibionicsWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showSibionicsWizard = false
-                viewModel.refreshData()
-            }
-        )
-        return // Exit early to show wizard full screen
+    // Setup wizards own BLE scans, camera QR scanners, and keep-screen-on flags whose
+    // cleanup lives in DisposableEffect.onDispose; never keep them composed behind other routes.
+    if (isActiveRoute) {
+        // Sibionics Setup Wizard (Full Screen)
+        if (showSibionicsWizard) {
+            tk.glucodata.ui.setup.SibionicsSetupWizard(
+                onDismiss = { showSibionicsWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showSibionicsWizard = false
+                    viewModel.refreshData()
+                }
+            )
+            return // Exit early to show wizard full screen
+        }
+
+        // Libre Setup Wizard
+        if (showLibreWizard) {
+            tk.glucodata.ui.setup.LibreSetupWizard(
+                onDismiss = { showLibreWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness
+            )
+            return
+        }
+
+        // Dexcom Setup Wizard
+        if (showDexcomWizard) {
+            tk.glucodata.ui.setup.DexcomSetupWizard(
+                onDismiss = { showDexcomWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onScanResult = { raw ->
+                    tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
+                    showDexcomWizard = false
+                }
+            )
+            return
+        }
+
+        // Accu-Chek Setup Wizard
+        if (showAccuChekWizard) {
+            tk.glucodata.ui.setup.AccuChekSetupWizard(
+                onDismiss = { showAccuChekWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onScanResult = { raw ->
+                    tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
+                    showAccuChekWizard = false
+                }
+            )
+            return
+        }
+
+        // CareSens Air Setup Wizard
+        if (showCareSensAirWizard) {
+            tk.glucodata.ui.setup.CareSensAirSetupWizard(
+                onDismiss = { showCareSensAirWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onScanResult = { raw ->
+                    tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
+                    showCareSensAirWizard = false
+                }
+            )
+            return
+        }
+
+        // Medtrum EasySense Setup Wizard
+        if (showMedtrumWizard) {
+            tk.glucodata.ui.setup.MedtrumSetupWizard(
+                onDismiss = { showMedtrumWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showMedtrumWizard = false
+                    viewModel.refreshData()
+                }
+            )
+            return
+        }
+
+        // AiDex Setup Wizard
+        if (showAiDexWizard) {
+            tk.glucodata.ui.setup.AiDexSetupWizard(
+                onDismiss = { showAiDexWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showAiDexWizard = false
+                    viewModel.refreshData()
+                }
+            )
+            return
+        }
+
+        // iCan Health Setup Wizard
+        if (showICanHealthWizard) {
+            tk.glucodata.ui.setup.ICanHealthSetupWizard(
+                onDismiss = { showICanHealthWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showICanHealthWizard = false
+                    viewModel.refreshData()
+                }
+            )
+            return
+        }
+
+        // MQ / Glutec Setup Wizard
+        if (showMQWizard) {
+            tk.glucodata.ui.setup.MQSetupWizard(
+                onDismiss = { showMQWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showMQWizard = false
+                    viewModel.refreshData()
+                },
+            )
+            return
+        }
+
+        // Anytime / Yuwell CT3 Setup Wizard
+        if (showAnytimeWizard) {
+            tk.glucodata.ui.setup.AnytimeSetupWizard(
+                onDismiss = { showAnytimeWizard = false },
+                onNavigateToReadiness = onNavigateToReadiness,
+                onComplete = {
+                    showAnytimeWizard = false
+                    viewModel.refreshData()
+                },
+            )
+            return
+        }
+
+        // Ottai Setup Wizard
+        if (showOttaiWizard) {
+            tk.glucodata.ui.setup.OttaiSetupWizard(
+                onDismiss = { showOttaiWizard = false },
+                onComplete = {
+                    showOttaiWizard = false
+                    viewModel.refreshData()
+                },
+            )
+            return
+        }
     }
 
-    // Libre Setup Wizard
-    if (showLibreWizard) {
-        tk.glucodata.ui.setup.LibreSetupWizard(
-            onDismiss = { showLibreWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onScanNfc = {
-                showLibreWizard = false
-                tk.glucodata.MainActivity.launchLibreNfcScan()
-            }
-        )
-        return
-    }
-
-    // Dexcom Setup Wizard
-    if (showDexcomWizard) {
-        tk.glucodata.ui.setup.DexcomSetupWizard(
-            onDismiss = { showDexcomWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onScanResult = { raw ->
-                tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
-                showDexcomWizard = false
-            }
-        )
-        return
-    }
-
-    // Accu-Chek Setup Wizard
-    if (showAccuChekWizard) {
-        tk.glucodata.ui.setup.AccuChekSetupWizard(
-            onDismiss = { showAccuChekWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onScanResult = { raw ->
-                tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
-                showAccuChekWizard = false
-            }
-        )
-        return
-    }
-
-    // CareSens Air Setup Wizard
-    if (showCareSensAirWizard) {
-        tk.glucodata.ui.setup.CareSensAirSetupWizard(
-            onDismiss = { showCareSensAirWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onScanResult = { raw ->
-                tk.glucodata.MainActivity.handleInlineQrScan(raw, tk.glucodata.MainActivity.REQUEST_BARCODE)
-                showCareSensAirWizard = false
-            }
-        )
-        return
-    }
-
-    // Medtrum EasySense Setup Wizard
-    if (showMedtrumWizard) {
-        tk.glucodata.ui.setup.MedtrumSetupWizard(
-            onDismiss = { showMedtrumWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showMedtrumWizard = false
-                viewModel.refreshData()
-            }
-        )
-        return
-    }
-
-    // AiDex Setup Wizard
-    if (showAiDexWizard) {
-        tk.glucodata.ui.setup.AiDexSetupWizard(
-            onDismiss = { showAiDexWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showAiDexWizard = false
-                viewModel.refreshData()
-            }
-        )
-        return
-    }
-
-    // iCan Health Setup Wizard
-    if (showICanHealthWizard) {
-        tk.glucodata.ui.setup.ICanHealthSetupWizard(
-            onDismiss = { showICanHealthWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showICanHealthWizard = false
-                viewModel.refreshData()
-            }
-        )
-        return
-    }
-
-    // MQ / Glutec Setup Wizard
-    if (showMQWizard) {
-        tk.glucodata.ui.setup.MQSetupWizard(
-            onDismiss = { showMQWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showMQWizard = false
-                viewModel.refreshData()
-            },
-        )
-        return
-    }
-
-    // Anytime / Yuwell CT3 Setup Wizard
-    if (showAnytimeWizard) {
-        tk.glucodata.ui.setup.AnytimeSetupWizard(
-            onDismiss = { showAnytimeWizard = false },
-            onNavigateToReadiness = onNavigateToReadiness,
-            onComplete = {
-                showAnytimeWizard = false
-                viewModel.refreshData()
-            },
-        )
-        return
-    }
-
-
-    // Ottai Setup Wizard
-    if (showOttaiWizard) {
-        tk.glucodata.ui.setup.OttaiSetupWizard(
-            onDismiss = { showOttaiWizard = false },
-            onComplete = {
-                showOttaiWizard = false
-                viewModel.refreshData()
-            },
-        )
-        return
-    }
-
-    journalEditorRequest?.takeIf { journalEditable }?.let { request ->
+    journalEditorRequest?.takeIf { isActiveRoute && journalEditable }?.let { request ->
         JournalEntrySheet(
             unit = unit,
             selectedTimestamp = request.timestamp,
@@ -1159,27 +1261,36 @@ fun DashboardScreen(
             }
             val latestPoint = remember(heroHistory) { heroHistory.maxByOrNull { it.timestamp } }
             val refreshRevision by UiRefreshBus.revision.collectAsStateWithLifecycle(initialValue = 0L)
-            // Resolved in composition, on the main thread; how long it took goes to the trace.
-            val (dashboardReading, dashboardResolveMs) = remember(
+            val preferredDashboardSensorId = sensorName.ifBlank { activeSensorList.firstOrNull() }
+            val dashboardReadingState by viewModel.dashboardReadingState.collectAsStateWithLifecycle()
+            LaunchedEffect(
                 refreshRevision,
-                sensorName,
-                activeSensorList,
+                preferredDashboardSensorId,
                 latestPoint,
                 viewMode,
                 calibrationRevision,
                 evaluationSmoothingMinutes,
-                evaluationCollapseMinutes
+                evaluationCollapseMinutes, causalSmoothing
             ) {
-                val startedMs = android.os.SystemClock.elapsedRealtime()
-                CurrentDisplaySource.resolveDashboardCurrent(
-                    maxAgeMillis = Notify.glucosetimeout,
-                    preferredSensorId = sensorName.ifBlank { activeSensorList.firstOrNull() },
+                viewModel.refreshDashboardReading(
+                    preferredSensorId = preferredDashboardSensorId,
                     latestStored = latestPoint
-                ) to android.os.SystemClock.elapsedRealtime() - startedMs
+                )
             }
+            val dashboardReading = remember(dashboardReadingState, preferredDashboardSensorId) {
+                val expected = preferredDashboardSensorId?.takeIf { it.isNotBlank() }
+                val cached = dashboardReadingState.preferredSensorId?.takeIf { it.isNotBlank() }
+                if (expected == null || cached == null || SensorIdentity.matches(expected, cached)) {
+                    dashboardReadingState.reading
+                } else {
+                    null
+                }
+            }
+            val dashboardResolveMs = dashboardReadingState.resolveMs
             val dashboardCurrentSnapshot = dashboardReading?.snapshot
             // Diagnostics: the reading the dashboard shows once this composition is applied.
-            LaunchedEffect(dashboardCurrentSnapshot?.timeMillis, latestPoint?.timestamp) {
+            LaunchedEffect(dashboardReadingState.resolved, dashboardCurrentSnapshot?.timeMillis, latestPoint?.timestamp) {
+                if (!dashboardReadingState.resolved) return@LaunchedEffect
                 tk.glucodata.ReadingPipelineTrace.displayed(
                     dashboardCurrentSnapshot?.timeMillis ?: 0L,
                     dashboardCurrentSnapshot?.primaryStr,
@@ -1203,11 +1314,14 @@ fun DashboardScreen(
                     }
                 }
             }
+            val dashboardHistoryRepository = remember(context) {
+                tk.glucodata.data.HistoryRepository(context.applicationContext)
+            }
             val reachRoomSerial = remember(reachSensor, refreshRevision) {
                 tk.glucodata.drivers.ManagedSensorRuntime.resolveUiSnapshot(reachSensor, reachSensor)?.serial ?: reachSensor
             }
-            val reachLatestReading by remember(reachRoomSerial) {
-                tk.glucodata.data.HistoryRepository().getLatestReadingFlowForSensor(reachRoomSerial)
+            val reachLatestReading by remember(dashboardHistoryRepository, reachRoomSerial) {
+                dashboardHistoryRepository.getLatestReadingFlowForSensor(reachRoomSerial)
             }.collectAsStateWithLifecycle(initialValue = null)
             val reachLatestMillis = reachLatestReading
                 ?.takeIf { SensorIdentity.matches(it.sensorSerial, reachSensor) }
@@ -1232,8 +1346,8 @@ fun DashboardScreen(
                 key(id) {
                     val isPrimary = SensorIdentity.matches(id, reachSensor)
                     if (isPrimary) dashboardDataState.latestTimestampMillis else {
-                        val peerLatest by remember(id) {
-                            tk.glucodata.data.HistoryRepository().getLatestReadingFlowForSensor(id)
+                        val peerLatest by remember(dashboardHistoryRepository, id) {
+                            dashboardHistoryRepository.getLatestReadingFlowForSensor(id)
                         }.collectAsStateWithLifecycle(initialValue = null)
                         val current = peerCurrentReadings.firstOrNull { SensorIdentity.matches(it.sensorId, id) }
                         maxOf(peerLatest?.timestamp ?: 0L, current?.timeMillis ?: 0L)
@@ -1259,6 +1373,16 @@ fun DashboardScreen(
             }
             val listState = rememberLazyListState()
             val heroRevealGeneration = remember { mutableIntStateOf(0) }
+            var wasActiveRoute by remember { mutableStateOf(isActiveRoute) }
+            LaunchedEffect(isActiveRoute) {
+                if (isActiveRoute && !wasActiveRoute) {
+                    heroRevealGeneration.intValue++
+                    dashboardChartViewport[0]?.let { viewport ->
+                        onDashboardVisibleRangeChanged(viewport.startMillis, viewport.endMillis)
+                    }
+                }
+                wasActiveRoute = isActiveRoute
+            }
             LaunchedEffect(listState, isLandscape) {
                 if (isLandscape) return@LaunchedEffect
                 var heroScrolledOff = listState.firstVisibleItemIndex > 0
@@ -1782,6 +1906,7 @@ fun DashboardScreen(
                                 history = heroHistory,
                                 calibratedValue = calibratedValue,
                                 currentReading = dashboardReading,
+                                allowFallbackResolve = false,
                                 dataState = dashboardDataState,
                                 peerReadings = peerCurrentReadings,
                                 lastReadingsBySensor = lastReadingsBySensor,
@@ -1985,6 +2110,7 @@ fun DashboardScreen(
                                         predictionSeries = predictionSeries,
                                         graphSmoothingMinutes = visualSmoothingMinutes,
                                         graphCollapseMinutes = visualCollapseMinutes,
+                                        causalSmoothing = causalSmoothing,
                                         previewWindowMode = previewWindowMode,
                                         graphLow = graphLow,
                                         graphHigh = graphHigh,
@@ -2139,6 +2265,7 @@ fun DashboardScreen(
                                 history = heroHistory,
                                 calibratedValue = calibratedValue,
                                 currentReading = dashboardReading,
+                                allowFallbackResolve = false,
                                 dataState = dashboardDataState,
                                 peerReadings = peerCurrentReadings,
                                 lastReadingsBySensor = lastReadingsBySensor,
@@ -2245,6 +2372,7 @@ fun DashboardScreen(
                                     predictionSeries = predictionSeries,
                                     graphSmoothingMinutes = visualSmoothingMinutes,
                                     graphCollapseMinutes = visualCollapseMinutes,
+                                    causalSmoothing = causalSmoothing,
                                     previewWindowMode = previewWindowMode,
                                     graphLow = graphLow,
                                     graphHigh = graphHigh,

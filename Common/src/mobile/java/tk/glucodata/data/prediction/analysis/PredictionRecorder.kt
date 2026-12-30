@@ -129,6 +129,7 @@ object PredictionRecorder : PredictionAnalysisBridge {
             points = history,
             evaluationSmoothingMinutes = DataSmoothing.localSmoothingMinutes(context),
             evaluationCollapseMinutes = DataSmoothing.localCollapseMinutes(context),
+            causal = DataSmoothing.useCausalFilter(context), isMmol = isMmol,
         )
         val viewMode = CurrentDisplaySource.resolveViewModeForSensor(serial)
         val targetLow = runCatching { Natives.targetlow() }.getOrDefault(Float.NaN)

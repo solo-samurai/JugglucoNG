@@ -83,6 +83,7 @@ class WearSyncedPrecisionTests {
         )
         assertEquals(1, watchHistory.size)
         val watchPoint = watchHistory.single()
+        assertEquals(serial, watchPoint.sensorSerial)
         assertEquals(85.6f / 18.0182f, watchPoint.value, 1e-4f)
         assertEquals(82.3f / 18.0182f, watchPoint.rawValue, 1e-4f)
 
@@ -134,7 +135,7 @@ class WearSyncedPrecisionTests {
             smoothAllData = false,
             smoothingMinutes = 0,
             collapseChunks = false,
-        )
+        ).processed
 
         assertEquals(1, processed.size)
         assertEquals(exactMmol, processed.single().value, 1e-5f)
@@ -168,7 +169,7 @@ class WearSyncedPrecisionTests {
             smoothAllData = false,
             smoothingMinutes = 0,
             collapseChunks = false,
-        )
+        ).processed
 
         assertEquals(1, processed.size)
         assertEquals(exactMmol, processed.single().value, 1e-5f)
@@ -201,7 +202,7 @@ class WearSyncedPrecisionTests {
             smoothAllData = false,
             smoothingMinutes = 0,
             collapseChunks = false,
-        )
+        ).processed
 
         assertEquals(1, processed.size)
         assertEquals(preciseLiveMmol, processed.single().value, 1e-5f)

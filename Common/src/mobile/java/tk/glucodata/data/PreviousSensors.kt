@@ -31,10 +31,17 @@ internal data class PreviousSensor(
 
 internal object PreviousSensors {
     val notificationHistory = PreviousNotificationHistory()
+    @Volatile
+    var lastKnownAvailable: Boolean = false
+        private set
     private const val HIDDEN = "hidden_previous_sensors"
     private val preferences by lazy { Applic.app.getSharedPreferences("tk.glucodata_preferences", Context.MODE_PRIVATE) }
     private val hiddenIds by lazy { MutableStateFlow(preferences.getStringSet(HIDDEN, null).orEmpty().toSet()) }
     val hidden get() = hiddenIds.asStateFlow()
+
+    fun updateLastKnownAvailable(available: Boolean) {
+        lastKnownAvailable = available
+    }
 
     fun setVisible(sensor: PreviousSensor, visible: Boolean) {
         val updated = if (visible) hiddenIds.value.filterNot { SensorIdentity.matches(it, sensor.id) }.toSet()

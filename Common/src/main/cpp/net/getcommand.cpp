@@ -1,3 +1,4 @@
+#include "../wearclonesource.hpp"
 /*      This file is part of Juggluco, an Android app to receive and display         */
 /*      glucose values from Freestyle Libre 2 and 3 sensors.                         */
 /*                                                                                   */
@@ -746,8 +747,13 @@ extern bool setBlueWatch(passhost_t *host,int sensor,int nums) ;
         LOGARTAG("interpret: reject data from deactivated host");
         return {-1,0};
         }
-    const std::string cloneConnectionIdentity =
-        host->ICE ? std::string(host->getICEname()) : std::string();
+    // Distinguish the explicitly authenticated read-only Wear source on both
+    // Home and Hybrid. No identity supplied by incoming sensor data is trusted.
+    const bool wearCloneReceiver = ctx && !host->wearos && host->hasname &&
+        host->haspass() && host->receivedatafrom() && isWearCloneSourceLabel(host->getname());
+    const std::string cloneConnectionIdentity = wearCloneReceiver
+        ? std::string("wear-source:") + host->getname()
+        : (host->ICE ? std::string(host->getICEname()) : std::string());
 
 LOGGERTAG("interpret len=%d \n",len);
 for(int it=0;it<len;) {
@@ -762,7 +768,8 @@ for(int it=0;it<len;) {
     LOGGERTAG("%d com=%s (%d) %d\n",getReceiverIdent(),command<size(comlabels)?comlabels[command]:"error",command,it);
  
     bool ret=false;
-    if(!(host->receivefrom&2)&&command!=sBlueWatch&&command!=sbackupstop&&command!=swakeupstream&&command!=sbackup&&command!=sack)  {
+    const bool companionControl = command == sBlueWatch && !isWearCloneSourceHost(*host);
+    if(!(host->receivefrom&2)&&!companionControl&&command!=sbackupstop&&command!=swakeupstream&&command!=sbackup&&command!=sack)  {
 
       savemessage(host,"Other side sends, but I am not configured to receive");
         LOGARTAG("interpret: I don't receive from  this host");

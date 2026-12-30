@@ -215,6 +215,9 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
     protected final void markLocalReadingAccepted(long sampleTimeMs) {
         WearSensorClaim.onLocalReadingAccepted(SerialNumber, sampleTimeMs);
         SensorOwnershipRuntime.noteLocalReading(SerialNumber, sampleTimeMs);
+        if (isWearable && !CloneSensorRegistry.isCloneSensor(SerialNumber)) {
+            HistorySyncAccess.wakeWearCloneSourcesAfterReceipt();
+        }
         // charcha[0] is the shared "last successful glucose" slot, read by
         // shouldreconnect() and by connectionStatusOutdated() to tell a stale "Loss of
         // signal" label from a current one. The classic drivers set it from their own

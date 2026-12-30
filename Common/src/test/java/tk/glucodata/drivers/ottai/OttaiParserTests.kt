@@ -118,7 +118,43 @@ class OttaiParserTests {
         assertEquals(15391, r.rawCurrent)          // 0x3C1F LE
         assertEquals(71, r.voltage)                // 0x47
         assertEquals(30.13, r.temperatureC, 1e-9)  // 0x0BC5 / 100
-        assertEquals(19585 * 60, r.runtimeSec)     // derived from dataNo (counter wraps)
+        assertEquals(19585 * 60, r.runtimeSec) // The formula still uses the record number.
+        val timed = OttaiParser.parseFrameRecord(recs.single(), payload, 9)
+        assertEquals(1_175_173, timed.elapsedSec)
+        assertEquals(73_000L, timed.gridOffsetMs)
+        val start = 1_700_000_000_000L
+        val reading = OttaiParser.toReading(timed, "V2", emptyList(), start)
+        val legacy = OttaiParser.toReading(recs.single(), "V2", emptyList(), start)
+        assertEquals(legacy.adjustGlucose, reading.adjustGlucose, 0.0)
+        assertEquals(start + 1_175_173_000L, reading.monitorTimeMs)
+    }
+
+    @Test
+    fun wireClockUsesTwentyTwoBitsAndPreservesIndicesAcrossPadding() {
+        // Time bytes from SyaiKit v17_consolidated.bin, rows 0 and 240.
+        fun slot(clock: String) = hex("10200000" + clock + "c50b")
+        fun decode(payload: ByteArray) = OttaiParser.frameRecordsAtWidth(payload, 9).map {
+            OttaiParser.parseFrameRecord(it, payload, 9)
+        }
+        assertEquals(62, decode(ByteArray(8) + slot("f90000")).single().elapsedSec)
+        val padded = hex("00000000ef00ffff") + ByteArray(9) + slot("f9e100")
+        val row = decode(padded).single()
+        assertEquals(240, row.dataNo)
+        assertEquals(14_462, row.elapsedSec)
+        for (elapsed in listOf(65_535, 65_536, 1_310_782, 2_500_000)) {
+            val n = elapsed / 60 - 1
+            val header = byteArrayOf(0, 0, 0, 0, n.toByte(), (n shr 8).toByte(), 0, 0)
+            for (flags in 0..3) {
+                val bits = (elapsed shl 2) or flags
+                val packet = header + ByteArray(4) + byteArrayOf(bits.toByte(), (bits shr 8).toByte(), (bits shr 16).toByte(), 0, 0)
+                assertEquals(elapsed, decode(packet).single().elapsedSec)
+            }
+        }
+        for (bad in listOf("000000", "ffffff")) {
+            val fallback = decode(hex("00000000ef00ffff") + slot(bad)).single()
+            assertNull(fallback.sensorElapsedSec)
+            assertEquals(239 * 60, fallback.elapsedSec)
+        }
     }
 
     @Test
@@ -193,11 +229,33 @@ class OttaiParserTests {
 
     @Test
     fun chooseRecordSize_picksNineForUnknownNineByteFirmware() {
-        // A brand-new version string we've never enumerated still works, by structure alone.
         val payload = hex("00000000814cffff1f3c34e115ba47c50b" + "00".repeat(15))
-        assertEquals(OttaiParser.BLE_RECORD_SIZE_E12, OttaiParser.chooseRecordSize(payload, "E9.9.9(V3.1.ZZ0000.0)"))
-        // Including a bare V1.7 with no E-number: ambiguous by name, decided by the data.
-        assertEquals(OttaiParser.BLE_RECORD_SIZE_E12, OttaiParser.chooseRecordSize(payload, "V1.7.SH2542.1"))
+        for (version in listOf(
+            "V1.7.SH2542.1", "E2.1.0(V1.8.SH30101.1)", "E3.0.0(V2.0.SH30101.1)",
+            "V2.1", "E9.9.9(V3.1.ZZ0000.0)", "",
+        )) {
+            val width = OttaiParser.chooseRecordSize(payload, version)
+            assertEquals(version, 9, width)
+            val record = OttaiParser.frameRecordsAtWidth(payload, width).single()
+            assertEquals(version, 1_175_173, OttaiParser.parseFrameRecord(record, payload, width).elapsedSec)
+        }
+    }
+
+    @Test
+    fun unknownFirmwareCanUseTheClockOnTheFirstShortPacket() {
+        // Use the real clock bytes for record 19585 and add seven bytes that look like data.
+        val payload = hex("00000000814cffff1f3c34e115ba47c50b" + "000000401fac0d")
+        assertEquals(1 to 1, OttaiParser.recordSizeEvidence(payload))
+        for (version in listOf("V2.1", "unknown", "")) {
+            assertEquals(9, OttaiParser.chooseRecordSize(payload, version))
+            assertNull(OttaiParser.decisiveRecordSize(payload, version))
+            assertEquals(8, OttaiParser.chooseRecordSize(payload, version, learned = 8))
+        }
+        // The second 8-byte record now has the correct time for record 19586.
+        val ambiguous = hex("00000000814cffff1f3c34e115ba47c50b" + "1178ee401fac0d")
+        assertEquals(1 to 1, OttaiParser.recordSizeEvidence(ambiguous))
+        assertEquals(8, OttaiParser.chooseRecordSize(ambiguous, "V2.1"))
+        assertEquals(9, OttaiParser.chooseRecordSize(ambiguous, "V2.1", learned = 9))
     }
 
     /**

@@ -1208,7 +1208,7 @@ public class Notify {
             }
             final CurrentDisplaySource.Snapshot current = resolveNotificationCurrentSnapshot(serial);
             List<GlucosePoint> points = NotificationHistorySource.getDisplayHistory(startT, isMmol, serial);
-            points = DisplayTrendSource.augmentHistory(points, current, serial, startT);
+            points = DisplayTrendSource.augmentChartHistory(points, current, serial, startT);
             final int viewMode = current != null ? current.getViewMode() : resolveSensorViewMode(serial);
             final java.util.List<NotificationChartDrawer.PeerSeries> peers = NotificationMultiSensorSource.peerSeries(
                     NotificationMultiSensorSource.peerCurrents(glucosetimeout, serial), startT, isMmol);
@@ -2923,8 +2923,9 @@ public class Notify {
         }
         final boolean[] doplaysound = { true };
         final boolean hasSoundHandle = soundHandle != null && soundHandle.isPresent();
+        final boolean willVibrate = AlertDeliveryPolicy.shouldVibrate(vibrate, quietSuppressesVibration, dndBlocksEffects);
         if (sound && quietSilencesSound) {
-            // Quiet window: no sound, and no DND override for a sound that will not play.
+            // Quiet window: no sound.
             doplaysound[0] = false;
         } else if (sound) {
             if (!hasSoundHandle) {
@@ -2933,24 +2934,26 @@ public class Notify {
                     Log.w(LOG_ID, "playringhier: no playable sound handle");
                 }
             }
-            if (dndActive) {
-                // Phone is in some DND mode
-                if (disturb) {
-                    // Override DND if we have permission
-                    if (notificationManager.isNotificationPolicyAccessGranted()) {
-                        notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
-                    }
-                } else {
-                    // Don't disturb - skip sound (the vibration is skipped by the same rule below)
-                    doplaysound[0] = false;
-                    if (doLog) {
-                        Log.i(LOG_ID, "Skipping sound due to DND and disturb=false");
-                    }
+            if (dndBlocksEffects) {
+                // Don't disturb - skip sound (the vibration is skipped by the same rule below)
+                doplaysound[0] = false;
+                if (doLog) {
+                    Log.i(LOG_ID, "Skipping sound due to DND and disturb=false");
                 }
             }
-            if (doLog && doplaysound[0] && hasSoundHandle) {
-                Log.d(LOG_ID, "play " + soundHandle.getTitle());
+        } else {
+            doplaysound[0] = false;
+        }
+        final boolean willPlaySound = sound && doplaysound[0] && hasSoundHandle;
+        // Lift restrictive DND whenever either sound or vibration is actually going
+        // to play with Override DND enabled — not only when sound is enabled.
+        if (AlertDeliveryPolicy.shouldOverrideDndFilter(dndActive, disturb, willPlaySound, willVibrate)) {
+            if (notificationManager.isNotificationPolicyAccessGranted()) {
+                notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
             }
+        }
+        if (doLog && willPlaySound) {
+            Log.d(LOG_ID, "play " + soundHandle.getTitle());
         }
         runstopalarm = () -> {
             boolean wasAlarm = getisalarm(); // Check state BEFORE resetting it
@@ -3066,7 +3069,7 @@ public class Notify {
         }
         // Quiet window in notification-only mode, or Do Not Disturb without the override:
         // no vibration either.
-        if (AlertDeliveryPolicy.shouldVibrate(vibrate, quietSuppressesVibration, dndBlocksEffects)) {
+        if (willVibrate) {
             // The finite pattern must also span the silent delay phase
             // ("vibrate first"), else it runs out before the sound starts.
             vibratealarm(kind, resolvedHapticProfile, duration, soundDelaySeconds);
@@ -4823,7 +4826,7 @@ public class Notify {
         final boolean hasCalibration = (showChartCollapsed || showChart)
                 && NightscoutCalibration.hasCalibrationForViewMode(activeSensorSerial, viewMode);
         if (showChartCollapsed || showChart) {
-            chartPoints = DisplayTrendSource.augmentHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT);
+            chartPoints = DisplayTrendSource.augmentChartHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT);
         }
         // The resolved chart: values and main/secondary look decided once, by
         // the same builder the dashboard uses, from the same record. The
@@ -5174,7 +5177,7 @@ public class Notify {
         Bitmap chartBitmapExpanded = null;
 
         if (showChart && (current != null || !chartPoints.isEmpty())) {
-            chartPoints = DisplayTrendSource.augmentHistory(chartPoints, current, activeSensorSerial, startT);
+            chartPoints = DisplayTrendSource.augmentChartHistory(chartPoints, current, activeSensorSerial, startT);
             final NotificationPredictionBatch predictionBatch = new NotificationPredictionBatch();
             // Create Safe Context for Startup Notification too
             Context safeContext = Applic.app;

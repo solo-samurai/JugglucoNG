@@ -17,6 +17,10 @@ import tk.glucodata.ui.screens.MainScreen
 import tk.glucodata.ui.screens.RecentReadingsScreen
 import tk.glucodata.ui.screens.SensorScreen
 import tk.glucodata.ui.screens.ExchangeScreen
+import tk.glucodata.ui.screens.WearCloneSourceScreen
+import tk.glucodata.ui.screens.WearCloneAddScreen
+import tk.glucodata.ui.screens.WearClonePeerScreen
+import tk.glucodata.ui.screens.WearCloneQrScreen
 import tk.glucodata.ui.screens.SettingsScreen
 
 object WearRoutes {
@@ -30,6 +34,10 @@ object WearRoutes {
     const val READINGS = "readings"
     const val SETTINGS = "settings"
     const val EXCHANGE = "exchange"
+    const val CLONE_SOURCE = "clonesource"
+    const val CLONE_ADD = "cloneadd"
+    const val CLONE_PEER = "clonepeer"
+    const val CLONE_QR = "cloneqr"
     const val JOURNAL = "journal"
     const val JOURNAL_ENTRY = "journalentry"
     const val READING_ACTIONS = "readingactions"
@@ -212,7 +220,34 @@ private fun WearNavContent(navController: androidx.navigation.NavHostController)
                     onOpenExchange = { navController.navigate(WearRoutes.EXCHANGE) },
                 )
             }
-            composable(WearRoutes.EXCHANGE) { ExchangeScreen() }
+            composable(WearRoutes.EXCHANGE) {
+                ExchangeScreen(onOpenCloneSource = { navController.navigate(WearRoutes.CLONE_SOURCE) })
+            }
+            composable(WearRoutes.CLONE_SOURCE) {
+                WearCloneSourceScreen(
+                    onAdd = { navController.navigate(WearRoutes.CLONE_ADD) },
+                    onPeer = { id -> navController.navigate("${WearRoutes.CLONE_PEER}/$id") },
+                )
+            }
+            composable(WearRoutes.CLONE_ADD) {
+                WearCloneAddScreen(onAdded = { id ->
+                    // Nearby discovery is the normal pairing flow. QR is a fallback.
+                    navController.navigate("${WearRoutes.CLONE_PEER}/$id") {
+                        popUpTo(WearRoutes.CLONE_ADD) { inclusive = true }
+                    }
+                })
+            }
+            composable("${WearRoutes.CLONE_PEER}/{id}") { entry ->
+                val id = entry.arguments?.getString("id") ?: return@composable
+                WearClonePeerScreen(id,
+                    onQr = { navController.navigate("${WearRoutes.CLONE_QR}/$id") { launchSingleTop = true } },
+                    onRemoved = { navController.popBackStack() },
+                )
+            }
+            composable("${WearRoutes.CLONE_QR}/{id}") { entry ->
+                val id = entry.arguments?.getString("id") ?: return@composable
+                WearCloneQrScreen(id)
+            }
         }
     }
 }

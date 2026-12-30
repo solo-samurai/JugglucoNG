@@ -194,6 +194,29 @@ class OttaiRecordWidthTests {
     }
 
     @Test
+    fun nineByteNotifyPublishesTheSensorTimeAndKeepsItOnReread() {
+        val n = 20_714
+        useFormula(sensorMinutes = n)
+        val materials = get("materials") as OttaiRegistry.DeviceMaterials
+        val start = materials.activeTimeMs - 81_576L
+        set("materials", materials.copy(activeTimeMs = start))
+        set("learnedRecordSize", 9)
+        // This test packet uses the delay we saw on Dec 29 and the 62-second
+        // offset from SyaiKit. The glucose data is made up for this test.
+        val packet = nineByteNotify(n, 12_000, 3100)
+        val elapsed = n * 60 + 62
+        val packed = (elapsed shl 2) or 1
+        repeat(3) { packet[12 + it] = (packed shr (8 * it)).toByte() }
+        deliver(packet, live = true, source = "notify")
+        val expected = start + elapsed * 1000L
+        assertEquals(expected, manager.getCurrentSnapshot(Long.MAX_VALUE)?.timeMillis)
+        assertEquals(expected, OttaiRegistry.loadLastPublishedGlucoseAtMs(context, sensor))
+        deliver(packet, live = true, source = "read")
+        assertEquals(expected, manager.getCurrentSnapshot(Long.MAX_VALUE)?.timeMillis)
+        assertEquals(start, manager.getStartTimeMs())
+    }
+
+    @Test
     fun aColdReadingIsKeptFromANotifyAndFromAFrameCutAtItsWidth() {
         val front = 4320
         useFormula(sensorMinutes = front + 12)

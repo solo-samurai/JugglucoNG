@@ -190,7 +190,7 @@ class MessageReceiver: WearableListenerService() {
                 WearSync2.onChunk(data, messageEvent.sourceNodeId)
             }
             WearMessagePath.SYNC2_CAL -> {
-                if (isWearable) WearSync2.onCalibration(data)
+                if (isWearable) WearSync2.onCalibration(data, messageEvent.sourceNodeId)
             }
             WearMessagePath.SYNC2_CALCMD -> {
                 if (!isWearable) WearCalibrationCommand.onCommand(data)

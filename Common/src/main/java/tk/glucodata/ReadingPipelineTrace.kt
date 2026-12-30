@@ -1,6 +1,7 @@
 package tk.glucodata
 
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -26,6 +27,22 @@ object ReadingPipelineTrace {
     private fun clock(ms: Long): String =
         if (ms <= 0L) "-" else SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date(ms))
 
+    private fun sameLocalDay(aMs: Long, bMs: Long): Boolean {
+        val a = Calendar.getInstance().apply { timeInMillis = aMs }
+        val b = Calendar.getInstance().apply { timeInMillis = bMs }
+        return a.get(Calendar.ERA) == b.get(Calendar.ERA) &&
+            a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
+            a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+    }
+
+    /** Includes the local date whenever [ms] falls on a different day from [referenceMs] (e.g. multi-day backfill). */
+    internal fun formatSampleClock(ms: Long, referenceMs: Long): String = when {
+        ms <= 0L -> "-"
+        referenceMs > 0L && !sameLocalDay(ms, referenceMs) ->
+            SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date(ms))
+        else -> clock(ms)
+    }
+
     private fun sinceArrival(sampleMs: Long, atMs: Long): String =
         synchronized(arrivals) { arrivals[sampleMs] }?.let { " ${atMs - it}ms after arrival" } ?: ""
 
@@ -44,7 +61,7 @@ object ReadingPipelineTrace {
     fun live(sensorId: String, lifeCount: Int, arrivalMs: Long, sampleMs: Long) {
         synchronized(arrivals) { arrivals[sampleMs] = arrivalMs }
         once("live:$sensorId", sampleMs) {
-            "live $sensorId life=$lifeCount arrived=${clock(arrivalMs)} sample=${clock(sampleMs)} " +
+            "live $sensorId life=$lifeCount arrived=${clock(arrivalMs)} sample=${formatSampleClock(sampleMs, arrivalMs)} " +
                 "sample-arrival=${sampleMs - arrivalMs}ms"
         }
     }
@@ -54,7 +71,7 @@ object ReadingPipelineTrace {
     fun roomCommitted(sensorId: String, newestSampleMs: Long, count: Int) {
         val now = System.currentTimeMillis()
         once("room:$sensorId", newestSampleMs) {
-            "room $sensorId committed $count, newest sample=${clock(newestSampleMs)} at ${clock(now)}" +
+            "room $sensorId committed $count, newest sample=${formatSampleClock(newestSampleMs, now)} at ${clock(now)}" +
                 sinceArrival(newestSampleMs, now)
         }
     }
@@ -64,7 +81,7 @@ object ReadingPipelineTrace {
     fun historyEmitted(newestMs: Long, size: Int) {
         val now = System.currentTimeMillis()
         once("history", newestMs) {
-            "history emitted $size, newest=${clock(newestMs)} at ${clock(now)}" + sinceArrival(newestMs, now)
+            "history emitted $size, newest=${formatSampleClock(newestMs, now)} at ${clock(now)}" + sinceArrival(newestMs, now)
         }
     }
 
@@ -76,7 +93,7 @@ object ReadingPipelineTrace {
     fun chartResolved(newestMs: Long, tookMs: Long, superseded: Int) {
         val now = System.currentTimeMillis()
         once("chart", newestMs) {
-            "chart resolved newest=${clock(newestMs)} at ${clock(now)} took=${tookMs}ms restarts=$superseded" +
+            "chart resolved newest=${formatSampleClock(newestMs, now)} at ${clock(now)} took=${tookMs}ms restarts=$superseded" +
                 sinceArrival(newestMs, now)
         }
     }
@@ -90,7 +107,7 @@ object ReadingPipelineTrace {
     fun displayed(snapshotMs: Long, value: String?, source: String?, chartNewestMs: Long, resolveMs: Long) {
         val now = System.currentTimeMillis()
         once("display", snapshotMs to chartNewestMs) {
-            "display shows ${value ?: "-"} sample=${clock(snapshotMs)} ($source) chart newest=${clock(chartNewestMs)} " +
+            "display shows ${value ?: "-"} sample=${formatSampleClock(snapshotMs, now)} ($source) chart newest=${formatSampleClock(chartNewestMs, now)} " +
                 "at ${clock(now)}" + sinceArrival(snapshotMs, now) + " resolve=${resolveMs}ms " + smoothing()
         }
     }

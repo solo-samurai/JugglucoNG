@@ -55,7 +55,14 @@ class FoodPickerActionsTests {
         // can put one before search, so address the search field itself when typing.
         compose.onNodeWithText(label(R.string.journal_food_search))
             .performScrollTo().performClick().performTextInput("Meal")
-        settle()
+        // The debounce uses Compose time, but the catalog lookup runs on Dispatchers.Default.
+        // Wait for its result in the lazy list, even if the shelf is currently off-screen.
+        val list = compose.onNode(hasScrollToIndexAction())
+        val shelf = "food_shelf_mine"
+        compose.waitUntil(5_000) {
+            list.fetchSemanticsNode().config[SemanticsProperties.IndexForKey](shelf) >= 0
+        }
+        list.performScrollToKey(shelf)
     }
     private fun plus(name: String) {
         val button = hasContentDescription(label(R.string.journal_add_food)) and hasAnyAncestor(hasText(name))
