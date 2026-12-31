@@ -14,7 +14,7 @@ class RendezvousTlsSafetyTests {
         error("Project root not found")
     }
 
-    private fun source(path: String): String = File(projectRoot(), path).readText()
+    private fun source(path: String): String = File(projectRoot(), path).readText().replace("\r\n", "\n")
 
     @Test
     fun rendezvousHttpsFailsClosedOnCertificateErrors() {

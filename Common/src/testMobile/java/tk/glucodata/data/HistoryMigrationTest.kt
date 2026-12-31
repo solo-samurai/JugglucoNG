@@ -1,7 +1,6 @@
 package tk.glucodata.data
 
 import androidx.room.testing.MigrationTestHelper
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -37,7 +36,7 @@ class HistoryMigrationTest {
         InstrumentationRegistry.getInstrumentation(),
         HistoryDatabase::class.java,
         emptyList(),
-        FrameworkSQLiteOpenHelperFactory()
+        MigrationOpenHelperFactory()
     )
 
     private fun migrate(from: Int, databaseName: String = DB_NAME) {

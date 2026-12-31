@@ -10,7 +10,7 @@ class Libre3DriverGuardTest {
     private fun root(): File = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
         .first { File(it, "Common/src/main/cpp/g.cpp").isFile }
 
-    private fun src(path: String) = File(root(), path).readText()
+    private fun src(path: String) = File(root(), path).readText().replace("\r\n", "\n")
     private val manager get() = src("Common/src/main/java/tk/glucodata/drivers/libre3/Libre3BleManager.kt")
 
     @Test fun marksArePersistedOnlyAfterRoomStorage() {

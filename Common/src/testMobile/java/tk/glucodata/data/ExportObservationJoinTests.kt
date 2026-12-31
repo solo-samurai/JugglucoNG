@@ -158,6 +158,8 @@ class ExportObservationJoinTests {
 
     @Test
     fun providerFailureYieldsNullAndTheExportContinues() {
+        // Windows cannot make a file unreadable this way.
+        org.junit.Assume.assumeTrue(java.io.File.separatorChar == '/')
         val broken = "X-222227BROKEN"
         val brokenJournal = AiDexSourceJournalBackup.file(context.filesDir, broken)
         brokenJournal.parentFile?.mkdirs()

@@ -343,6 +343,22 @@ android {
                     'https://maven-central.storage-download.googleapis.com/maven2/'
                 systemProperty 'robolectric.dependency.repo.id',
                     'google-maven-central'
+                if (org.gradle.internal.os.OperatingSystem.current().isWindows()) {
+                    // Everywhere else this is Robolectric's default; its Windows default is an
+                    // old simulator that fails when Room or WorkManager change threads.
+                    systemProperty 'robolectric.sqliteMode', 'NATIVE'
+                    // Some tests run scripts from tools/ and scripts/. Windows has no python3,
+                    // and its own bash is WSL, so use the NDK's Python and Git's bash.
+                    def python = new File(androidComponents.sdkComponents.ndkDirectory.get().asFile,
+                        'toolchains/llvm/prebuilt/windows-x86_64/python3/python.exe')
+                    if (!System.getenv('PYTHON') && python.isFile()) environment 'PYTHON', python.path
+                    environment 'PYTHONUTF8', '1'
+                    def gitBash = new File(System.getenv('ProgramFiles') ?: '', 'Git/bin/bash.exe')
+                    if (!System.getenv('TEST_BASH') && gitBash.isFile()) environment 'TEST_BASH', gitBash.path
+                    def pathKey = environment.keySet().find { it.equalsIgnoreCase('PATH') } ?: 'PATH'
+                    environment pathKey, [new File(System.getProperty('java.home'), 'bin').path,
+                        'C:\\msys64\\ucrt64\\bin', environment[pathKey]].join(File.pathSeparator)
+                }
             }
             // tk.glucodata.Log falls back to android.util.Log whenever Applic.Nativesloaded is
             // false, which it always is under plain JVM unit tests. Without this, any test that

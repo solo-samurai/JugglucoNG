@@ -44,7 +44,7 @@ class ArchitectureGateTests {
                 .toList()
         }
 
-    private fun relativePath(file: File): String = file.relativeTo(moduleRoot).path
+    private fun relativePath(file: File): String = file.relativeTo(moduleRoot).invariantSeparatorsPath
 
     /**
      * A shrink-only gate: [violating] must be a subset of the allow-list, and the allow-list

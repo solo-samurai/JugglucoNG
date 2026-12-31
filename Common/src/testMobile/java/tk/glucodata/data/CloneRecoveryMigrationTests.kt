@@ -3,7 +3,6 @@ package tk.glucodata.data
 import android.database.SQLException
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -48,7 +47,7 @@ class CloneRecoveryMigrationTests {
         InstrumentationRegistry.getInstrumentation(),
         HistoryDatabase::class.java,
         emptyList(),
-        FrameworkSQLiteOpenHelperFactory()
+        MigrationOpenHelperFactory()
     )
 
     // The schemas are debug-only assets (Common/build.gradle), but gradle.properties keeps

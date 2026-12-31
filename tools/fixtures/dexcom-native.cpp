@@ -4,6 +4,7 @@
 #include <climits>
 #include <cstdio>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <ctime>
 #include <functional>

@@ -678,6 +678,8 @@ class HistoryBatchWriterTests {
 
     @Test
     fun aDirectWriteRetriesAStaleJournalEvenAfterTheQueueDrained() {
+        // On Windows a read-only folder does not stop its files from being deleted.
+        org.junit.Assume.assumeTrue(java.io.File.separatorChar == '/')
         val scope = newScope()
         val dir = journalFile.parentFile!!
         val writer = writer(scope, store = { sensor, readings ->

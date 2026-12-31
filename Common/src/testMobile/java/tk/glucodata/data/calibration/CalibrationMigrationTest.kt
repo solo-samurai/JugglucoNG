@@ -2,7 +2,7 @@ package tk.glucodata.data.calibration
 
 import androidx.room.testing.MigrationTestHelper
 import androidx.room.Room
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import tk.glucodata.data.MigrationOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,7 +30,7 @@ class CalibrationMigrationTest {
         InstrumentationRegistry.getInstrumentation(),
         CalibrationDatabase::class.java,
         emptyList(),
-        FrameworkSQLiteOpenHelperFactory()
+        MigrationOpenHelperFactory()
     )
 
     @Test

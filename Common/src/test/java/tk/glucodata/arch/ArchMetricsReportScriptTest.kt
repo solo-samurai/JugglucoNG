@@ -29,7 +29,7 @@ class ArchMetricsReportScriptTest {
         val script = File(repoRoot(), "scripts/arch-metrics.sh")
         assertTrue("scripts/arch-metrics.sh not found", script.isFile)
 
-        val process = ProcessBuilder("bash", script.absolutePath)
+        val process = ProcessBuilder(System.getenv("TEST_BASH") ?: "bash", script.absolutePath)
             .directory(repoRoot())
             .redirectErrorStream(true)
             .start()
