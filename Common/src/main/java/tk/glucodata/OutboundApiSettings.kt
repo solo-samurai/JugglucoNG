@@ -6,7 +6,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
-import tk.glucodata.sms.SmsPolicy
 
 @Keep
 object OutboundApiSettings {
@@ -16,8 +15,9 @@ object OutboundApiSettings {
     const val PRESET_VK_MESSAGES = "vk_messages"
 
     /**
-     * SMS is a destination in the settings sense — a place readings can go — but it
-     * is never fed by the reading stream. See [tk.glucodata.sms.SmsPolicy].
+     * Emergency SMS was removed: the app no longer holds SEND_SMS. Only entries saved by an
+     * older version still carry this preset. They load switched off and are never ready, and
+     * the settings screen says that nobody is texted any more.
      */
     const val PRESET_SMS = "sms"
 
@@ -75,8 +75,6 @@ object OutboundApiSettings {
     private const val LEGACY_CHAT_TEMPLATE = "{value} {unit} {trend_arrow} {time}"
     const val DEFAULT_GLUCO_WATCH_TEMPLATE =
         "GV:{mmol}|RAW:{raw}|TR:{trend_arrow}|AL:{alarm}|RT:{rate_mmol}|IOB:{iob}|COB:{cob}|TS:{timestamp}"
-    // Deliberately terse: every extra token costs a paid SMS segment.
-    const val DEFAULT_SMS_TEMPLATE = "{value} {unit} {trend_arrow} {time}"
 
     @Volatile
     private var cachedConfig: Config? = null
@@ -122,8 +120,7 @@ object OutboundApiSettings {
         val lastMessageIdByRecipient: Map<String, Long> = emptyMap(),
         val lastSentAtMsByRecipient: Map<String, Long> = emptyMap(),
         val lastSentMgdlByRecipient: Map<String, Int> = emptyMap(),
-        val lastStaleAtMsByRecipient: Map<String, Long> = emptyMap(),
-        val smsPolicy: SmsPolicy = SmsPolicy()
+        val lastStaleAtMsByRecipient: Map<String, Long> = emptyMap()
     ) {
         fun isSms(): Boolean = normalizedPreset() == PRESET_SMS
 
@@ -160,7 +157,6 @@ object OutboundApiSettings {
         }
 
         fun recipients(): List<String> {
-            if (isSms()) return smsPolicy.numbers()
             return chatId
                 .split(',', ';', '\n')
                 .map { it.trim() }
@@ -169,8 +165,7 @@ object OutboundApiSettings {
 
         fun isReady(globalEnabled: Boolean = true): Boolean {
             if (!globalEnabled || !enabled) return false
-            // SMS has no endpoint to configure — a contact is the whole requirement.
-            if (isSms()) return smsPolicy.hasUsableContacts()
+            if (isSms()) return false
             if (resolvedUrl().isBlank()) return false
             return when (normalizedPreset()) {
                 PRESET_TELEGRAM_BOT -> token.isNotBlank() && recipients().isNotEmpty() &&
@@ -264,9 +259,6 @@ object OutboundApiSettings {
             .putBoolean(KEY_ENABLED, true)
             .putString(KEY_DESTINATIONS_JSON, encodeDestinations(normalized.destinations).toString())
             .apply()
-        // Adding, editing or disabling an SMS destination has to take effect without
-        // waiting for the next reading — the watchdog is what makes it do anything.
-        runCatching { tk.glucodata.sms.SmsWatchdog.ensureRunning(context) }
     }
 
     @JvmStatic
@@ -306,8 +298,7 @@ object OutboundApiSettings {
             lastMessageIdByRecipient = emptyMap(),
             lastSentAtMsByRecipient = emptyMap(),
             lastSentMgdlByRecipient = emptyMap(),
-            lastStaleAtMsByRecipient = emptyMap(),
-            smsPolicy = SmsPolicy().sanitized()
+            lastStaleAtMsByRecipient = emptyMap()
         )
     }
 
@@ -317,7 +308,6 @@ object OutboundApiSettings {
             PRESET_TELEGRAM_BOT -> "https://api.telegram.org/bot{token}/sendMessage"
             PRESET_GLUCO_WATCH_VK,
             PRESET_VK_MESSAGES -> DEFAULT_VK_URL
-            PRESET_SMS -> ""
             else -> DEFAULT_CUSTOM_URL
         }
 
@@ -325,7 +315,6 @@ object OutboundApiSettings {
     fun defaultTemplate(preset: String): String =
         when (normalizePreset(preset)) {
             PRESET_GLUCO_WATCH_VK -> DEFAULT_GLUCO_WATCH_TEMPLATE
-            PRESET_SMS -> DEFAULT_SMS_TEMPLATE
             PRESET_TELEGRAM_BOT,
             PRESET_VK_MESSAGES -> DEFAULT_CHAT_TEMPLATE
             else -> DEFAULT_CUSTOM_TEMPLATE
@@ -582,7 +571,6 @@ object OutboundApiSettings {
                             "lastStaleAtMsByRecipient",
                             encodeLongMap(destination.lastStaleAtMsByRecipient)
                         )
-                        .put("smsPolicy", SmsPolicy.encode(destination.smsPolicy))
                 )
             }
         }
@@ -595,7 +583,7 @@ object OutboundApiSettings {
             val preset = normalizePreset(item.optString("preset", PRESET_CUSTOM_JSON))
             destinations += Destination(
                 id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
-                enabled = item.optBoolean("enabled", false),
+                enabled = preset != PRESET_SMS && item.optBoolean("enabled", false),
                 name = item.optString("name", defaultName(preset)),
                 preset = preset,
                 url = item.optString("url", defaultUrl(preset)),
@@ -652,8 +640,7 @@ object OutboundApiSettings {
                 lastMessageIdByRecipient = decodeLongMap(item.optJSONObject("lastMessageIdByRecipient")),
                 lastSentAtMsByRecipient = decodeLongMap(item.optJSONObject("lastSentAtMsByRecipient")),
                 lastSentMgdlByRecipient = decodeIntMap(item.optJSONObject("lastSentMgdlByRecipient")),
-                lastStaleAtMsByRecipient = decodeLongMap(item.optJSONObject("lastStaleAtMsByRecipient")),
-                smsPolicy = SmsPolicy.decode(item.optJSONObject("smsPolicy"))
+                lastStaleAtMsByRecipient = decodeLongMap(item.optJSONObject("lastStaleAtMsByRecipient"))
             )
         }
         return destinations.distinctBy { it.id.lowercase(Locale.US) }

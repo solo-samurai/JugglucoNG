@@ -85,7 +85,6 @@ import tk.glucodata.OutboundApiInsulinTokens
 import tk.glucodata.OutboundApiSettings
 import tk.glucodata.R
 import tk.glucodata.data.journal.JournalRepository
-import tk.glucodata.sms.SmsWatchdog
 import tk.glucodata.ui.components.AppScaffold
 import tk.glucodata.ui.components.AppTopBar
 import tk.glucodata.ui.components.scrollsUnderTopBar
@@ -141,20 +140,10 @@ fun OutboundApiSettingsScreen(navController: NavController) {
     }
 
     fun sendTest(destination: OutboundApiSettings.Destination) {
-        val message = if (destination.isSms()) {
-            when (SmsWatchdog.sendTest(context, destination.id)) {
-                SmsWatchdog.TEST_SENT -> R.string.sms_test_sent
-                SmsWatchdog.TEST_NO_PERMISSION -> R.string.sms_test_no_permission
-                SmsWatchdog.TEST_NO_TELEPHONY -> R.string.sms_test_no_telephony
-                SmsWatchdog.TEST_BUDGET_EXHAUSTED -> R.string.sms_test_budget
-                else -> R.string.sms_test_no_contacts
-            }
-        } else {
-            when (OutboundApi.enqueueCurrentTest(context, destination.id)) {
-                OutboundApi.TEST_QUEUED -> R.string.outbound_api_test_queued
-                OutboundApi.TEST_NO_CURRENT_READING -> R.string.outbound_api_no_current_reading
-                else -> R.string.outbound_api_not_configured
-            }
+        val message = when (OutboundApi.enqueueCurrentTest(context, destination.id)) {
+            OutboundApi.TEST_QUEUED -> R.string.outbound_api_test_queued
+            OutboundApi.TEST_NO_CURRENT_READING -> R.string.outbound_api_no_current_reading
+            else -> R.string.outbound_api_not_configured
         }
         Toast.makeText(context, context.getString(message), Toast.LENGTH_SHORT).show()
         config = OutboundApiSettings.load(context)
@@ -318,9 +307,20 @@ private fun DestinationCard(
         title = destination.resolvedName(), subtitle = stringResource(presetTitle(destination.normalizedPreset())),
         expanded = expanded, onToggleExpanded = onToggleExpanded, onDelete = onDelete,
         leadingContent = { DestinationIcon(destination.normalizedPreset(), destination.enabled) },
-        containerColor = container, expandedAlpha = if (destination.enabled) 1f else 0.68f,
-        headerControls = { StyledSwitch(checked = destination.enabled, onCheckedChange = onEnabledChange) },
+        containerColor = container, expandedAlpha = if (destination.enabled || destination.isSms()) 1f else 0.68f,
+        headerControls = {
+            if (!destination.isSms()) StyledSwitch(checked = destination.enabled, onCheckedChange = onEnabledChange)
+        },
     ) {
+        if (destination.isSms()) {
+            // Saved by a version that could still send texts; it can only be deleted.
+            Text(
+                text = stringResource(R.string.outbound_api_sms_removed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
+            return@ExpandableEditorCard
+        }
         DestinationEditor(
             destination = destination,
             showSecret = showSecret,
@@ -329,59 +329,16 @@ private fun DestinationCard(
             onChangePreset = onChangePreset
         )
         DestinationStatus(destination = destination)
-        var confirmTestSms by remember(destination.id) { mutableStateOf(false) }
-        if (confirmTestSms) {
-            val recipientCount = destination.smsPolicy.numbers().size
-            AlertDialog(
-                onDismissRequest = { confirmTestSms = false },
-                icon = { Icon(Symbols.SmsFilled, contentDescription = null) },
-                title = { Text(stringResource(R.string.sms_test_confirm_title)) },
-                text = {
-                    Text(
-                        stringResource(
-                            R.string.sms_test_confirm_message,
-                            recipientCount
-                        )
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        confirmTestSms = false
-                        onSendTest()
-                    },
-            shapes = ButtonDefaults.shapes(),
-                    contentPadding = ButtonDefaults.TextButtonContentPadding) {
-                        Text(stringResource(R.string.sms_send_test))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmTestSms = false }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.TextButtonContentPadding) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                }
-            )
-        }
         Button(
-            // A test SMS is charged and lands on somebody else's phone, so it
-            // always goes through a confirmation step.
-            onClick = { if (destination.isSms()) confirmTestSms = true else onSendTest() },
+            onClick = onSendTest,
             enabled = destination.isReady(),
             modifier = Modifier.fillMaxWidth(),
             shapes = ButtonDefaults.shapes(),
             contentPadding = ButtonDefaults.ContentPadding
         ) {
-            Icon(
-                if (destination.isSms()) Symbols.SmsFilled else Symbols.SendFilled,
-                contentDescription = null
-            )
+            Icon(Symbols.SendFilled, contentDescription = null)
             Text(
-                text = stringResource(
-                    if (destination.isSms()) {
-                        R.string.sms_send_test
-                    } else {
-                        R.string.outbound_api_send_test
-                    }
-                ),
+                text = stringResource(R.string.outbound_api_send_test),
                 modifier = Modifier.padding(start = 8.dp)
             )
         }
@@ -426,7 +383,6 @@ private fun DestinationEditor(
     val isVk = preset == OutboundApiSettings.PRESET_GLUCO_WATCH_VK ||
         preset == OutboundApiSettings.PRESET_VK_MESSAGES
     val isTelegram = preset == OutboundApiSettings.PRESET_TELEGRAM_BOT
-    val isSms = preset == OutboundApiSettings.PRESET_SMS
     var showPresetSheet by rememberSaveable(destination.id) { mutableStateOf(false) }
 
     if (showPresetSheet) {
@@ -458,14 +414,6 @@ private fun DestinationEditor(
         preset = preset,
         onChangePreset = { showPresetSheet = true }
     )
-
-    if (isSms) {
-        // SMS has no endpoint, headers or trigger thresholds of its own; everything
-        // it needs lives in its policy editor.
-        SmsDestinationEditor(destination = destination, onChange = onChange)
-        TemplateEditor(destination = destination, onChange = onChange)
-        return
-    }
 
     if (isTelegram || isVk) {
         OutlinedTextField(
@@ -1275,12 +1223,6 @@ private fun destinationPresetSpecs(): List<PresetSpec> =
             descriptionRes = R.string.outbound_api_preset_vk_desc,
             icon = Symbols.SendFilled
         ),
-        PresetSpec(
-            id = OutboundApiSettings.PRESET_SMS,
-            titleRes = R.string.outbound_api_preset_sms,
-            descriptionRes = R.string.outbound_api_preset_sms_desc,
-            icon = Symbols.SmsFilled
-        )
     )
 
 private fun presetTitle(preset: String): Int =

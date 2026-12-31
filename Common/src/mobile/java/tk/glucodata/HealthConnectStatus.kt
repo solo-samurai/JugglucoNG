@@ -223,8 +223,13 @@ object HealthConnectStatus {
     internal val READ_WEIGHT: String by lazy { HealthPermission.getReadPermission(WeightRecord::class) }
     internal val READ_BLOOD_PRESSURE: String by lazy { HealthPermission.getReadPermission(BloodPressureRecord::class) }
 
+    /**
+     * Off in Feejig: the manifest declares no health permissions, so nothing may ask for them,
+     * and every Health Connect screen and import hides or stops on this. The code itself stays,
+     * unused, so that upstream releases still merge.
+     */
     val isSupported: Boolean
-        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        get() = false
 
     suspend fun readPermissionState(context: Context): HealthConnectPermissionState {
         if (!isSupported) return HealthConnectPermissionState(HealthConnectSdkState.UNSUPPORTED)

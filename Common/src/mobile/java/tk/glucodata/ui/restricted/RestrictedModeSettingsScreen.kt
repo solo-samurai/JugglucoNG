@@ -179,7 +179,7 @@ fun RestrictedModeSettingsScreen(navController: NavController) {
                         position = CardPosition.TOP,
                     ) {
                         SensorFamilyChoice(
-                            selected = config.allowedSensorTypes,
+                            selected = config.allowedSensorTypes intersect RestrictedMode.OFFERED_SENSOR_FAMILIES,
                             onToggle = { name ->
                                 RestrictedMode.update(context) {
                                     val types = it.allowedSensorTypes
@@ -349,7 +349,7 @@ private fun SensorFamilyChoice(selected: Set<String>, onToggle: (String) -> Unit
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            sensorTypeOptions.forEach { option ->
+            sensorTypeOptions.filter { it.type in offeredSensorTypes }.forEach { option ->
                 val name = option.type.name
                 val isSelected = name in selected
                 FilterChip(

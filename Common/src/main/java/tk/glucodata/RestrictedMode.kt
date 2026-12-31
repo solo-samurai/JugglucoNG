@@ -127,15 +127,21 @@ object RestrictedMode {
     /** The family name the phone's sensor picker uses for Libre (`SensorType.LIBRE`). */
     const val LIBRE_FAMILY = "LIBRE"
 
+    /**
+     * The only sensor families Feejig offers, in full mode too. A sensor of another family that
+     * is already on the phone keeps working; it just cannot be added.
+     */
+    val OFFERED_SENSOR_FAMILIES: Set<String> = setOf("SIBIONICS", "ICANHEALTH")
+
     /** Whether a sensor of this family (a `SensorType` name) may be added right now. */
     @JvmStatic
-    fun canAddSensorFamily(family: String): Boolean = current().let {
+    fun canAddSensorFamily(family: String): Boolean = family in OFFERED_SENSOR_FAMILIES && current().let {
         !it.locked || (it.config.allowSensorChange && family in it.config.allowedSensorTypes)
     }
 
     /**
      * Whether an NFC tap on a Libre must be refused because it would add a sensor. Libre 3
-     * NFC only activates or pairs, so it needs Libre allowed; a Libre 1/2 tap is refused
+     * NFC only activates or pairs, so it needs Libre offered and allowed; a Libre 1/2 tap is refused
      * only for a sensor this phone has not stored yet, so reading a known one keeps working.
      * "Stored" is any sensor in native storage (getSensorIndex, by full or short name), not
      * only the streaming ones activeSensors() lists: a Libre without Bluetooth streaming is

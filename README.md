@@ -2,8 +2,8 @@
 
 Feejig is a continuous glucose monitoring (CGM) companion app for Android and Wear OS. It reads glucose values from
 supported CGM sensors over Bluetooth and shows them on the phone and the watch, with alarms, history and statistics.
-It is made for families: new installs start in a locked child mode where only the sensors the family uses can be
-added, and changes need a PIN or the parent's fingerprint or face.
+It is made for families: new installs start in Restricted mode, where only the sensors the family uses can be
+added, and changes need a PIN, fingerprint or face unlock.
 
 [Website](https://feejig.com) · [Install guide](https://feejig.com/install) · [Support](mailto:support@feejig.com)
 
@@ -20,7 +20,7 @@ added, and changes need a PIN or the parent's fingerprint or face.
 
 - **Sensors.** Sibionics (GS1, Sibionics 2, GS3) and Sinocare iCan (i3, i6). Each sensor is used for at most about
   15 days and is never restarted or reset to run longer; when it ends it has to be replaced.
-- **Child mode.** On by default on new installs: PIN (default `1234`, change it on first use) and fingerprint or
+- **Restricted mode.** On by default on new installs: PIN (default `1234`, change it on first use) and fingerprint or
   face unlock; only Sibionics and Sinocare sensors can be added.
 - **Glucose display.** Dashboard with trend arrow and change, history charts, time in range and other statistics,
   notification and home-screen widgets, Wear OS app and watch face. mg/dL by default, mmol/L available.
@@ -36,6 +36,8 @@ Connect or copying to another phone). Feejig has no advertising and no tracking.
 
 - **activate the app:** the activation code and the Android device ID are sent to `marfash.com` once;
 - **check for updates:** it downloads the release list from `feejig.com`; nothing about you is sent.
+
+The full [privacy policy](https://feejig.com/privacy) is on the website.
 
 Feejig needs Bluetooth (Nearby devices) to talk to the sensor, notifications for alarms and readings, and the
 camera to scan the sensor's code.

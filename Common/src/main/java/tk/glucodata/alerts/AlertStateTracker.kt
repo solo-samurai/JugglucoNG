@@ -1,7 +1,6 @@
 package tk.glucodata.alerts
 
 import tk.glucodata.Log
-import tk.glucodata.sms.SmsWatchdog
 
 /**
  * Tracks episode state for active alerts.
@@ -95,7 +94,6 @@ object AlertStateTracker {
         lastFiringAcknowledged[type] = false
         lastTriggerTime[type] = System.currentTimeMillis()
         cooldownUntilTime[type] = lastTriggerTime.getValue(type) + effectiveRearmCooldownMs(config)
-        SmsWatchdog.onAlertFired(type.id)
         return true
     }
 
@@ -118,7 +116,6 @@ object AlertStateTracker {
         dismissedAlerts.add(type)
         cooldownUntilTime[type] = maxOf(cooldownUntilTime[type] ?: 0L, cooldownUntilMs)
         lastFiringAcknowledged.replace(type, true)
-        SmsWatchdog.onAlertAcknowledged(type.id)
         // Acknowledged: a quiet window's silenced episode must not break through now.
         QuietWindow.clearSilencedEpisode(type.id)
         Log.i(LOG_ID, "Dismissed ${type.name} for current episode")
@@ -191,7 +188,6 @@ object AlertStateTracker {
         lastTriggerTime.remove(type)
         dismissedAlerts.remove(type)
         manualTests.clearPending(type)
-        SmsWatchdog.onAlertResolved(type.id)
     }
 }
 

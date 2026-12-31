@@ -1505,7 +1505,8 @@ static private void exchanges(MainActivity context, View parent) {
         xdripFollower.setOnCheckedChangeListener((buttonView, isChecked) ->
                 XdripFollowerSend.setEnabled(context, isChecked));
         final CheckBox libreview = new CheckBox(context);
-        final var healthconnect = (isWearable || Build.VERSION.SDK_INT < 28) ? null : getcheckbox(context, "Health Connect", Natives.gethealthConnect());
+        final boolean hasHealthConnect = !isWearable && Build.VERSION.SDK_INT >= 28 && HealthConnectAccess.get() != null;
+        final var healthconnect = !hasHealthConnect ? null : getcheckbox(context, "Health Connect", Natives.gethealthConnect());
         final boolean wasxdrip = Natives.getuselibreview();
         final boolean usedlibrebroad = Natives.getlibrelinkused();
         libreview.setText(R.string.libreviewname);
@@ -1513,7 +1514,7 @@ static private void exchanges(MainActivity context, View parent) {
         librelinkbroadcast.setText(R.string.patchedlibrebroadcast);
 
         librelinkbroadcast.setChecked(usedlibrebroad);
-        if (Build.VERSION.SDK_INT >= 28) {
+        if (hasHealthConnect) {
             healthconnect.setOnCheckedChangeListener((buttonView, isChecked) -> {
                         Natives.sethealthConnect(isChecked);
                         if (isChecked) {
@@ -1570,7 +1571,7 @@ static private void exchanges(MainActivity context, View parent) {
         lay = new Layout(context, (l, w, h) -> {
             int[] ret = {w, h};
             return ret;
-        }, new View[]{librelinkbroadcast, xdripbroadcast}, new View[]{xdripFollower, jugglucobroadcast}, new View[]{webserver, uploader, libreview}, (Build.VERSION.SDK_INT >= 28) ? new View[]{healthconnect,exportview,mirrorview} :new View[]{exportview,mirrorview},
+        }, new View[]{librelinkbroadcast, xdripbroadcast}, new View[]{xdripFollower, jugglucobroadcast}, new View[]{webserver, uploader, libreview}, hasHealthConnect ? new View[]{healthconnect,exportview,mirrorview} :new View[]{exportview,mirrorview},
                 new View[]{help,meters, ok});
 
     final   int pad=(int)(tk.glucodata.GlucoseCurve.metrics.density*10.0);

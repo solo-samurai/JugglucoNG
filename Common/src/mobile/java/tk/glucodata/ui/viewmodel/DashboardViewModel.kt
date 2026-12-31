@@ -1140,7 +1140,7 @@ class DashboardViewModel(
             journalHealthConnectBloodPressureEnabled = tk.glucodata.HealthConnectActivitySync.isBloodPressureEnabled(context),
             journalHealthConnectRestingHeartRateEnabled = tk.glucodata.HealthConnectActivitySync.isRestingHeartRateEnabled(context),
             heartRateChartView = tk.glucodata.ui.HeartRateChartView.fromStorage(
-                prefs.getString(HEART_RATE_CHART_VIEW_KEY, null)
+                prefs.getString(HEART_RATE_CHART_VIEW_KEY, null).takeIf { tk.glucodata.HealthConnectStatus.isSupported }
             ),
             aapsJournalImportEnabled = AapsJournalImport.isEnabled(context),
             predictiveSimulationEnabled =

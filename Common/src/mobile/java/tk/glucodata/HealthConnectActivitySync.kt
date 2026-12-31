@@ -48,18 +48,21 @@ internal object HealthConnectActivitySync {
 
     private fun preferences(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun isEnabled(context: Context) = preferences(context).getBoolean(ENABLED, false)
+    /** A choice saved while Health Connect was still in the app counts as off. */
+    private fun isOn(context: Context, key: String) =
+        HealthConnectStatus.isSupported && preferences(context).getBoolean(key, false)
 
-    fun isWeightEnabled(context: Context) = preferences(context).getBoolean(WEIGHT_ENABLED, false)
+    fun isEnabled(context: Context) = isOn(context, ENABLED)
 
-    fun isBloodPressureEnabled(context: Context) = preferences(context).getBoolean(BLOOD_PRESSURE_ENABLED, false)
+    fun isWeightEnabled(context: Context) = isOn(context, WEIGHT_ENABLED)
+
+    fun isBloodPressureEnabled(context: Context) = isOn(context, BLOOD_PRESSURE_ENABLED)
 
     fun setBloodPressureEnabled(context: Context, enabled: Boolean) {
         preferences(context).edit().putBoolean(BLOOD_PRESSURE_ENABLED, enabled).apply()
     }
 
-    fun isRestingHeartRateEnabled(context: Context) =
-        preferences(context).getBoolean(RESTING_HEART_RATE_ENABLED, false)
+    fun isRestingHeartRateEnabled(context: Context) = isOn(context, RESTING_HEART_RATE_ENABLED)
 
     fun setRestingHeartRateEnabled(context: Context, enabled: Boolean) {
         preferences(context).edit().putBoolean(RESTING_HEART_RATE_ENABLED, enabled).apply()
@@ -69,6 +72,12 @@ internal object HealthConnectActivitySync {
 
     @JvmStatic
     fun initialize(context: Context) {
+        if (!HealthConnectStatus.isSupported) {
+            // An earlier version may have left its periodic import scheduled.
+            val saved = preferences(context)
+            if (saved.getBoolean(ENABLED, false) || saved.getBoolean(WEIGHT_ENABLED, false)) schedule(context, false)
+            return
+        }
         if (Build.VERSION.SDK_INT < 28 || !isAnyEnabled(context)) return
         scope.launch {
             try {

@@ -66,8 +66,7 @@ public class Specific {
 		BluetoothMeterAccess.register(tk.glucodata.MobileBluetoothMeters.INSTANCE);
 		NovoPenAccess.register(tk.glucodata.MobileNovoPenScan.INSTANCE);
 		LibreNumbersAccess.register(tk.glucodata.settings.MobileLibreNumbersLayout.INSTANCE);
-		HealthConnectAccess.register(tk.glucodata.MobileHealthConnect.INSTANCE);
-		HealthPermissionsAccess.register(tk.glucodata.MobileHealthPermissions.INSTANCE);
+		// Feejig has no Health Connect: its bridges stay unregistered, see HealthConnectStatus.isSupported.
 		// start() calls this again as a safety net, so anything built here must be built
 		// once: a second AllData would split the ConnectIQ state between two hubs.
 		if (!FloatingConfigScreenAccess.isRegistered())

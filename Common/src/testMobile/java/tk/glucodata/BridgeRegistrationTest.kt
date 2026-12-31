@@ -39,8 +39,9 @@ class BridgeRegistrationTest {
         assertTrue("BluetoothMeterAccess", BluetoothMeterAccess.isRegistered())
         assertTrue("NovoPenAccess", NovoPenAccess.isRegistered())
         assertTrue("LibreNumbersAccess", LibreNumbersAccess.isRegistered())
-        assertTrue("HealthConnectAccess", HealthConnectAccess.isRegistered())
-        assertTrue("HealthPermissionsAccess", HealthPermissionsAccess.isRegistered())
+        // Feejig has no Health Connect.
+        assertFalse("HealthConnectAccess", HealthConnectAccess.isRegistered())
+        assertFalse("HealthPermissionsAccess", HealthPermissionsAccess.isRegistered())
         assertTrue("NumberDataAccess", NumberDataAccess.isRegistered())
         // The complication colour screen is watch-only: the phone copy was a shell.
         assertFalse("ComplicationConfigAccess", ComplicationConfigAccess.isRegistered())

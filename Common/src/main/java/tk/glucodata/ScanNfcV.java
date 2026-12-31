@@ -201,14 +201,14 @@ public class ScanNfcV {
                 }
                 {
                     byte[] info = AlgNfcV.nfcinfotimes(tag, (isLibre3 || doLog) ? 1 : 10);
-                    // Restricted mode: a tap may still read a sensor this phone already has,
-                    // but activating or adding one needs Libre on the adult's list.
+                    // A tap may still read a sensor this phone already has,
+                    // but Feejig does not offer Libre, so a tap never activates or adds one.
                     final boolean restrictedRefusal = RestrictedMode.refusesNfcSensor(isLibre3,
                             (info != null && info.length == 6) ? Natives.getserial(uid, info) : null);
                     if (restrictedRefusal) {
                         ret = 17;
                         vibrator.cancel();
-                        Applic.argToaster(main, main.getString(R.string.restricted_sensors_locked),
+                        Applic.argToaster(main, main.getString(R.string.sensor_not_offered),
                                 android.widget.Toast.LENGTH_LONG);
                     } else if (info == null || info.length != 6) {
                         if (isLibre3) {

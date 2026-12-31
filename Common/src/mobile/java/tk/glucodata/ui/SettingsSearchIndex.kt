@@ -761,7 +761,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.usessl, WEB_SERVER, Symbols.LockFilled, T, route("settings/webserver"),
             terms = listOf("HTTPS", "TLS", "certificate"), anchor = row(R.string.usessl)),
         SettingsSearchEntry(R.string.outbound_api_title, SHARING, Symbols.WebhookFilled, T, route("settings/outbound-api"),
-            keywords = listOf(R.string.outbound_api_desc), terms = listOf("Telegram", "Slack", "webhook", "SMS")),
+            keywords = listOf(R.string.outbound_api_desc), terms = listOf("Telegram", "Slack", "webhook")),
 
         // Devices
         SettingsSearchEntry(R.string.watches, DEVICES, Symbols.WatchFilled, P, route("settings/watch"),

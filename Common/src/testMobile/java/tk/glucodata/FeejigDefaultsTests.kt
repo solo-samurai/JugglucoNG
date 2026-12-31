@@ -1,6 +1,7 @@
 package tk.glucodata
 
 import android.app.Application
+import android.content.pm.PackageManager
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +41,34 @@ class FeejigDefaultsTests {
         assertTrue(RestrictedMode.canAddSensorFamily("ICANHEALTH"))
         assertFalse(RestrictedMode.canAddSensorFamily("LIBRE"))
         assertEquals(RestrictedMode.PinCheck.Accepted, RestrictedMode.checkPin(context, "1234"))
+    }
+
+    @Test fun fullModeOffersOnlyTheTwoFeejigSensorFamilies() {
+        RestrictedMode.update(context) { it.copy(enabled = false) }
+        assertFalse(RestrictedMode.current().locked)
+        val addable = tk.glucodata.ui.components.SensorType.entries.filter { RestrictedMode.canAddSensorFamily(it.name) }
+        assertEquals(setOf("SIBIONICS", "ICANHEALTH"), addable.map { it.name }.toSet())
+        assertTrue(RestrictedMode.refusesNfcSensor(isLibre3 = true, serial = null))
+    }
+
+    @Test fun healthConnectIsGoneEvenWhereItWasSwitchedOn() {
+        val saved = context.getSharedPreferences("tk.glucodata_preferences", 0)
+        saved.edit()
+            .putBoolean("dashboard_journal_health_connect_activity_enabled", true)
+            .putBoolean("dashboard_journal_health_connect_blood_pressure_enabled", true)
+            .putBoolean("dashboard_journal_health_connect_resting_heart_rate_enabled", true)
+            .commit()
+        try {
+            assertFalse(HealthConnectStatus.isSupported)
+            assertFalse(HealthConnectActivitySync.isAnyEnabled(context))
+            assertFalse(HealthConnectActivitySync.isBloodPressureEnabled(context))
+            assertFalse(HealthConnectActivitySync.isRestingHeartRateEnabled(context))
+        } finally {
+            saved.edit().clear().commit()
+        }
+        val requested = context.packageManager
+            .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        assertEquals(emptyList<String>(), requested.filter { ".health." in it })
     }
 
     @Test fun anExistingConfigurationIsNeverOverwritten() {

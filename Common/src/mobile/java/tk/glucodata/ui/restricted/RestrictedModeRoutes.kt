@@ -63,16 +63,20 @@ internal val LocalRequestFullMode = staticCompositionLocalOf<(onUnlocked: () -> 
 }
 
 
+/** The families Feejig offers, as the picker's types. */
+internal val offeredSensorTypes: Set<tk.glucodata.ui.components.SensorType> =
+    tk.glucodata.ui.components.SensorType.entries
+        .filter { it.name in tk.glucodata.RestrictedMode.OFFERED_SENSOR_FAMILIES }
+        .toSet()
+
 /**
- * The sensor families that can be added right now: null for all of them (not restricted),
- * otherwise the adult's list, or none when sensor changes are not allowed.
+ * The sensor families that can be added right now: every offered one when not restricted,
+ * otherwise those on the adult's list, or none when sensor changes are not allowed.
  */
 internal fun tk.glucodata.RestrictedModeState.addableSensorTypes(): Set<tk.glucodata.ui.components.SensorType>? = when {
-    !locked -> null
+    !locked -> offeredSensorTypes
     !config.allowSensorChange -> emptySet()
-    else -> config.allowedSensorTypes.mapNotNull { name ->
-        tk.glucodata.ui.components.SensorType.entries.firstOrNull { it.name == name }
-    }.toSet()
+    else -> offeredSensorTypes.filter { it.name in config.allowedSensorTypes }.toSet()
 }
 
 /**

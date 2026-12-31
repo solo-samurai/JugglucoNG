@@ -90,18 +90,22 @@ class RestrictedModeRoutesTests {
     }
 
     @Test fun addableSensorTypesFollowTheAdultsList() {
-        assertEquals(null, RestrictedModeState(RestrictedModeConfig(enabled = false)).addableSensorTypes())
+        // Full mode offers Feejig's two families and no other.
         assertEquals(
-            emptySet<SensorType>(),
-            RestrictedModeState(RestrictedModeConfig(enabled = true, allowedSensorTypes = setOf("LIBRE"))).addableSensorTypes(),
+            setOf(SensorType.SIBIONICS, SensorType.ICANHEALTH),
+            RestrictedModeState(RestrictedModeConfig(enabled = false)).addableSensorTypes(),
         )
         assertEquals(
-            setOf(SensorType.LIBRE, SensorType.AIDEX),
+            emptySet<SensorType>(),
+            RestrictedModeState(RestrictedModeConfig(enabled = true, allowedSensorTypes = setOf("SIBIONICS"))).addableSensorTypes(),
+        )
+        assertEquals(
+            setOf(SensorType.SIBIONICS),
             RestrictedModeState(
                 RestrictedModeConfig(
                     enabled = true,
                     allowSensorChange = true,
-                    allowedSensorTypes = setOf("LIBRE", "AIDEX", "NOT_A_FAMILY"),
+                    allowedSensorTypes = setOf("SIBIONICS", "LIBRE", "NOT_A_FAMILY"),
                 )
             ).addableSensorTypes(),
         )

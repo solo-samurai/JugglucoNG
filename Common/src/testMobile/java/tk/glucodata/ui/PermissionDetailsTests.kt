@@ -35,18 +35,18 @@ class PermissionDetailsTests {
         assertEquals(ThemeMode.LIGHT, MobileThemePreferences.read(app))
     }
 
-    @Test fun resolvesHealthRationaleAndProtectedSettingsEntryToDedicatedScreen() {
+    @Test fun resolvesOnlyTheProtectedSettingsEntryToDedicatedScreen() {
         val app = RuntimeEnvironment.getApplication()
         val manager = app.packageManager
         val legacy = Intent("androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE").setPackage(app.packageName)
         val usage = Intent(Intent.ACTION_VIEW_PERMISSION_USAGE).setPackage(app.packageName)
 
-        val rationale = manager.resolveActivity(legacy, PackageManager.MATCH_DEFAULT_ONLY)!!.activityInfo
-        assertEquals(PermissionDetailsActivity::class.java.name, rationale.name)
-        for (intent in listOf(usage, Intent(usage).addCategory("android.intent.category.HEALTH_PERMISSIONS"))) {
-            val alias = manager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)!!.activityInfo
-            assertEquals(PermissionDetailsActivity::class.java.name, alias.targetActivity)
-            assertEquals("android.permission.START_VIEW_PERMISSION_USAGE", alias.permission)
+        val alias = manager.resolveActivity(usage, PackageManager.MATCH_DEFAULT_ONLY)!!.activityInfo
+        assertEquals(PermissionDetailsActivity::class.java.name, alias.targetActivity)
+        assertEquals("android.permission.START_VIEW_PERMISSION_USAGE", alias.permission)
+        // Feejig has no Health Connect, so it answers none of its entries.
+        for (intent in listOf(legacy, Intent(usage).addCategory("android.intent.category.HEALTH_PERMISSIONS"))) {
+            assertNull(manager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY))
         }
     }
 

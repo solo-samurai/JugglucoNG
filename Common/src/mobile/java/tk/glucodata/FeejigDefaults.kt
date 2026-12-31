@@ -6,7 +6,6 @@ import android.os.Build
 import tk.glucodata.alerts.AlertDefaults
 import tk.glucodata.alerts.AlertRepository
 import tk.glucodata.alerts.AlertType
-import tk.glucodata.ui.components.SensorType
 
 /**
  * Feejig's out-of-the-box setup: a new install starts in child (restricted) mode with the
@@ -19,7 +18,7 @@ import tk.glucodata.ui.components.SensorType
 object FeejigDefaults {
     const val DEFAULT_PIN = "1234"
 
-    val CHILD_SENSOR_FAMILIES: Set<String> = setOf(SensorType.SIBIONICS.name, SensorType.ICANHEALTH.name)
+    val CHILD_SENSOR_FAMILIES: Set<String> = RestrictedMode.OFFERED_SENSOR_FAMILIES
 
     val CHILD_MODE = RestrictedModeConfig(
         enabled = true,
