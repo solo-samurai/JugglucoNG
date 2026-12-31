@@ -2,17 +2,31 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.components.ExpressiveFieldDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.ListItemDefaults
+import tk.glucodata.ui.components.ExpressiveTextField
+import tk.glucodata.ui.components.GlucoseFieldLabel
+import tk.glucodata.ui.components.PasswordVisibilityButton
 import tk.glucodata.ui.components.ExpandableEditorCard
+import tk.glucodata.ui.components.IconTile
 import tk.glucodata.ui.components.AdaptiveTrailingRow
 import tk.glucodata.ui.components.IconButtonTooltip
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ButtonDefaults
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.RadioButton
+import tk.glucodata.ui.components.AdaptiveFieldRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,21 +42,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,12 +70,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -73,6 +95,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
@@ -84,13 +107,14 @@ import tk.glucodata.OutboundApi
 import tk.glucodata.OutboundApiInsulinTokens
 import tk.glucodata.OutboundApiSettings
 import tk.glucodata.R
+import tk.glucodata.GluciferSetup
+import tk.glucodata.ui.setup.rememberUnifiedQrScanLauncher
 import tk.glucodata.data.journal.JournalRepository
 import tk.glucodata.ui.components.AppScaffold
 import tk.glucodata.ui.components.AppTopBar
 import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.components.CardPosition
 import tk.glucodata.ui.components.CompactSheetDragHandle
-import tk.glucodata.ui.components.SectionLabel
 import tk.glucodata.ui.components.SettingsItem
 import tk.glucodata.ui.components.StableModalBottomSheet
 import tk.glucodata.ui.components.StyledSwitch
@@ -100,13 +124,18 @@ import tk.glucodata.ui.symbols.Symbols
 @Composable
 fun OutboundApiSettingsScreen(navController: NavController) {
     val context = LocalContext.current
+    val listState = rememberLazyListState()
     var config by remember { mutableStateOf(OutboundApiSettings.load(context)) }
     var expandedId by rememberSaveable {
-        mutableStateOf(config.destinations.firstOrNull { it.enabled }?.id ?: config.destinations.firstOrNull()?.id)
+        mutableStateOf(config.destinations.firstOrNull { it.enabled && !it.isReady() }?.id)
     }
     var showSecretForId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<OutboundApiSettings.Destination?>(null) }
+    DisposableEffect(context) {
+        val unsubscribe = OutboundApiSettings.observe(context) { config = it }
+        onDispose { unsubscribe() }
+    }
 
     fun save(next: OutboundApiSettings.Config) {
         val normalized = next.copy(enabled = true)
@@ -127,6 +156,8 @@ fun OutboundApiSettingsScreen(navController: NavController) {
         val destination = OutboundApiSettings.createDestination(preset)
         save(config.copy(destinations = config.destinations + destination))
         expandedId = destination.id
+        // The heading occupies item zero. Keep the newly appended editor reachable.
+        listState.requestScrollToItem(if (config.destinations.size == 1) 0 else config.destinations.size)
         showSecretForId = null
         showAddSheet = false
     }
@@ -134,7 +165,7 @@ fun OutboundApiSettingsScreen(navController: NavController) {
     fun deleteDestination(destination: OutboundApiSettings.Destination) {
         val remaining = config.destinations.filterNot { it.id == destination.id }
         save(config.copy(destinations = remaining))
-        expandedId = remaining.firstOrNull { it.enabled }?.id ?: remaining.firstOrNull()?.id
+        if (expandedId == destination.id) expandedId = null
         pendingDelete = null
         showSecretForId = null
     }
@@ -151,14 +182,12 @@ fun OutboundApiSettingsScreen(navController: NavController) {
 
     LaunchedEffect(config.destinations.size) {
         if (expandedId != null && config.destinations.none { it.id == expandedId }) {
-            expandedId = config.destinations.firstOrNull { it.enabled }?.id ?: config.destinations.firstOrNull()?.id
+            expandedId = null
         }
     }
 
     if (showAddSheet) {
         PresetPickerSheet(
-            title = stringResource(R.string.outbound_api_preset_sheet_title),
-            presets = destinationPresetSpecs(),
             onDismiss = { showAddSheet = false },
             onPreset = ::addDestination
         )
@@ -192,6 +221,17 @@ fun OutboundApiSettingsScreen(navController: NavController) {
 
     AppScaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
+        floatingActionButton = {
+            val empty = config.destinations.isEmpty()
+            val label = stringResource(R.string.outbound_api_add_destination)
+            ExtendedFloatingActionButton(
+                expanded = empty,
+                onClick = { showAddSheet = true },
+                modifier = Modifier.semantics { contentDescription = label },
+                icon = { Icon(Symbols.AddFilled, null) },
+                text = { Text(label) }
+            )
+        },
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.outbound_api_settings_title),
@@ -200,63 +240,44 @@ fun OutboundApiSettingsScreen(navController: NavController) {
         }
     ) { padding ->
         LazyColumn(
-            state = rememberLazyListState().scrollsUnderTopBar(),
+            state = listState.scrollsUnderTopBar(),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .consumeWindowInsets(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item("outbound_destinations") {
-                SectionLabel(stringResource(R.string.outbound_api_destinations), topPadding = 0.dp)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-
-                    if (config.destinations.isEmpty()) {
-                        EmptyDestinationsCard()
-                    } else {
-                        config.destinations.forEach { destination ->
-                            DestinationCard(
-                                destination = destination,
-                                expanded = destination.id == expandedId,
-                                showSecret = showSecretForId == destination.id,
-                                onToggleExpanded = {
-                                    expandedId = if (expandedId == destination.id) null else destination.id
-                                },
-                                onEnabledChange = { checked ->
-                                    updateDestination(destination.id) { it.copy(enabled = checked) }
-                                    if (checked) expandedId = destination.id
-                                },
-                                onDelete = { pendingDelete = destination },
-                                onShowSecretChange = { show -> showSecretForId = if (show) destination.id else null },
-                                onChange = { updated -> updateDestination(destination.id) { updated } },
-                                onChangePreset = { preset ->
-                                    updateDestination(destination.id) { it.withPreset(preset) }
-                                    showSecretForId = null
-                                },
-                                onSendTest = { sendTest(destination) }
-                            )
-                        }
-                    }
-                    FilledTonalButton(
-                        onClick = { showAddSheet = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        shapes = ButtonDefaults.shapes()
-                    ) {
-                        Icon(Symbols.AddFilled, contentDescription = null)
-                        Text(
-                            text = stringResource(R.string.outbound_api_add_destination),
-                            modifier = Modifier.padding(start = 12.dp)
-                        )
-                    }
-                }
+            if (config.destinations.isNotEmpty()) item("outbound_destinations") {
+                SettingsSubsectionTitle(stringResource(R.string.outbound_api_destinations))
+            }
+            items(config.destinations, key = { it.id }) { destination ->
+                DestinationCard(
+                    destination = destination,
+                    expanded = destination.id == expandedId,
+                    showSecret = showSecretForId == destination.id,
+                    onToggleExpanded = {
+                        expandedId = if (expandedId == destination.id) null else destination.id
+                    },
+                    onEnabledChange = { checked ->
+                        updateDestination(destination.id) { it.copy(enabled = checked) }
+                        if (checked) expandedId = destination.id
+                    },
+                    onDelete = { pendingDelete = destination },
+                    onShowSecretChange = { show -> showSecretForId = if (show) destination.id else null },
+                    onChange = { updated -> updateDestination(destination.id) { updated } },
+                    onChangePreset = { preset ->
+                        updateDestination(destination.id) { it.withPreset(preset) }
+                        showSecretForId = null
+                    },
+                    onSendTest = { sendTest(destination) }
+                )
             }
 
             item("api_source_entry") {
-                SectionLabel(stringResource(R.string.api_source_title), topPadding = 12.dp)
                 SettingsItem(
                     title = stringResource(R.string.api_source_settings_title),
+                    modifier = Modifier.padding(top = if (config.destinations.isEmpty()) 0.dp else 16.dp),
                     subtitle = stringResource(R.string.api_source_desc),
                     icon = Symbols.CloudDownloadFilled,
                     iconTint = MaterialTheme.colorScheme.tertiary,
@@ -264,24 +285,23 @@ fun OutboundApiSettingsScreen(navController: NavController) {
                     onClick = { navController.navigate("settings/api-source") }
                 )
             }
+            if (config.destinations.isEmpty()) item("empty_destinations") {
+                Column(
+                    Modifier.fillMaxWidth().fillParentMaxHeight(0.75f).padding(vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    DestinationIllustration()
+                    Text(stringResource(R.string.outbound_api_no_destinations),
+                        Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.outbound_api_empty_hint),
+                        Modifier.widthIn(max = 320.dp).padding(top = 8.dp, start = 12.dp, end = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center)
+                }
+            }
         }
-    }
-}
-
-@Composable
-private fun EmptyDestinationsCard() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = cardShape(CardPosition.SINGLE),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.outbound_api_no_destinations),
-            modifier = Modifier.padding(16.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -298,18 +318,27 @@ private fun DestinationCard(
     onChangePreset: (String) -> Unit,
     onSendTest: () -> Unit
 ) {
-    val container = if (destination.enabled) {
+    val container = if (destination.enabled || expanded) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
+    val spec = presetSpec(destination.normalizedPreset())
+    val presetLabel = stringResource(if (destination.isGlucifer()) R.string.glucifer_title else spec.titleRes)
+    val title = destination.resolvedName().takeUnless { it == OutboundApiSettings.defaultName(spec.id) } ?: presetLabel
     ExpandableEditorCard(
-        title = destination.resolvedName(), subtitle = stringResource(presetTitle(destination.normalizedPreset())),
+        title = title,
+        subtitle = when {
+            destination.enabled && !destination.isReady() -> stringResource(R.string.calibration_model_row_incomplete)
+            else -> presetLabel.takeUnless { it.equals(title, ignoreCase = true) }
+        },
         expanded = expanded, onToggleExpanded = onToggleExpanded, onDelete = onDelete,
-        leadingContent = { DestinationIcon(destination.normalizedPreset(), destination.enabled) },
-        containerColor = container, expandedAlpha = if (destination.enabled || destination.isSms()) 1f else 0.68f,
+        titleMaxLines = 2,
+        leadingContent = { IconTile(spec.icon, MaterialTheme.colorScheme.primary) },
+        containerColor = container,
         headerControls = {
-            if (!destination.isSms()) StyledSwitch(checked = destination.enabled, onCheckedChange = onEnabledChange)
+            if (!destination.isSms()) StyledSwitch(checked = destination.enabled, onCheckedChange = onEnabledChange,
+                modifier = Modifier.semantics { contentDescription = title })
         },
     ) {
         if (destination.isSms()) {
@@ -334,44 +363,50 @@ private fun DestinationCard(
             enabled = destination.isReady(),
             modifier = Modifier.fillMaxWidth(),
             shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.ContentPadding
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding
         ) {
-            Icon(Symbols.SendFilled, contentDescription = null)
-            Text(
-                text = stringResource(R.string.outbound_api_send_test),
-                modifier = Modifier.padding(start = 8.dp)
-            )
+            Icon(Symbols.SendFilled, null)
+            Text(stringResource(R.string.outbound_api_send_test), Modifier.padding(start = 8.dp))
         }
     }
 }
 
 @Composable
-private fun DestinationIcon(preset: String, enabled: Boolean) {
-    val tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        modifier = Modifier.size(42.dp),
-        shape = cardShape(CardPosition.SINGLE, radius = 12.dp),
-        color = tint.copy(alpha = if (enabled) 0.14f else 0.08f)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = when (preset) {
-                    OutboundApiSettings.PRESET_TELEGRAM_BOT,
-                    OutboundApiSettings.PRESET_GLUCO_WATCH_VK,
-                    OutboundApiSettings.PRESET_VK_MESSAGES -> Symbols.SendFilled
-                    OutboundApiSettings.PRESET_SMS -> Symbols.SmsFilled
-                    else -> Symbols.CloudUploadFilled
-                },
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(22.dp)
-            )
+private fun DestinationIllustration() {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.size(184.dp, 140.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val scale = size.width / 184f
+            fun point(x: Int, y: Int) = Offset(x * scale, y * scale)
+            fun line(from: Offset, to: Offset, tint: Color, width: Int) =
+                drawLine(tint, from, to, width * scale, StrokeCap.Round)
+            fun rect(x: Int, y: Int, w: Int, h: Int, radius: Int, tint: Color) =
+                drawRoundRect(tint, point(x, y), Size(w * scale, h * scale), CornerRadius(radius * scale))
+            drawCircle(colors.surfaceContainerHigh, 65 * scale, point(84, 70))
+            for (end in listOf(point(128, 22), point(162, 70), point(128, 118))) {
+                line(point(68, 70), end, colors.outlineVariant, 3)
+            }
+            rect(6, 14, 66, 112, 14, colors.onSurfaceVariant)
+            rect(10, 18, 58, 104, 10, colors.primaryContainer)
+            line(point(32, 25), point(46, 25), colors.onPrimaryContainer, 3)
+            line(point(30, 115), point(48, 115), colors.onPrimaryContainer, 2)
+            val trace = listOf(point(17, 81), point(28, 73), point(38, 76), point(52, 57), point(60, 59))
+            trace.zipWithNext { a, b -> line(a, b, colors.onPrimaryContainer, 3) }
+            drawCircle(colors.onPrimaryContainer, 4 * scale, trace.last())
         }
+        @Composable fun endpoint(x: Int, y: Int, icon: ImageVector, background: Color, tint: Color) {
+            Surface(Modifier.absoluteOffset(x.dp, y.dp).size(44.dp), shape = MaterialTheme.shapes.large, color = background) {
+                Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint) }
+            }
+        }
+        endpoint(106, 0, Symbols.SendFilled, colors.secondaryContainer, colors.onSecondaryContainer)
+        endpoint(140, 48, Symbols.WebhookFilled, colors.primaryContainer, colors.onPrimaryContainer)
+        endpoint(106, 96, Symbols.MessageFilled, colors.tertiaryContainer, colors.onTertiaryContainer)
     }
 }
 
 @Composable
-private fun DestinationEditor(
+internal fun DestinationEditor(
     destination: OutboundApiSettings.Destination,
     showSecret: Boolean,
     onShowSecretChange: (Boolean) -> Unit,
@@ -379,6 +414,7 @@ private fun DestinationEditor(
     onChangePreset: (String) -> Unit
 ) {
     val preset = destination.normalizedPreset()
+    val isGlucifer = destination.isGlucifer()
     val isCustom = preset == OutboundApiSettings.PRESET_CUSTOM_JSON
     val isVk = preset == OutboundApiSettings.PRESET_GLUCO_WATCH_VK ||
         preset == OutboundApiSettings.PRESET_VK_MESSAGES
@@ -387,8 +423,8 @@ private fun DestinationEditor(
 
     if (showPresetSheet) {
         PresetPickerSheet(
-            title = stringResource(R.string.outbound_api_preset_sheet_title),
-            presets = destinationPresetSpecs(),
+            title = stringResource(R.string.outbound_api_provider),
+            selectedPreset = preset,
             onDismiss = { showPresetSheet = false },
             onPreset = {
                 onChangePreset(it)
@@ -397,8 +433,18 @@ private fun DestinationEditor(
         )
     }
 
-    SettingsSubsectionTitle(stringResource(R.string.outbound_api_connection))
-    OutlinedTextField(
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (isGlucifer) GluciferConnectionHeading()
+        else SettingsSubsectionTitle(stringResource(R.string.outbound_api_connection))
+        ApiChoiceRow(
+            label = stringResource(R.string.outbound_api_provider),
+            value = stringResource(presetSpec(preset).titleRes),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            wrapValue = true,
+            onClick = { showPresetSheet = true }
+        )
+    }
+    ExpressiveTextField(
         value = destination.name,
         onValueChange = { onChange(destination.copy(name = it)) },
         modifier = Modifier.fillMaxWidth(),
@@ -410,13 +456,9 @@ private fun DestinationEditor(
         )
     )
 
-    PresetSummaryRow(
-        preset = preset,
-        onChangePreset = { showPresetSheet = true }
-    )
 
     if (isTelegram || isVk) {
-        OutlinedTextField(
+        ExpressiveTextField(
             value = destination.token,
             onValueChange = { onChange(destination.copy(token = it)) },
             modifier = Modifier.fillMaxWidth(),
@@ -431,21 +473,14 @@ private fun DestinationEditor(
             leadingIcon = { Icon(Symbols.KeyFilled, contentDescription = null) },
             visualTransformation = if (showSecret) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
-                IconButtonTooltip(if (showSecret) stringResource(R.string.hide_password) else stringResource(R.string.show_password)) {
-                    IconButton(onClick = { onShowSecretChange(!showSecret) }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(
-                            if (showSecret) Symbols.VisibilityOffFilled else Symbols.VisibilityFilled,
-                            contentDescription = if (showSecret) stringResource(R.string.hide_password) else stringResource(R.string.show_password)
-                        )
-                    }
-                }
+                PasswordVisibilityButton(showSecret) { onShowSecretChange(!showSecret) }
             },
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Text,
+                keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Next
             )
         )
-        OutlinedTextField(
+        ExpressiveTextField(
             value = destination.chatId,
             onValueChange = { onChange(destination.copy(chatId = it)) },
             modifier = Modifier.fillMaxWidth(),
@@ -469,25 +504,41 @@ private fun DestinationEditor(
         )
     }
 
-    OutlinedTextField(
+    if (isGlucifer) GluciferQrSetup(destination, onChange)
+    val invalidWebhook = isGlucifer && destination.url.isNotBlank() && GluciferSetup.parseQr(destination.url) == null
+    ExpressiveTextField(
+        isError = invalidWebhook,
         value = destination.url.ifBlank { OutboundApiSettings.defaultUrl(preset) },
-        onValueChange = { onChange(destination.copy(url = it)) },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        label = { Text(stringResource(R.string.outbound_api_url_label)) },
-        supportingText = {
-            if (isTelegram) {
-                Text(stringResource(R.string.outbound_api_url_template_help))
-            }
+        onValueChange = { url ->
+            // Wrap a long endpoint visually, but never save a line break in it.
+            if ('\r' !in url && '\n' !in url) onChange(destination.copy(url = url))
         },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = isGlucifer && !showSecret,
+        maxLines = if (isGlucifer && !showSecret) 1 else 3,
+        label = { Text(stringResource(R.string.outbound_api_url_label)) },
+        supportingText = if (invalidWebhook) {
+            { Text(stringResource(R.string.nightscout_status_response_invalid_url) + " " + stringResource(R.string.glucifer_webhook_example)) }
+        } else if (isTelegram) {
+            { Text(stringResource(R.string.outbound_api_url_template_help)) }
+        } else null,
         leadingIcon = { Icon(Symbols.LinkFilled, contentDescription = null) },
+        visualTransformation = if (isGlucifer && !showSecret) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = if (isGlucifer) {
+            { PasswordVisibilityButton(showSecret) { onShowSecretChange(!showSecret) } }
+        } else null,
         keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Uri,
-            imeAction = ImeAction.Next
+            keyboardType = if (isGlucifer) KeyboardType.Password else KeyboardType.Uri,
+            imeAction = if (isGlucifer) ImeAction.Done else ImeAction.Next
         )
     )
 
-    OutlinedTextField(
+    if (isGlucifer) {
+        GluciferOptions(destination, onChange)
+        return
+    }
+
+    ExpressiveTextField(
         value = destination.headers,
         onValueChange = { onChange(destination.copy(headers = it)) },
         modifier = Modifier.fillMaxWidth(),
@@ -501,7 +552,7 @@ private fun DestinationEditor(
     )
 
     if (isVk) {
-        OutlinedTextField(
+        ExpressiveTextField(
             value = destination.apiVersion,
             onValueChange = { onChange(destination.copy(apiVersion = it)) },
             modifier = Modifier.fillMaxWidth(),
@@ -526,64 +577,73 @@ private fun DeliverySection(
     destination: OutboundApiSettings.Destination,
     onChange: (OutboundApiSettings.Destination) -> Unit
 ) {
-    SettingsSubsectionTitle(stringResource(R.string.outbound_api_delivery))
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingsSubsectionTitle(stringResource(R.string.outbound_api_delivery))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
+            color = MaterialTheme.colorScheme.surface
         ) {
-            OutlinedTextField(
-                value = destination.minIntervalMinutes.toString(),
-                onValueChange = { raw ->
-                    onChange(destination.copy(minIntervalMinutes = raw.filter { it.isDigit() }.toIntOrNull() ?: 0))
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(R.string.outbound_api_min_interval)) },
-                supportingText = { Text(stringResource(R.string.outbound_api_min_interval_desc)) },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Next
+            Column(
+                modifier = Modifier.padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                TriggerPicker(destination = destination, onChange = onChange)
+                ExpressiveTextField(
+                    value = destination.minIntervalMinutes.toString(),
+                    onValueChange = { raw ->
+                        onChange(destination.copy(minIntervalMinutes = raw.filter { it.isDigit() }.toIntOrNull() ?: 0))
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.outbound_api_min_interval)) },
+                    supportingText = { Text(stringResource(R.string.outbound_api_min_interval_desc)) },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next
+                    )
                 )
-            )
-            TriggerPicker(destination = destination, onChange = onChange)
+            }
         }
     }
 }
 
 @Composable
-private fun PresetSummaryRow(
-    preset: String,
-    onChangePreset: () -> Unit
+internal fun ApiChoiceRow(
+    label: String,
+    value: String,
+    spokenValue: String = value,
+    expanded: Boolean? = null,
+    containerColor: Color = Color.Transparent,
+    wrapValue: Boolean = false,
+    onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(CardPosition.SINGLE, radius = 10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().semantics {
+            if (spokenValue != value) contentDescription = "$label, $spokenValue"
+        },
+        shape = cardShape(CardPosition.SINGLE),
+        color = containerColor
     ) {
         AdaptiveTrailingRow(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            wrapTrailingValue = wrapValue,
             trailingContent = {
-                TextButton(onClick = onChangePreset, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.TextButtonContentPadding) {
-                    Text(stringResource(R.string.outbound_api_change_preset))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(value, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    val angle by animateFloatAsState(if (expanded == true) 180f else 0f,
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), label = "disclosureChevron")
+                    Icon(
+                        Symbols.ExpandMoreFilled, modifier = Modifier.graphicsLayer { rotationZ = angle },
+                        contentDescription = expanded?.let { stringResource(if (it) R.string.show_less else R.string.show_more) },
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         ) {
-            Column {
-                Text(
-                    text = stringResource(R.string.outbound_api_provider),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = stringResource(presetTitle(preset)),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
+            Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -602,31 +662,12 @@ private fun TriggerPicker(
         )
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clickable { showSheet = true }
-            .padding(horizontal = 2.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.outbound_api_trigger),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = triggerSummary(destination),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        TextButton(onClick = { showSheet = true }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.TextButtonContentPadding) {
-            Text(stringResource(R.string.outbound_api_change_trigger))
-        }
-    }
+    ApiChoiceRow(
+        label = stringResource(R.string.outbound_api_trigger),
+        value = triggerSummary(destination),
+        spokenValue = triggerSummary(destination, spoken = true),
+        onClick = { showSheet = true }
+    )
 }
 
 @Composable
@@ -636,37 +677,68 @@ private fun TriggerEditorSheet(
     onChange: (OutboundApiSettings.Destination) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    StableModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { CompactSheetDragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        TriggerEditorContent(destination, onChange)
+    }
+}
+
+@Composable
+internal fun TriggerEditorContent(
+    destination: OutboundApiSettings.Destination,
+    onChange: (OutboundApiSettings.Destination) -> Unit
+) {
     var lowText by rememberSaveable(destination.id) {
         mutableStateOf(formatThreshold(destination.triggerLowMgdl))
     }
     var highText by rememberSaveable(destination.id) {
         mutableStateOf(formatThreshold(destination.triggerHighMgdl))
     }
-    StableModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = { CompactSheetDragHandle() }
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.outbound_api_trigger),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 2.dp)
-            )
-            triggerModes().forEach { (mode, titleRes, descRes) ->
-                TriggerModeRow(
-                    title = stringResource(titleRes),
-                    description = stringResource(descRes),
-                    selected = destination.normalizedTriggerMode() == mode,
-                    onClick = { onChange(destination.copy(triggerMode = mode)) }
-                )
+        Text(
+            text = stringResource(R.string.outbound_api_trigger),
+            style = MaterialTheme.typography.titleLarge
+        )
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            triggerModes.forEachIndexed { index, mode ->
+                val selected = destination.normalizedTriggerMode() == mode
+                val spoken = triggerSummary(destination, mode, spoken = true)
+                val position = when (index) {
+                    0 -> CardPosition.TOP
+                    triggerModes.lastIndex -> CardPosition.BOTTOM
+                    else -> CardPosition.MIDDLE
+                }
+                Surface(
+                    shape = cardShape(position),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .semantics { contentDescription = spoken }
+                            .selectable(selected = selected, role = Role.RadioButton,
+                                onClick = { onChange(destination.copy(triggerMode = mode)) })
+                            .heightIn(min = 52.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        Text(triggerSummary(destination, mode), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
             }
-            OutlinedTextField(
+        }
+        AdaptiveFieldRow {
+            ExpressiveTextField(
                 value = lowText,
                 onValueChange = { raw ->
                     lowText = raw.filterThresholdInput()
@@ -674,22 +746,11 @@ private fun TriggerEditorSheet(
                         onChange(destination.copy(triggerLowMgdl = threshold))
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = {
-                    Text(
-                        stringResource(
-                            R.string.outbound_api_trigger_low_threshold,
-                            thresholdUnitLabel()
-                        )
-                    )
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Next
-                )
+                label = { GlucoseFieldLabel(stringResource(R.string.low)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
             )
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = highText,
                 onValueChange = { raw ->
                     highText = raw.filterThresholdInput()
@@ -697,107 +758,108 @@ private fun TriggerEditorSheet(
                         onChange(destination.copy(triggerHighMgdl = threshold))
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = {
-                    Text(
-                        stringResource(
-                            R.string.outbound_api_trigger_high_threshold,
-                            thresholdUnitLabel()
-                        )
-                    )
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
-                    imeAction = ImeAction.Done
-                )
+                label = { GlucoseFieldLabel(stringResource(R.string.high)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done)
             )
         }
     }
 }
 
+/** The nested control surface used by API destinations, matching Telegram. */
 @Composable
-private fun BubbleRefreshSection(
+internal fun ApiDestinationControlPanel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = cardShape(CardPosition.SINGLE, radius = 16.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), content = content)
+    }
+}
+
+@Composable
+internal fun BubbleRefreshSection(
     destination: OutboundApiSettings.Destination,
     onChange: (OutboundApiSettings.Destination) -> Unit
 ) {
-    SettingsSubsectionTitle(stringResource(R.string.outbound_api_bubble_title))
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape(CardPosition.SINGLE, radius = 18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-        ) {
-            ToggleRow(
-                title = stringResource(R.string.outbound_api_bubble_refresh_title),
-                subtitle = stringResource(R.string.outbound_api_bubble_refresh_desc),
-                checked = destination.refreshInPlaceEnabled,
-                onCheckedChange = { checked ->
-                    onChange(destination.copy(refreshInPlaceEnabled = checked))
-                }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingsSubsectionTitle(stringResource(R.string.outbound_api_bubble_title))
+        BubbleRefreshControls(destination, onChange)
+    }
+}
+
+@Composable
+private fun BubbleRefreshControls(
+    destination: OutboundApiSettings.Destination,
+    onChange: (OutboundApiSettings.Destination) -> Unit
+) {
+    ApiDestinationControlPanel {
+        ToggleRow(
+            title = stringResource(R.string.outbound_api_bubble_refresh_title),
+            subtitle = stringResource(R.string.outbound_api_bubble_refresh_desc),
+            checked = destination.refreshInPlaceEnabled,
+            onCheckedChange = { checked ->
+                onChange(destination.copy(refreshInPlaceEnabled = checked))
+            }
+        )
+        if (destination.refreshInPlaceEnabled) {
+            ControlDivider()
+            NumberStepper(
+                label = stringResource(R.string.outbound_api_bubble_refresh_window),
+                value = destination.refreshWindowMinutes,
+                range = 1..60,
+                onChange = { onChange(destination.copy(refreshWindowMinutes = it)) }
             )
-            if (destination.refreshInPlaceEnabled) {
-                ControlDivider()
-                NumberStepper(
-                    label = stringResource(R.string.outbound_api_bubble_refresh_window),
-                    value = destination.refreshWindowMinutes,
-                    range = 1..60,
-                    onChange = { onChange(destination.copy(refreshWindowMinutes = it)) }
+        }
+        ControlDivider()
+        ToggleRow(
+            title = stringResource(R.string.outbound_api_bubble_suppress_title),
+            subtitle = stringResource(R.string.outbound_api_bubble_suppress_desc),
+            checked = destination.suppressDeltaBelowMgdl > 0,
+            onCheckedChange = { checked ->
+                onChange(
+                    destination.copy(
+                        suppressDeltaBelowMgdl = if (checked) {
+                            OutboundApiSettings.DEFAULT_SUPPRESS_DELTA_BELOW_MGDL
+                        } else 0
+                    )
                 )
             }
+        )
+        ControlDivider()
+        ToggleRow(
+            title = stringResource(R.string.outbound_api_bubble_stale_title),
+            subtitle = stringResource(R.string.outbound_api_bubble_stale_desc),
+            checked = destination.staleEnabled,
+            onCheckedChange = { checked ->
+                onChange(destination.copy(staleEnabled = checked))
+            }
+        )
+        if (destination.staleEnabled) {
             ControlDivider()
-            ToggleRow(
-                title = stringResource(R.string.outbound_api_bubble_suppress_title),
-                subtitle = stringResource(R.string.outbound_api_bubble_suppress_desc),
-                checked = destination.suppressDeltaBelowMgdl > 0,
-                onCheckedChange = { checked ->
+            NumberStepper(
+                label = stringResource(R.string.outbound_api_bubble_stale_threshold),
+                value = destination.staleThresholdMinutes,
+                range = 1..120,
+                onChange = { stale ->
+                    val missed = if (destination.missedThresholdMinutes <= stale) stale + 1
+                    else destination.missedThresholdMinutes
                     onChange(
                         destination.copy(
-                            suppressDeltaBelowMgdl = if (checked) {
-                                OutboundApiSettings.DEFAULT_SUPPRESS_DELTA_BELOW_MGDL
-                            } else 0
+                            staleThresholdMinutes = stale,
+                            missedThresholdMinutes = missed
                         )
                     )
                 }
             )
             ControlDivider()
-            ToggleRow(
-                title = stringResource(R.string.outbound_api_bubble_stale_title),
-                subtitle = stringResource(R.string.outbound_api_bubble_stale_desc),
-                checked = destination.staleEnabled,
-                onCheckedChange = { checked ->
-                    onChange(destination.copy(staleEnabled = checked))
-                }
+            NumberStepper(
+                label = stringResource(R.string.outbound_api_bubble_missed_threshold),
+                value = destination.missedThresholdMinutes,
+                range = (destination.staleThresholdMinutes + 1)..240,
+                onChange = { onChange(destination.copy(missedThresholdMinutes = it)) }
             )
-            if (destination.staleEnabled) {
-                ControlDivider()
-                NumberStepper(
-                    label = stringResource(R.string.outbound_api_bubble_stale_threshold),
-                    value = destination.staleThresholdMinutes,
-                    range = 1..120,
-                    onChange = { stale ->
-                        val missed = if (destination.missedThresholdMinutes <= stale) stale + 1
-                        else destination.missedThresholdMinutes
-                        onChange(
-                            destination.copy(
-                                staleThresholdMinutes = stale,
-                                missedThresholdMinutes = missed
-                            )
-                        )
-                    }
-                )
-                ControlDivider()
-                NumberStepper(
-                    label = stringResource(R.string.outbound_api_bubble_missed_threshold),
-                    value = destination.missedThresholdMinutes,
-                    range = (destination.staleThresholdMinutes + 1)..240,
-                    onChange = { onChange(destination.copy(missedThresholdMinutes = it)) }
-                )
-            }
         }
     }
 }
@@ -818,10 +880,10 @@ internal fun ToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
 ) {
-    Row(
+    AdaptiveTrailingRow(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = if (subtitle.isNullOrBlank()) 64.dp else 88.dp)
+            .heightIn(min = if (subtitle.isNullOrBlank()) 64.dp else 72.dp)
             .toggleable(
                 value = checked,
                 enabled = enabled,
@@ -829,13 +891,13 @@ internal fun ToggleRow(
                 onValueChange = onCheckedChange
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        spacing = 12.dp,
+        trailingContent = { StyledSwitch(checked = checked, enabled = enabled, onCheckedChange = null) }
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (!subtitle.isNullOrBlank()) {
@@ -846,11 +908,6 @@ internal fun ToggleRow(
                 )
             }
         }
-        StyledSwitch(
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = null
-        )
     }
 }
 
@@ -864,7 +921,7 @@ internal fun NumberStepper(
     AdaptiveTrailingRow(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
+            .heightIn(min = 64.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         trailingContent = {
             Surface(
@@ -914,42 +971,9 @@ internal fun NumberStepper(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
-    }
-}
-
-@Composable
-private fun TriggerModeRow(
-    title: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = cardShape(CardPosition.SINGLE, radius = 12.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-        }
     }
 }
 
@@ -984,7 +1008,9 @@ private fun TemplateEditor(
         onChange(destination.copy(messageTemplate = nextText))
     }
 
-    OutlinedTextField(
+    TextField(
+        shape = ExpressiveFieldDefaults.shape,
+        colors = ExpressiveFieldDefaults.colors(),
         value = field,
         onValueChange = {
             field = it
@@ -1110,9 +1136,10 @@ internal fun SettingsSubsectionTitle(text: String) {
 }
 
 @Composable
-private fun PresetPickerSheet(
-    title: String,
-    presets: List<PresetSpec>,
+internal fun PresetPickerSheet(
+    title: String = stringResource(R.string.outbound_api_add_destination),
+    presets: List<ApiPresetSpec> = destinationPresets,
+    selectedPreset: String? = null,
     onDismiss: () -> Unit,
     onPreset: (String) -> Unit
 ) {
@@ -1125,7 +1152,8 @@ private fun PresetPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
@@ -1133,149 +1161,109 @@ private fun PresetPickerSheet(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(bottom = 4.dp)
             )
-            presets.forEach { preset ->
-                PresetSheetRow(
-                    spec = preset,
-                    onClick = { onPreset(preset.id) }
-                )
-            }
+            ApiPresetList(presets, selectedPreset, onPreset)
         }
     }
 }
 
 @Composable
-private fun PresetSheetRow(
-    spec: PresetSpec,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = cardShape(CardPosition.SINGLE, radius = 12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                modifier = Modifier.size(42.dp),
-                shape = cardShape(CardPosition.SINGLE, radius = 12.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+private fun ApiPresetList(presets: List<ApiPresetSpec>, selectedPreset: String?, onPreset: (String) -> Unit) {
+    val colors = ListItemDefaults.segmentedColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        leadingContentColor = MaterialTheme.colorScheme.primary
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        presets.forEachIndexed { index, spec ->
+            val current = selectedPreset == spec.id
+            SegmentedListItem(
+                onClick = { onPreset(spec.id) },
+                modifier = Modifier.fillMaxWidth().semantics { if (selectedPreset != null) selected = current },
+                shapes = ListItemDefaults.segmentedShapes(index, presets.size),
+                colors = colors,
+                verticalAlignment = Alignment.CenterVertically,
+                leadingContent = { Icon(spec.icon, null) },
+                trailingContent = if (current) {
+                    { Icon(Symbols.CheckFilled, null, tint = MaterialTheme.colorScheme.primary) }
+                } else null
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = spec.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                Text(stringResource(spec.titleRes))
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(spec.titleRes),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = stringResource(spec.descriptionRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(Symbols.AddFilled, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-private data class PresetSpec(
+internal data class ApiPresetSpec(
     val id: String,
     val titleRes: Int,
-    val descriptionRes: Int,
     val icon: ImageVector
 )
 
-private fun destinationPresetSpecs(): List<PresetSpec> =
+private val destinationPresets by lazy {
     listOf(
-        PresetSpec(
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_CUSTOM_JSON,
             titleRes = R.string.outbound_api_preset_custom_json,
-            descriptionRes = R.string.outbound_api_preset_custom_json_desc,
-            icon = Symbols.CloudUploadFilled
+            icon = Symbols.WebhookFilled
         ),
-        PresetSpec(
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_TELEGRAM_BOT,
             titleRes = R.string.outbound_api_preset_telegram,
-            descriptionRes = R.string.outbound_api_preset_telegram_desc,
             icon = Symbols.SendFilled
         ),
-        PresetSpec(
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_GLUCO_WATCH_VK,
             titleRes = R.string.outbound_api_preset_gluco_watch_vk,
-            descriptionRes = R.string.outbound_api_preset_gluco_watch_vk_desc,
-            icon = Symbols.SendFilled
+            icon = Symbols.WatchFilled
         ),
-        PresetSpec(
+        ApiPresetSpec(
             id = OutboundApiSettings.PRESET_VK_MESSAGES,
             titleRes = R.string.outbound_api_preset_vk,
-            descriptionRes = R.string.outbound_api_preset_vk_desc,
-            icon = Symbols.SendFilled
+            icon = Symbols.MessageFilled
         ),
-    )
-
-private fun presetTitle(preset: String): Int =
-    when (preset) {
-        OutboundApiSettings.PRESET_TELEGRAM_BOT -> R.string.outbound_api_preset_telegram
-        OutboundApiSettings.PRESET_GLUCO_WATCH_VK -> R.string.outbound_api_preset_gluco_watch_vk
-        OutboundApiSettings.PRESET_VK_MESSAGES -> R.string.outbound_api_preset_vk
-        OutboundApiSettings.PRESET_SMS -> R.string.outbound_api_preset_sms
-        else -> R.string.outbound_api_preset_custom_json
-    }
-
-private fun triggerModes(): List<Triple<String, Int, Int>> =
-    listOf(
-        Triple(
-            OutboundApiSettings.TRIGGER_ALWAYS,
-            R.string.outbound_api_trigger_always,
-            R.string.outbound_api_trigger_always_desc
-        ),
-        Triple(
-            OutboundApiSettings.TRIGGER_AT_OR_BELOW,
-            R.string.outbound_api_trigger_at_or_below,
-            R.string.outbound_api_trigger_at_or_below_desc
-        ),
-        Triple(
-            OutboundApiSettings.TRIGGER_AT_OR_ABOVE,
-            R.string.outbound_api_trigger_at_or_above,
-            R.string.outbound_api_trigger_at_or_above_desc
-        ),
-        Triple(
-            OutboundApiSettings.TRIGGER_OUTSIDE_RANGE,
-            R.string.outbound_api_trigger_outside_range,
-            R.string.outbound_api_trigger_outside_range_desc
+        ApiPresetSpec(
+            id = OutboundApiSettings.PRESET_GLUCIFER,
+            titleRes = R.string.glucifer_preset,
+            icon = Symbols.HubFilled
         )
     )
-
-@Composable
-private fun triggerSummary(destination: OutboundApiSettings.Destination): String {
-    val unit = thresholdUnitLabel()
-    val low = formatThreshold(destination.triggerLowMgdl)
-    val high = formatThreshold(destination.triggerHighMgdl)
-    return when (destination.normalizedTriggerMode()) {
-        OutboundApiSettings.TRIGGER_AT_OR_BELOW ->
-            stringResource(R.string.outbound_api_trigger_summary_low, low, unit)
-        OutboundApiSettings.TRIGGER_AT_OR_ABOVE ->
-            stringResource(R.string.outbound_api_trigger_summary_high, high, unit)
-        OutboundApiSettings.TRIGGER_OUTSIDE_RANGE ->
-            stringResource(R.string.outbound_api_trigger_summary_range, low, high, unit)
-        else -> stringResource(R.string.outbound_api_trigger_summary_always)
-    }
 }
 
-internal fun thresholdUnitLabel(): String =
-    if (Applic.unit == 1) "mmol/L" else "mg/dL"
+/** Not offered any more: only names an entry an older version saved. */
+private val removedSmsPreset by lazy {
+    ApiPresetSpec(OutboundApiSettings.PRESET_SMS, R.string.outbound_api_preset_sms, Symbols.MessageFilled)
+}
+
+private fun presetSpec(preset: String) =
+    (destinationPresets + removedSmsPreset).firstOrNull { it.id == preset } ?: destinationPresets.first()
+
+private val triggerModes = listOf(
+    OutboundApiSettings.TRIGGER_ALWAYS,
+    OutboundApiSettings.TRIGGER_AT_OR_BELOW,
+    OutboundApiSettings.TRIGGER_AT_OR_ABOVE,
+    OutboundApiSettings.TRIGGER_OUTSIDE_RANGE
+)
+
+@Composable
+private fun triggerSummary(
+    destination: OutboundApiSettings.Destination,
+    mode: String = destination.normalizedTriggerMode(),
+    spoken: Boolean = false
+): String {
+    val suffix = if (spoken) " " + stringResource(if (Applic.unit == 1) R.string.unit_mmol else R.string.unit_mg) else ""
+    val low = formatThreshold(destination.triggerLowMgdl) + suffix
+    val high = formatThreshold(destination.triggerHighMgdl) + suffix
+    return when (mode) {
+        OutboundApiSettings.TRIGGER_AT_OR_BELOW ->
+            stringResource(R.string.outbound_api_trigger_summary_low, low)
+        OutboundApiSettings.TRIGGER_AT_OR_ABOVE ->
+            stringResource(R.string.outbound_api_trigger_summary_high, high)
+        OutboundApiSettings.TRIGGER_OUTSIDE_RANGE ->
+            stringResource(R.string.outbound_api_trigger_summary_range, low, high)
+        else -> stringResource(R.string.outbound_api_trigger_summary_always)
+    }
+        .replace("≤ ", "≤\u00A0")
+        .replace("≥ ", "≥\u00A0")
+}
 
 internal fun formatThreshold(mgdl: Int): String =
     if (Applic.unit == 1) {
@@ -1332,3 +1320,33 @@ private val templateTokens = listOf(
     "{status_emoji}",
     "{temp}"
 )
+
+@Composable
+private fun GluciferQrSetup(destination: OutboundApiSettings.Destination, onChange: (OutboundApiSettings.Destination) -> Unit) {
+    val context = LocalContext.current
+    var pendingUrl by remember(destination.id) { mutableStateOf<String?>(null) }
+    val scan = rememberUnifiedQrScanLauncher(requestCode = 0x4748, title = stringResource(R.string.scan_qr_button), onScanResult = { text ->
+        val url = GluciferSetup.parseQr(text)
+        if (url == null) Toast.makeText(context, R.string.mirror_invalid_qr_code, Toast.LENGTH_SHORT).show()
+        else pendingUrl = url
+    })
+    FilledTonalButton(onClick = scan, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes(),
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+        Icon(
+            imageVector = Symbols.QrCodeScannerFilled,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = stringResource(R.string.scan_qr_button),
+            modifier = Modifier.padding(start = 8.dp)
+        )
+    }
+    pendingUrl?.let { url ->
+        AlertDialog(onDismissRequest = { pendingUrl = null },
+            title = { Text(stringResource(R.string.glucifer_title)) },
+            text = { Text(stringResource(R.string.glucifer_qr_confirm, GluciferSetup.hostLabel(url))) },
+            confirmButton = { TextButton(onClick = { onChange(destination.copy(url = url)); pendingUrl = null }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(stringResource(R.string.confirm)) } },
+            dismissButton = { TextButton(onClick = { pendingUrl = null }, shapes = ButtonDefaults.shapes(), contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(stringResource(R.string.cancel)) } })
+    }
+}

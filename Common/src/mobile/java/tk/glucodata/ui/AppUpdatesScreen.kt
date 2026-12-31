@@ -2,6 +2,7 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.components.ExpressiveTextField
 import androidx.compose.material3.ButtonDefaults
 import android.text.format.DateUtils
 import android.text.format.Formatter
@@ -31,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,6 +61,7 @@ import tk.glucodata.ui.components.CardPosition
 import tk.glucodata.ui.components.SectionLabel
 import tk.glucodata.ui.components.SettingsItem
 import tk.glucodata.ui.components.SettingsSwitchItem
+import tk.glucodata.ui.components.StatusBanner
 import tk.glucodata.update.AppUpdateController
 import tk.glucodata.update.AppUpdateUiState
 import tk.glucodata.update.UpdateAutoCheckPolicy
@@ -307,16 +308,14 @@ private fun UnsupportedCard(state: AppUpdateUiState) {
             val installer = remember(context) {
                 UpdateEligibility.installerPackage(context).orEmpty()
             }
-            AppUpdateCard(
-                accent = MaterialTheme.colorScheme.secondary,
+            StatusBanner(
                 title = stringResource(R.string.app_updates_unsupported_store_title),
                 body = stringResource(R.string.app_updates_unsupported_store_body, installer),
                 icon = Symbols.StorefrontFilled
             )
         }
 
-        else -> AppUpdateCard(
-            accent = MaterialTheme.colorScheme.secondary,
+        else -> StatusBanner(
             title = stringResource(R.string.app_updates_unsupported_debug_title),
             body = stringResource(R.string.app_updates_unsupported_debug_body),
             icon = Symbols.DeveloperModeFilled
@@ -355,7 +354,9 @@ private fun UpdateSourceDialog(
         title = { Text(stringResource(R.string.app_updates_source_title)) },
         text = {
             Column {
-                OutlinedTextField(
+                ExpressiveTextField(
+                    label = { Text(stringResource(R.string.api_source_url_label)) },
+                    clearable = true,
                     value = text,
                     onValueChange = { text = it },
                     singleLine = true,

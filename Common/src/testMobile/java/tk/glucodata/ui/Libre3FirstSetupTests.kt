@@ -91,6 +91,23 @@ class Libre3FirstSetupTests {
         assertTrue(libreSearchEntries().isEmpty())
     }
 
+    @Test fun openingSettingsShowsBundledCredentialsWithoutTappingSetup() {
+        val store = tk.glucodata.drivers.libre3.FakeAndroidKeyStore
+        java.security.Security.insertProviderAt(tk.glucodata.drivers.libre3.FakeAndroidKeyStore.Provider(), 1)
+        try {
+            compose.setContent { JugglucoTheme(ThemeMode.LIGHT) { Libre3ManagedDriverSection() } }
+            val bundled = tk.glucodata.BuildConfig.LIBRE3_BUNDLED &&
+                Libre3Persistence.buildIdentitySource == Libre3IdentityProvisioning.defaultSource
+            val summary = app.getString(if (bundled) R.string.libre3_managed_identity_ready else R.string.libre3_managed_identity_none)
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(summary).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(bundled, Libre3Persistence.hasIdentities(app))
+            if (bundled) assertEquals("apk", Libre3Persistence.identityVersions(app).single().origin)
+        } finally {
+            java.security.Security.removeProvider("AndroidKeyStore")
+            store.keys.clear()
+        }
+    }
+
     @Test fun firstSetupWizardOpensControlsAndKeepsCredentialToolsCollapsed() {
         compose.setContent {
             JugglucoTheme(ThemeMode.DARK) {
@@ -107,7 +124,7 @@ class Libre3FirstSetupTests {
         compose.onNodeWithText(app.getString(R.string.libre3_managed_source_url)).assertExists()
     }
 
-    @Test fun scanStaysInWizardAndAdvancedSwitchControlsOnlyGlobalScanning() {
+    @Test fun scanStaysInWizardAndGlobalSwitchIsVisibleOutsideAdvanced() {
         var complete: Runnable? = null
         var dismissed = false
         val host = object : MainActivity() {
@@ -121,13 +138,13 @@ class Libre3FirstSetupTests {
             }
         }
         val global = compose.onNodeWithText(app.getString(R.string.libre2_global_nfc))
-        global.assertDoesNotExist()
+        global.performScrollTo().assertIsOn()
+        compose.onNodeWithText(app.getString(R.string.libre3_nfc_command_activate)).assertDoesNotExist()
         compose.onNodeWithText(app.getString(R.string.scan_libre_sensor)).performScrollTo().performClick()
         compose.runOnIdle {
             assertFalse(dismissed)
             assertNotNull(complete)
         }
-        compose.onNodeWithText(app.getString(R.string.advanced)).performScrollTo().performClick()
         global.performScrollTo().assertIsOn().performClick()
         global.assertIsOff()
         compose.runOnIdle {

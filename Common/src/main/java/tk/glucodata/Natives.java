@@ -201,6 +201,8 @@ public class Natives {
 
         public static native long[] getSensorUiSnapshot(String sensorname);
         public static native long[] getSensorUiSnapshotFromDataPtr(long dataptr);
+        /** Credential-free native history shell compatible with this managed family. */
+        public static native boolean isManagedMirrorPlaceholder(long dataptr, int familyCode);
         /** Stores source presentation dates only; never changes the native grid. */
         public static native boolean setManagedPresentationLifecycle(String exactNativeName, int familyCode,
                         long startMs, long officialEndMs, long expectedEndMs);
@@ -813,6 +815,7 @@ public class Natives {
          * while local or unclassified driver history and repairs only fill gaps.
          * The provenance check and import are atomic with local writes. */
         public static native int importWearGlucoseStreamBatchWithRawTemp(long[] times, float[] glucoses, float[] raws, float[] temperatures, String sensorId, boolean localOwner, long sourceOrigin, boolean repairOnly);
+        public static native int importWearAuthoritativeRebuildWithRawTemp(long[] times, float[] glucoses, float[] raws, float[] temperatures, String sensorId, boolean localOwner, long sourceOrigin);
         public static native long importWearCompanionLiveTail(long[] times, float[] glucoses, float[] raws, float[] temperatures, String sensorId, long sourceOrigin);
 
         /** Stores an upstream final primary with persisted per-reading provenance. */

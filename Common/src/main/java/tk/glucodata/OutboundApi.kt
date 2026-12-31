@@ -35,6 +35,7 @@ object OutboundApi {
     private const val QUEUE_BUSY_STATUS_INTERVAL_MS = 5 * 60 * 1000L
     private const val ERROR_QUEUE_BUSY = "API send queue is busy; dropped stale live reading"
     private const val ERROR_NETWORK_UNAVAILABLE = "Network unavailable; skipped live API send"
+    private const val STALE_READING_LOOKBACK_MS = 12 * 60 * 60 * 1000L
 
     private val pendingSends = AtomicInteger(0)
     private val lastQueueBusyStatusAtMs = AtomicLong(0)
@@ -248,6 +249,15 @@ object OutboundApi {
         }
         val now = System.currentTimeMillis()
         resolveDestinations(config, destinationId).forEach { destination ->
+            if (destination.isGlucifer()) {
+                if (test) GluciferSender.requestTest(destination.id)
+                else GluciferSender.onGlucose(Reading(
+                    eventId, "", sensorId.orEmpty(), primaryText.orEmpty(), primaryDisplayValue,
+                    primaryMgdl, autoValue, autoMgdl, rawValue, rate, trendIndex,
+                    trendName.orEmpty(), trendRate, timeMillis, sensorGen, alarm, false
+                ))
+                return@forEach
+            }
             if (!test && !destination.shouldSendForGlucose(primaryMgdl)) {
                 return@forEach
             }
@@ -288,6 +298,41 @@ object OutboundApi {
             ?.let { id -> listOfNotNull(config.findDestination(id)) }
             ?: config.activeDestinations()
         return candidates.filter { it.isReady() }
+    }
+
+    /**
+     * The latest reading as the template engine sees it, or null when the app has
+     * never had one. Tolerates stale data up to [maxAgeMillis].
+     */
+    internal fun currentReadingOrNull(
+        recipient: String = "",
+        maxAgeMillis: Long = STALE_READING_LOOKBACK_MS,
+        exchange: Boolean = false
+    ): Reading? {
+        val current = (if (exchange) CurrentDisplaySource.resolveCurrentForExchange(maxAgeMillis)
+            else CurrentDisplaySource.resolveCurrent(maxAgeMillis)) ?: return null
+        val mgdl = if (exchange) displayToMgdl(current.primaryValue) else current.sharedMgdl
+        if (current.timeMillis <= 0L || mgdl <= 0) return null
+        val trend = ExchangeTrend.resolve(current.sensorId, current.timeMillis, current.rate)
+        return Reading(
+            eventId = "${current.sensorId.orEmpty()}:${current.timeMillis}:$mgdl",
+            recipient = recipient,
+            sensorId = current.sensorId.orEmpty(),
+            primaryText = current.primaryStr,
+            displayValue = current.primaryValue.toDouble(),
+            mgdl = mgdl,
+            autoValue = current.autoValue,
+            autoMgdl = displayToMgdl(current.autoValue),
+            rawValue = current.rawValue,
+            rateMgdlPerMinute = current.rate,
+            trendIndex = trend.index,
+            trendNameFromInput = trend.name.orEmpty(),
+            trendRateMgdlPerMinute = trend.rateMgdlPerMinute,
+            timeMillis = current.timeMillis,
+            sensorGen = current.sensorGen,
+            alarm = 0,
+            test = false
+        )
     }
 
     private fun enqueueForDestination(
@@ -449,10 +494,10 @@ object OutboundApi {
         val unit: String get() = if (Applic.unit == 1) "mmol/L" else "mg/dL"
         val mmol: Float get() = mgdl / MGDL_PER_MMOLL
         val autoMmol: Float get() = autoMgdl / MGDL_PER_MMOLL
-        val rawGlucoseMgdl: Float
-            get() = rawValue.takeIf { rawValueLooksGlucoseScaled(sensorId, it) }
-                ?.let { if (Applic.unit == 1) it * MGDL_PER_MMOLL else it }
-                ?: Float.NaN
+        // Freeze the canonical value before a cached reading outlives a display-unit change.
+        val rawGlucoseMgdl: Float = rawValue.takeIf { rawValueLooksGlucoseScaled(sensorId, it) }
+            ?.let { if (Applic.unit == 1) it * MGDL_PER_MMOLL else it }
+            ?: Float.NaN
         val rawGlucoseMmol: Float get() = rawGlucoseMgdl / MGDL_PER_MMOLL
         val rateMmolPerMinute: Float get() = rateMgdlPerMinute / MGDL_PER_MMOLL
         val trendRateMmolPerMinute: Float get() = trendRateMgdlPerMinute / MGDL_PER_MMOLL
@@ -495,7 +540,8 @@ object OutboundApi {
     internal data class JournalSnapshot(
         val iob: Float = Float.NaN,
         val cob: Float = Float.NaN,
-        val json: JSONObject? = null
+        val json: JSONObject? = null,
+        val eiob: Float = Float.NaN
     )
 
     internal fun renderMessage(
@@ -642,13 +688,14 @@ object OutboundApi {
         return asMgdl.isFinite() && asMgdl in 1f..600f
     }
 
-    private fun loadJournalSnapshot(timeMillis: Long): JournalSnapshot {
+    internal fun loadJournalSnapshot(timeMillis: Long): JournalSnapshot {
         val raw = JournalSnapshotAccess.snapshotJson(timeMillis)
         if (raw.isBlank()) return JournalSnapshot()
         return runCatching {
             val json = JSONObject(raw)
             JournalSnapshot(
                 iob = json.optDouble("iob", Double.NaN).toFloat(),
+                eiob = json.optDouble("eiob", Double.NaN).toFloat(),
                 cob = json.optDouble("cob", Double.NaN).toFloat(),
                 json = json
             )
@@ -697,7 +744,7 @@ class OutboundApiWorker(
             val destinationId = inputData.getString(IN_DESTINATION_ID).orEmpty()
             val config = OutboundApiSettings.load(context)
             val destination = config.findDestination(destinationId) ?: return Result.success()
-            if (!destination.isReady()) {
+            if (destination.isGlucifer() || !destination.isReady()) {
                 return Result.success()
             }
             val reading = OutboundApi.inputToReading(inputData) ?: return Result.success()

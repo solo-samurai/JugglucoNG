@@ -412,7 +412,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="sensor_reading_age_minutes">%1$dm</string>
     <string name="select_unit">Birim Seç</string>
     <string name="select_theme">Tema Seç</string>
-    <string name="select_language">Dil Seç</string>
     <string name="system_default">Sistem Varsayılanı</string>
 
     <!-- Debug Settings Strings -->
@@ -482,6 +481,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="batch_code_label">Parti Kodu (10)</string>
     <string name="batch_code_supporting">Etiketteki ilk kod (8-16 karakter), örn. %1$s</string>
     <string name="serial_number_label">Seri Numarası</string>
+    <string name="field_example">Örneğin %1$s</string>
+    <string name="field_read_only">Salt okunur</string>
     <string name="serial_number_supporting">İkinci kod (10-20 karakter), örn. %1$s</string>
     <string name="confirm">Onayla</string>
     <string name="enter_transmitter_code">Verici Kodunu Girin</string>
@@ -878,6 +879,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="libreview_active_desc">LibreView yüklemesini etkinleştir</string>
     <string name="libreview_config">LibreView</string>
     <string name="libreview_current">Mevcut Glikozu Göster</string>
+    <string name="libreview_current_desc">Yeni ölçümler yüklemeyi başlatabilir.</string>
+    <string name="libreview_current_history">Geçmiş her iki durumda da yüklenir.</string>
     <string name="libreview_desc">Abbott LibreView ile senkronizasyon</string>
     <string name="libreview_email">E-posta</string>
     <string name="libreview_get_account_id">Hesap Kimliğini Alın</string>
@@ -1036,7 +1039,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Arka plan opaklığı</string>
-    <string name="calibrate_sensor_desc">Enter a blood glucose value in %1$s to calibrate the sensor.</string>
+    <string name="calibrate_sensor_desc">Parmak ucundan ölçülen kan şekerini girin</string>
     <string name="calibrate_sensor_timing_note">Yemeklerden veya insülinden sonraki 2 saat içinde kalibrasyon yapmaktan kaçının.</string>
     <string name="calibration_with_mode">Kalibrasyon (%1$s)</string>
     <string name="calibration_model_table_action">Kalibrasyon verilerini aç</string>
@@ -1101,7 +1104,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="disabled_calibrations_count">Devre dışı bırakılan kalibrasyonlar: %1$d</string>
     <string name="disabled_count">Devre dışı: %1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">Bitiş: %1$s</string>
     <string name="export_failed_with_error">Dışa aktarma başarısız oldu: %1$s</string>
     <string name="gap_width_label">Boşluk genişliği</string>
     <string name="glucose_with_unit">Glikoz (%1$s)</string>
@@ -1111,7 +1113,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="mirror_error_with_code">Ayna hatası (%1$d)</string>
     <string name="new_calibration_with_mode">Yeni kalibrasyon (%1$s)</string>
     <string name="selected_count">Seçildi (%1$d)</string>
-    <string name="start_time_with_value">Başlangıç: %1$s</string>
     <string name="vertical_offset_dp">Dikey ofset: %1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1196,8 +1197,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="size_label">Boyut</string>
     <string name="sp_value">%1$d sp</string>
     <string name="font_weight_label">Yazı tipi ağırlığı</string>
-    <string name="regular">Düzenli</string>
-    <string name="medium">Orta</string>
     <string name="DeviceList">Cihaz Listesi</string>
     <string name="GlucoseMeter">Glikoz Ölçer</string>
     <string name="GlucoseMeterList">Glikoz Ölçer Listesi</string>
@@ -1207,14 +1206,12 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="Nightscouthelp">Nightscout Yardımı</string>
     <string name="about">Hakkında</string>
     <string name="active_positions_randomized">Aktif pozisyonlar (rastgele)</string>
-    <string name="active_time_range">Etkin zaman aralığı</string>
     <string name="add_custom_sound">Özel ses ekle</string>
     <string name="addconnection">Bağlantı ekle</string>
     <string name="adjust_sensor_readings">Sensör okumalarını ayarlayın</string>
     <string name="advancedAlarmshelp">Gelişmiş Alarmlar Yardımı</string>
     <string name="aidex_probe_scanning">AiDex cihazları taranıyor…</string>
     <string name="alarmhelp">Alarm Yardımı</string>
-    <string name="alert_name_example">örneğin Şafak Fenomeni</string>
     <string name="all_calibrations_cleared">Tüm kalibrasyonlar temizlendi</string>
     <string name="anchor">Çapa</string>
     <string name="api_secret_label">API sırrı</string>
@@ -1266,7 +1263,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="disturbhelp">Rahatsız Etme Yardımı</string>
     <string name="dynamic_island_desc">Kamera kesme noktasına yerleştirme</string>
     <string name="dynamic_island_mode">Dinamik Ada modu</string>
-    <string name="edit_alert">Uyarıyı düzenle</string>
     <string name="edit_calibration_title">Kalibrasyonu Düzenle</string>
     <string name="edit_connection">Bağlantıyı düzenle</string>
     <string name="enable_bluetooth_first">Önce Bluetooth\'u etkinleştirin</string>
@@ -1320,7 +1316,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="model">Modeli</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">Yakındaki İzin</string>
-    <string name="new_custom_alert">Yeni özel uyarı</string>
     <string name="newamount">Yeni miktar</string>
     <string name="newlabelhelp">Yeni Etiket Yardımı</string>
     <string name="nightnumhelp">Nightnum Yardımı</string>
@@ -1407,7 +1402,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="test_alert">Test uyarısı</string>
     <string name="text_alignment">Metin hizalaması</string>
     <string name="this_action_can_be_undone">Bu eylem geri alınabilir.</string>
-    <string name="threshold_mgdl">Eşik (mg/dL)</string>
     <string name="typography">Tipografi</string>
     <string name="unable_to_open_destination_file">Hedef dosya açılamıyor</string>
     <string name="unable_to_open_source_file">Kaynak dosya açılamıyor</string>
@@ -1616,7 +1610,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="mq_account_session_valid">Oturum gecerli</string>
     <string name="mq_account_session_invalid">Oturum gecersiz</string>
     <string name="mq_manual_calibration_title">Manuel kalibrasyon</string>
-    <string name="mq_manual_calibration_desc">Glucy icinde yereldir. %1$s cinsinden parmak ucu glikoz degeri girin. Yeni bir MQ canli paketi gerekir.</string>
+    <string name="mq_manual_calibration_desc">Kalibrasyon yalnızca Glucy içinde geçerlidir. Parmak ucundan ölçülen kan şekerini girin. Yakın zamanda alınmış canlı bir MQ ölçümü gerekir</string>
     <string name="mq_follower_title">Glutec takipçi</string>
     <string name="mq_follower_desc">Başka bir Glutec hesabını satıcı bulutu üzerinden takip edin. Açıldığında Glucy içinde salt okunur bir takipçi sensör oluşturulur.</string>
     <string name="mq_follower_account_label">Takip edilecek hesap</string>
@@ -2036,6 +2030,26 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="haptic_profile_steady">Sabit</string>
     <string name="haptic_profile_strong">Güçlü</string>
     <string name="haptic_profile_escalating">Artan</string>
+    <string name="glucifer_delivery_failed">Glucifer HA aktarımı başarısız; yeniden deneme bekleniyor</string>
+    <string name="glucifer_not_acknowledged">Glucifer HA verileri onaylamadı; yeniden deneme bekleniyor</string>
+    <string name="glucifer_qr_confirm">%1$s adresindeki alıcı kullanılsın mı?</string>
+    <string name="glucifer_journal_help">İnsülin ve karbonhidrat kayıtlarını oluşturulduğunda, düzenlendiğinde veya silindiğinde gönderir. Kapatmak, sonraki başarılı bağlantıda Home Assistant günlüğünü temizler.</string>
+    <string name="glucifer_journal_notes">Notları ve not kayıtlarını dahil et</string>
+    <string name="glucifer_journal_failed">Günlük teslimi onaylanmadı</string>
+    <string name="glucifer_description">Seçilen verileri Home Assistant sistemine gönder</string>
+    <string name="glucifer_glucose_required">Glikoz ve ölçüm zamanı her zaman gönderilir. Aşağıdan her ek veri alanını ve alarmı seçin.</string>
+    <string name="glucifer_delta">Glikoz değişimi (5 dk)</string>
+    <string name="glucifer_rate">Değişim hızı</string>
+    <string name="glucifer_raw">Ham glikoz</string>
+    <string name="glucifer_auto">Otomatik kalibre edilmiş glikoz</string>
+    <string name="glucifer_fallback_help">Bu süre boyunca başarılı canlı gönderim olmazsa değişen verileri kontrol eder. Değişmeyen veriler gönderilmez.</string>
+    <string name="glucifer_background_spacing_help">Bekleyen arka plan verilerinin gönderim hızını sınırlar. Düzenli güncellemeler başlatmaz. Canlı olaylara öncelik verilir.</string>
+    <string name="glucifer_all_spacing_help">Canlı güncellemeler ve arka plan istekleri arasına süre koyar. Bekleyen güncellemeler bu sürenin dolmasını bekler.</string>
+    <string name="glucifer_all_spacing_title">Tüm istekler arasındaki bekleme</string>
+    <string name="glucifer_live_bypass_help">Açık: yeni glikoz ölçümleri, günlük değişiklikleri ve uyarılar saniyede en fazla bir kez hızla gönderilir. Kapalı: aşağıdaki bekleme bunlara da uygulanır.</string>
+    <string name="glucifer_phone_battery">Telefon pil seviyesi</string>
+    <string name="glucifer_sensor_id">Sensör kimliği</string>
+    <string name="glucifer_sensor_generation">Sensör nesli</string>
     <string name="outbound_api_title">API hedefleri</string>
     <string name="outbound_api_desc">Ön ayarlı sohbet botu ve webhook gönderimi</string>
     <string name="outbound_api_settings_title">API hedefleri</string>
@@ -2043,11 +2057,12 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="outbound_api_destinations">Hedefler</string>
     <string name="outbound_api_add_destination">Hedef ekle</string>
     <string name="outbound_api_no_destinations">Hedef eklenmedi</string>
+    <string name="outbound_api_empty_hint">Glikoz değerlerini bir bota veya webhook\'a gönderin.</string>
     <string name="outbound_api_delete_destination_message">%1$s kaldırılacak.</string>
     <string name="outbound_api_destination_name">Hedef adı</string>
     <string name="outbound_api_preset_custom_json">Özel webhook</string>
     <string name="outbound_api_preset_telegram">Telegram botu</string>
-    <string name="outbound_api_preset_gluco_watch_vk">VK doğrudan mesaj</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · Kısa GV</string>
     <string name="outbound_api_preset_vk">VK metin mesajı</string>
     <string name="outbound_api_provider">Hedef türü</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2063,35 +2078,24 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="outbound_api_headers">Başlıklar</string>
     <string name="outbound_api_headers_placeholder">Authorization: Bearer token</string>
     <string name="outbound_api_message_template">Mesaj şablonu</string>
-    <string name="outbound_api_template_desc">Eklemek için aşağıdaki bir tokene dokunun.</string>
+    <string name="outbound_api_template_desc">Eklemek için aşağıdaki bir tokene dokunun</string>
     <string name="outbound_api_insulin_tokens">İnsülin türleri</string>
-    <string name="outbound_api_insulin_tokens_desc">Etkin her insülin türünün son dozu, saati, üzerinden geçen dakika, kalan ünite ve bugünkü toplam için kendi belirteçleri vardır.</string>
+    <string name="outbound_api_insulin_tokens_desc">Etkin her insülin türünün son dozu, saati, üzerinden geçen dakika, kalan ünite ve bugünkü toplam için kendi belirteçleri vardır</string>
     <string name="outbound_api_min_interval">Minimum aralık (dakika)</string>
-    <string name="outbound_api_min_interval_desc">0 kabul edilen her canlı ölçümü gönderir.</string>
-    <string name="outbound_api_trigger">Tetikleyici</string>
-    <string name="outbound_api_change_trigger">Değiştir</string>
-    <string name="outbound_api_trigger_always">Kabul edilen her ölçüm</string>
-    <string name="outbound_api_trigger_always_desc">Yalnızca kopya ve aralık sınırlarını kullan.</string>
-    <string name="outbound_api_trigger_at_or_below">Düşük eşikte veya altında</string>
-    <string name="outbound_api_trigger_at_or_below_desc">Glikoz düşük değerde veya altındayken gönder.</string>
-    <string name="outbound_api_trigger_at_or_above">Yüksek eşikte veya üstünde</string>
-    <string name="outbound_api_trigger_at_or_above_desc">Glikoz yüksek değerde veya üstündeyken gönder.</string>
-    <string name="outbound_api_trigger_outside_range">Düşük/yüksek aralığın dışında</string>
-    <string name="outbound_api_trigger_outside_range_desc">Glikoz herhangi bir eşiği geçtiğinde gönder.</string>
-    <string name="outbound_api_trigger_low_threshold">Düşük eşik (%1$s)</string>
-    <string name="outbound_api_trigger_high_threshold">Yüksek eşik (%1$s)</string>
-    <string name="outbound_api_trigger_summary_always">Kabul edilen her ölçüm</string>
-    <string name="outbound_api_trigger_summary_low">%1$s %2$s veya altında</string>
-    <string name="outbound_api_trigger_summary_high">%1$s %2$s veya üstünde</string>
-    <string name="outbound_api_trigger_summary_range">%1$s veya altında ya da %2$s %3$s veya üstünde</string>
+    <string name="outbound_api_min_interval_desc">Minimum aralığı kaldırmak için 0 girin</string>
+    <string name="outbound_api_trigger">Ne zaman gönderilsin?</string>
+    <string name="outbound_api_trigger_summary_always">Her glikoz düzeyi</string>
+    <string name="outbound_api_trigger_summary_low">%1$s veya altında</string>
+    <string name="outbound_api_trigger_summary_high">%1$s veya üstünde</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s veya ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Telegram balonu</string>
     <string name="outbound_api_bubble_refresh_title">Yerinde yenile</string>
-    <string name="outbound_api_bubble_refresh_desc">Yenileme penceresi içinde yeni mesaj göndermek yerine aynı balonu düzenle.</string>
+    <string name="outbound_api_bubble_refresh_desc">Yenileme penceresi içinde yeni mesaj göndermek yerine aynı balonu düzenle</string>
     <string name="outbound_api_bubble_refresh_window">Yenileme penceresi (dakika)</string>
     <string name="outbound_api_bubble_suppress_title">Değer değişmediyse atla</string>
-    <string name="outbound_api_bubble_suppress_desc">Son okuma son gönderilen değerle eşleşirse balonu düzenleme.</string>
+    <string name="outbound_api_bubble_suppress_desc">Son okuma son gönderilen değerle eşleşirse balonu düzenleme</string>
     <string name="outbound_api_bubble_stale_title">Sessiz kalınca kaçırılmış okuma mesajı göster</string>
-    <string name="outbound_api_bubble_stale_desc">Yeni okuma zamanında gelmezse bayat veya kaçırılmış okuma mesajı gönderir.</string>
+    <string name="outbound_api_bubble_stale_desc">Yeni okuma zamanında gelmezse bayat veya kaçırılmış okuma mesajı gönderir</string>
     <string name="outbound_api_bubble_stale_threshold">Bayat eşiği (dakika)</string>
     <string name="outbound_api_bubble_missed_threshold">Kaçırılmış okuma eşiği (dakika)</string>
     <string name="outbound_api_decrease_value">Değeri azalt</string>
@@ -2116,7 +2120,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="api_source_format_json">Glikoz JSON</string>
     <string name="api_source_format_gluco_watch">VK kompakt metin</string>
     <string name="api_source_poll_seconds">Sorgu aralığı (saniye)</string>
-    <string name="api_source_poll_seconds_desc">En az 30 saniye.</string>
+    <string name="api_source_poll_seconds_desc">En az 30 saniye</string>
     <string name="api_source_status_idle">API kaynağı boşta</string>
     <string name="api_source_status_following">API kaynağı izleniyor</string>
     <string name="api_source_status_syncing">API kaynağı yenileniyor</string>
@@ -2124,29 +2128,23 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="api_source_status_config_needed">Kaynak URL girin</string>
     <string name="api_source_status_no_readings">Henüz API ölçümü yok</string>
     <string name="api_source_status_sync_failed">API kaynağı senkronizasyonu başarısız</string>
-    <string name="outbound_api_preset_sheet_title">Hedef ön ayarını seç</string>
-    <string name="outbound_api_preset_custom_json_desc">Normalleştirilmiş glikoz JSON’unu herhangi bir endpoint’e POST eder</string>
-    <string name="outbound_api_preset_telegram_desc">Telegram Bot API ile metin gönderir. URL bir relay’e yönlenebilir</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">VK topluluk mesajlarıyla kompakt GV metni gönderir</string>
-    <string name="outbound_api_preset_vk_desc">VK topluluk mesajlarıyla okunabilir glikoz metni gönderir</string>
-    <string name="outbound_api_change_preset">Değiştir</string>
-    <string name="outbound_api_telegram_recipient_help">Sayısal chat ID veya @kanal_adı kullanın. Kişi önce botu başlatmalıdır.</string>
-    <string name="outbound_api_vk_recipient_help">Sayısal VK kullanıcı veya peer ID kullanın. Her alıcı önce topluluğa mesaj yazmalıdır.</string>
-    <string name="outbound_api_url_template_help">{token} desteklenir; api.telegram.org erişilemiyorsa relay URL kullanın.</string>
-    <string name="api_source_preset">Kaynak ön ayarı</string>
-    <string name="api_source_preset_sheet_title">Kaynak ön ayarını seç</string>
+    <string name="outbound_api_telegram_recipient_help">Sayısal chat ID veya @kanal_adı kullanın. Kişi önce botu başlatmalıdır</string>
+    <string name="outbound_api_vk_recipient_help">Sayısal VK kullanıcı veya peer ID kullanın. Her alıcı önce topluluğa mesaj yazmalıdır</string>
+    <string name="outbound_api_url_template_help">{token} desteklenir; api.telegram.org erişilemiyorsa relay URL kullanın</string>
+    <string name="api_source_import_readings">Ölçümleri içe aktar</string>
+    <string name="api_source_preset">Ön ayar</string>
     <string name="api_source_preset_custom_json">Özel JSON endpoint</string>
-    <string name="api_source_preset_custom_json_desc">Normalleştirilmiş glikoz JSON şemasını döndüren bir URL’yi yoklar.</string>
+    <string name="api_source_preset_custom_json_desc">Normalleştirilmiş glikoz JSON şemasını döndüren bir URL’yi yoklar</string>
     <string name="api_source_preset_telegram">Telegram bot güncellemeleri</string>
-    <string name="api_source_preset_telegram_desc">Telegram bot güncellemelerini yoklar ve JSON ya da kompakt GV okumalarını içe aktarır.</string>
+    <string name="api_source_preset_telegram_desc">Telegram bot güncellemelerini yoklar ve JSON ya da kompakt GV okumalarını içe aktarır</string>
     <string name="api_source_preset_vk_direct">VK doğrudan mesaj geçmişi</string>
-    <string name="api_source_preset_vk_direct_desc">VK mesajlarını yoklar ve kompakt GV okumalarını içe aktarır.</string>
+    <string name="api_source_preset_vk_direct_desc">VK mesajlarını yoklar ve kompakt GV okumalarını içe aktarır</string>
     <string name="api_source_vk_token">VK token</string>
     <string name="api_source_vk_sender_id">Gönderen veya peer ID</string>
-    <string name="api_source_vk_note">Kompakt VK mesajları kullanır. 24 saatten eski mesajlar kaybolabilir.</string>
+    <string name="api_source_vk_note">Kompakt VK mesajları kullanır. 24 saatten eski mesajlar kaybolabilir</string>
     <string name="api_source_telegram_token">Telegram bot tokenı</string>
     <string name="api_source_telegram_chat_ids">İzin verilen sohbet kimlikleri</string>
-    <string name="api_source_telegram_note">Telegram bot güncellemelerini 24 saate kadar saklar. Bot mesajları içe aktarılabilecek bir veya daha fazla sohbet kimliği/kullanıcı adı girin.</string>
+    <string name="api_source_telegram_note">Telegram bot güncellemelerini 24 saate kadar saklar. Bot mesajları içe aktarılabilecek bir veya daha fazla sohbet kimliği/kullanıcı adı girin</string>
     <string name="status_waiting_for_data">Bağlandı, veri bekleniyor…</string>
     <string name="status_sensor_not_found">Sensör yakında bulunamadı</string>
     <string name="status_auth_failed">Kimlik doğrulama başarısız</string>
@@ -2591,6 +2589,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="outbound_api_preset_sms">Acil SMS</string>
     <string name="outbound_api_sms_removed">Bu uygulama artık SMS göndermiyor. Bir alarm yanıtsız kalırsa kimseye mesaj gitmez. Bu kayıt silinebilir.</string>
     <string name="sms_contact_label">Ad (isteğe bağlı)</string>
+    <string name="sms_contact_invalid">Geçerli bir telefon numarası girin</string>
 
     <!-- In-app updates (GitHub releases) -->
     <string name="app_updates_title">Uygulama güncellemeleri</string>
@@ -2629,7 +2628,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="app_updates_verifying_title">İndirme doğrulanıyor</string>
     <string name="app_updates_verifying_body">Kurulumdan önce imza ve sürüm denetleniyor.</string>
     <string name="app_updates_ready_title">%1$s kuruluma hazır</string>
-    <string name="app_updates_ready_body">Android onay isteyecek. Glucy kapanıp yeniden açılır; sensör bağlantıları kendiliğinden geri döner.</string>
+    <string name="app_updates_ready_body">Android onay isteyecek</string>
     <string name="app_updates_up_to_date_title">En son sürümü kullanıyorsunuz</string>
     <string name="app_updates_last_checked">Son denetim %1$s</string>
     <string name="app_updates_never_checked">hiç</string>
@@ -2715,6 +2714,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     </plurals>
     <string name="status_watch_reading">Sensörü saat okuyor</string>
     <string name="return_sensor_to_phone">Sensörü telefona geri al</string>
+    <string name="sibionics_v3_return_to_phone">Adaptive V3 ayarını değiştirmeden önce sensörü telefona geri alın ve otomatik geçişi kapatın.</string>
     <string name="clone_take_over_sensor">Sensörü devral</string>
     <string name="clone_return_sensor_to_sender">Sensörü gönderene geri ver</string>
     <string name="wear_prediction_title">Tahmin</string>
@@ -2814,6 +2814,8 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="quiet_window_select_end_time">Şu saate kadar sessiz</string>
     <string name="sibionics_adaptive_v2">Adaptive V2 (deneysel)</string>
     <string name="sibionics_adaptive_v2_desc">Olası aralık veren bağımsız sensör durumu tahmini</string>
+    <string name="sibionics_adaptive_v3">Adaptive V3 (deneysel, üretici algoritmasız)</string>
+    <string name="sibionics_adaptive_v3_desc">Olası aralıklı açık fiziksel model</string>
     <string name="glucose_likely_range">Olası aralık</string>
     <string name="glucose_likely_range_value">olası aralık %1$s–%2$s</string>
     <string name="glucose_estimated">Tahmini glukoz</string>
@@ -3079,7 +3081,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="dexcom_share_warning">Resmi olmayan arayüz: Dexcom bunu istediği zaman değiştirebilir veya engelleyebilir. Bu bir tıbbi cihaz özelliği değildir.</string>
     <string name="stream_history_mode">Akış+Geçmiş</string>
     <string name="history_stream_mode">Geçmiş+Akış</string>
-    <string name="libre_history_mode_caption">Geçmiş, sensörün kendi değeridir; 15 dakikada bir kaydedilir ve akışın yaklaşık 16 dakika gerisindedir. Bir dakikanın geçmişi gelene kadar yerine akış kullanılır.</string>
+    <string name="libre_history_mode_caption">Akış anlık ölçümleri gösterir. Sensör geçmişi 15 dakikada bir kaydeder; veriler yaklaşık 16 dakika sonra gelir. Birleşik modlarda ilk kaynak önceliklidir. Geçmiş gelene kadar akış kullanılır.</string>
     <!-- Settings tab -->
     <string name="settings_section_display">Görünüm</string>
     <string name="settings_section_sharing">Paylaşım</string>
@@ -3244,6 +3246,17 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     </plurals>
     <string name="nightscout_upload_sensor_start">Sensör başlangıcını gönder</string>
     <string name="nightscout_upload_sensor_start_desc">Her sensör için Sensor Start olayı gönder (yaş, tür ve seri numarası)</string>
+
+    <!-- Glucifer setup and compact destination controls. -->
+    <string name="glucifer_data_title">Ek veriler</string>
+    <string name="glucifer_live_short">Değişiklikleri hemen gönder</string>
+    <string name="glucifer_spacing_summary">İstekler arasında en az %1$s</string>
+    <string name="glucifer_fallback_short">Hareketsizlik kontrolü</string>
+    <string name="glucifer_spacing_short">Arka plan istek aralığı</string>
+    <string name="glucifer_help_install">1. Home Assistant içinde pannal/glucifer-ha deposunu HACS’a özel entegrasyon olarak ekleyin. Kurun, yeniden başlatın ve Cihazlar ve hizmetler bölümünden Glucifer HA’yı ekleyin.</string>
+    <string name="glucifer_help_pair">2. Entegrasyonun yapılandırmasını açın. QR kodunu burada tarayın veya tam bağlantı URL’sini yapıştırın. Bu URL’yi gizli tutun.</string>
+    <string name="glucifer_help_test">3. Bu hedefi etkinleştirin ve test mesajı gönderin. Home Assistant içindeki değeri kontrol edin. Değişiklikler otomatik kaydedilir.</string>
+    <string name="glucifer_setup_guide">Kurulum kılavuzunu aç</string>
     <string name="ican_calibration_marker">Kalibrasyon (F6)</string>
     <string name="ican_calibration_status">Kalibrasyon</string>
     <string name="ican_calibration_installed">Yüklendi</string>
@@ -3398,7 +3411,6 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="food_move_up">Yukarı taşı</string>
     <string name="food_move_down">Aşağı taşı</string>
     <string name="scan_sensor_qr">Sensör QR kodunu tara</string>
-    <string name="spanish">İspanyolca</string>
     <string name="portuguese_portugal">Portekizce (Portekiz)</string>
     <string name="portuguese_brazil">Portekizce (Brezilya)</string>
     <string name="floating_layout_reading">Okuma</string>
@@ -3799,4 +3811,7 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="wear_alarms_all_enabled">Tüm alarmlar için açık</string>
     <string name="wear_alarms_some_enabled">%2$d alarmdan %1$d tanesi</string>
     <string name="wear_alarms_phone_settings_desc">Eşikler, zamanlamalar ve etkin uyarılar</string>
+    <string name="glucifer_journal_clear_title">Home Assistant günlüğü temizlensin mi?</string>
+    <string name="glucifer_journal_clear_body">Günlük eşitlemesini durdurur ve bir sonraki başarılı bağlantıdan sonra Home Assistant günlük kayıtlarını siler. Glucy kayıtları korunur.</string>
+    <string name="glucifer_journal_clear_action">Temizle ve eşitlemeyi durdur</string>
 </resources>

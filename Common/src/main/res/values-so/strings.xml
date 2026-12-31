@@ -547,7 +547,6 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="sensor_reading_age_minutes">%1$dm</string>
     <string name="select_unit">Xulo Unug</string>
     <string name="select_theme">Dooro Mawduuca</string>
-    <string name="select_language">Dooro Luuqad</string>
     <string name="system_default">Nidaamka Default</string>
     <string name="scanner_label">Sawir qaade</string>
 
@@ -654,6 +653,8 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="libreview_active">U dir LibreView</string>
     <string name="libreview_active_desc">Daar gelinta LibreView</string>
     <string name="libreview_current">Muuji Gulukooska Hadda</string>
+    <string name="libreview_current_desc">Akhrisyada cusub ayaa bilaabi kara dirista.</string>
+    <string name="libreview_current_history">Labada xaaladoodba taariikhda waa la diraa.</string>
     <string name="libreview_is_viewed">U calaamadee sidii loo arkay</string>
     <string name="libreview_send_numbers">Soo dir Insulin/Carbs</string>
     <string name="libreview_send_now">Hadda dir</string>
@@ -953,6 +954,8 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="batch_code_label">Koodhka Dufcaddii (10)</string>
     <string name="batch_code_supporting">Koodhka koowaad ee summada (8-16 chars), tusaale. %1$s</string>
     <string name="serial_number_label">Lambarka Taxanaha ah</string>
+    <string name="field_example">Tusaale ahaan, %1$s</string>
+    <string name="field_read_only">Akhris keliya</string>
     <string name="serial_number_supporting">Koodhka labaad (10-20 chars), tusaale. %1$s</string>
     <string name="confirm">Xaqiiji</string>
 
@@ -1363,8 +1366,6 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="size_label">Cabbirka</string>
     <string name="sp_value">%1$d sp</string>
     <string name="font_weight_label">Miisaanka farta</string>
-    <string name="regular">Joogto ah</string>
-    <string name="medium">Dhexdhexaad</string>
     <string name="DeviceList">Liiska Qalabka</string>
     <string name="GlucoseMeter">Mitirka gulukoosta</string>
     <string name="GlucoseMeterList">Liiska mitirka gulukoosta</string>
@@ -1374,14 +1375,12 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="Nightscouthelp">Caawinta Nightscoout</string>
     <string name="about">Ku saabsan</string>
     <string name="active_positions_randomized">Jagooyinka firfircoon (la kala sooc lahayn)</string>
-    <string name="active_time_range">Kala duwanaanshaha waqtiga firfircoon</string>
     <string name="add_custom_sound">Ku dar codka gaarka ah</string>
     <string name="addconnection">Isku xidhka</string>
     <string name="adjust_sensor_readings">Hagaaji akhrinta dareenka</string>
     <string name="advancedAlarmshelp">Caawinta Digniinaha Sare</string>
     <string name="aidex_probe_scanning">Sawirka aaladaha AiDex…</string>
     <string name="alarmhelp">Caawinta digniinta</string>
-    <string name="alert_name_example">tusaale. Ifafaalaha waaberiga</string>
     <string name="all_calibrations_cleared">Dhammaan cabbirada waa la nadiifiyey</string>
     <string name="anchor">Barroosin</string>
     <string name="api_secret_label">API qarsoodi ah</string>
@@ -1407,7 +1406,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="anytime_calibration_after_24h_status">Qalabaynta lama heli karo kahor 24h</string>
     <string name="anytime_calibration_unstable_trend_status">Hagaajinta lama heli karo; sug isbeddel deggan (→)</string>
     <string name="anytime_calibration_noisy_status">Hagaajinta lama heli karo; buuqa calaamadda aad buu u sarreeyaa</string>
-    <string name="calibrate_sensor_desc">Geli qiimaha gulukoosta dhiigga ee %1$s si aad u cabbirto dareenka</string>
+    <string name="calibrate_sensor_desc">Geli natiijada cabbirka gulukoosta dhiigga farta</string>
     <string name="calibrate_sensor_timing_note">Iska ilaali in aad isku hagaajiso 2 saacadood gudahood cuntada ama insulinta ka dib.</string>
     <string name="calibrate_sensor_title">Calibrate Sensor</string>
     <string name="calibration_deleted">Qalabaynta waa la tirtiray</string>
@@ -1499,14 +1498,12 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="dp_value">%1$d dp</string>
     <string name="dynamic_island_desc">Ku xidho goynta kamarada</string>
     <string name="dynamic_island_mode">Habka Jasiiradda Firfircoon</string>
-    <string name="edit_alert">Wax ka beddel digniinta</string>
     <string name="edit_calibration_title">Tafatir qalabaynta</string>
     <string name="edit_connection">Wax ka beddel xidhiidhka</string>
     <string name="enable_bluetooth_first">Daar Bluetooth marka hore</string>
     <string name="enable_calibration">Daar hagaajinta</string>
     <string name="enable_overlay">Daar dulsaar</string>
     <string name="enable_overlay_desc">Ku muuji dul-saar gulukoosta dul sabeynaya abka kale</string>
-    <string name="end_time_with_value">Dhamaadka: %1$s</string>
     <string name="exchangehelp">Caawinta beddelka</string>
     <string name="experimental">Tijaabi</string>
     <string name="export_complete_csv">Dhoofinta CSV oo Dhamaystiran</string>
@@ -1560,7 +1557,6 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="anytime_sensor_telemetry">Iw/Ib/T</string>
     <string name="nearbypermission">Ogolaansho dhow</string>
     <string name="new_calibration_with_mode">Qalab cusub (%1$s)</string>
-    <string name="new_custom_alert">Digniin caadadii cusub</string>
     <string name="newamount">Lacagta cusub</string>
     <string name="newlabelhelp">Caawinta calaamada cusub</string>
     <string name="nightnumhelp">Caawinta Nightnum</string>
@@ -1677,7 +1673,6 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="shortcuthelp">Caawinta Gaaban</string>
     <string name="show_trend_arrow">Muuji falaarta isbeddelka</string>
     <string name="slope">Jiirada</string>
-    <string name="start_time_with_value">Bilawga: %1$s</string>
     <string name="stathelp">Caawinta Stat</string>
     <string name="staticnum">Staticnum</string>
     <string name="stop">Jooji</string>
@@ -1686,7 +1681,6 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="test_alert">Tijaabi feejignaanta</string>
     <string name="text_alignment">toosinta qoraalka</string>
     <string name="this_action_can_be_undone">Falkan waa laga noqon karaa</string>
-    <string name="threshold_mgdl">Xadka (mg/dL)</string>
     <string name="typography">Qoraalka qoraalka</string>
     <string name="unable_to_open_destination_file">Aan la furi karin faylka loo socdo</string>
     <string name="unable_to_open_source_file">Lama furi karo faylka isha</string>
@@ -1849,7 +1843,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="mq_account_session_valid">Fadhigu waa ansax</string>
     <string name="mq_account_session_invalid">Fadhigu ma ansaxayo</string>
     <string name="mq_manual_calibration_title">Habaynta gacanta</string>
-    <string name="mq_manual_calibration_desc">Deegaanka ilaa Feejig. Geli qiimaha gulukooska farta ku dheggan %1$s. Waxay u baahan tahay xidhmo MQ ah oo dhawaan nool ah.</string>
+    <string name="mq_manual_calibration_desc">Hagaajintu waxay khusaysaa Feejig oo keliya. Geli natiijada cabbirka gulukoosta dhiigga farta. Waxaa loo baahan yahay cabbir toos ah oo dhowaan ka yimid MQ</string>
     <string name="mq_follower_title">raace Glutec</string>
     <string name="mq_follower_desc">Raac akoon kale oo Glutec ah dhexda daruuraha iibiyaha. Daar tan waxay ku abuurtaa dareemaha akhriska-kaliya ee Feejig.</string>
     <string name="mq_follower_account_label">Koontada raacda</string>
@@ -2319,6 +2313,26 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="haptic_profile_steady">Deggan</string>
     <string name="haptic_profile_strong">Xoog badan</string>
     <string name="haptic_profile_escalating">Sii kordhaya</string>
+    <string name="glucifer_delivery_failed">Dirista Glucifer HA way fashilantay; isku day kale ayaa sugaya</string>
+    <string name="glucifer_not_acknowledged">Glucifer HA ma xaqiijin xogta; isku day kale ayaa sugaya</string>
+    <string name="glucifer_qr_confirm">Ma la isticmaalaa qaataha %1$s?</string>
+    <string name="glucifer_journal_help">Waxay dirtaa diiwaannada insuliinta iyo karbohaydraytka marka la abuuro, la beddelo ama la tirtiro. Damintu waxay tirtirtaa diiwaanka Home Assistant marka xiriirka xiga guulaysto.</string>
+    <string name="glucifer_journal_notes">Ku dar qoraallada iyo diiwaannada qoraalka</string>
+    <string name="glucifer_journal_failed">Helitaanka diiwaanka lama xaqiijin</string>
+    <string name="glucifer_description">U dir xogta la doortay Home Assistant</string>
+    <string name="glucifer_glucose_required">Gulukoosta iyo waqtiga cabbirka mar walba waa la diraa. Hoos ka dooro xog kasta iyo digniin kasta oo dheeraad ah.</string>
+    <string name="glucifer_delta">Isbeddelka gulukoosta (5 daqiiqo)</string>
+    <string name="glucifer_rate">Xawaaraha isbeddelka</string>
+    <string name="glucifer_raw">Gulukoosta ceeriin</string>
+    <string name="glucifer_auto">Gulukoosta si toos ah loo saxay</string>
+    <string name="glucifer_fallback_help">Marka muddadan ay dhaafto iyada oo aan diris toos ahi guulaysan, hubi xogta is beddeshay. Xog aan is beddelin lama diro.</string>
+    <string name="glucifer_background_spacing_help">Waxay xaddidaysaa xawaaraha dirista xogta gadaasha ee sugaysa. Ma bilowdo cusboonaysiin xilliyo go’an. Dhacdooyinka tooska ah ayaa mudnaan leh.</string>
+    <string name="glucifer_all_spacing_help">Waxay kala fogaysaa cusboonaysiinta tooska ah iyo codsiyada gadaasha. Xogta sugaysa waxay sugtaa dhammaadka nasashada.</string>
+    <string name="glucifer_all_spacing_title">Nasashada u dhexaysa dhammaan codsiyada</string>
+    <string name="glucifer_live_bypass_help">Shidan: akhrisyada cusub, isbeddellada diiwaanka iyo digniinaha dhaqso ayaa loo diraa, ugu badnaan hal mar ilbiriqsikii. Demman: nasashada hoose iyagana way khusaysaa.</string>
+    <string name="glucifer_phone_battery">Heerka batteriga taleefanka</string>
+    <string name="glucifer_sensor_id">Aqoonsiga dareemaha</string>
+    <string name="glucifer_sensor_generation">Jiilka dareemaha</string>
     <string name="outbound_api_title">Goobaha API</string>
     <string name="outbound_api_desc">Gaarsiinta chatbot iyo webhook oo ku salaysan hordhac</string>
     <string name="outbound_api_settings_title">Goobaha API</string>
@@ -2326,11 +2340,12 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="outbound_api_destinations">Goobaha loo aado</string>
     <string name="outbound_api_add_destination">Ku dar meesha loo socdo</string>
     <string name="outbound_api_no_destinations">Meelo laguma darin</string>
+    <string name="outbound_api_empty_hint">Akhriska gulukoosta u dir bot ama webhook.</string>
     <string name="outbound_api_delete_destination_message">%1$s waa laga saari doonaa</string>
     <string name="outbound_api_destination_name">Magaca meesha</string>
     <string name="outbound_api_preset_custom_json">Qaboojiyaha gaarka ah</string>
     <string name="outbound_api_preset_telegram">Telegram bot</string>
-    <string name="outbound_api_preset_gluco_watch_vk">Fariinta tooska ah ee VK</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · GV kooban</string>
     <string name="outbound_api_preset_vk">Farriinta qoraalka VK</string>
     <string name="outbound_api_provider">Nooca loo socdo</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2348,33 +2363,22 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="outbound_api_message_template">Qaabka fariinta</string>
     <string name="outbound_api_template_desc">Taabo calaamada hoose si aad u geliso</string>
     <string name="outbound_api_insulin_tokens">Noocyada insuliinta</string>
-    <string name="outbound_api_insulin_tokens_desc">Nooc kasta oo insuliin ah oo firfircoon wuxuu leeyahay calaamado qiyaasta ugu dambeysay, waqtigeeda, daqiiqadaha laga soo bilaabo, cutubyada haray iyo wadarta maanta.</string>
+    <string name="outbound_api_insulin_tokens_desc">Nooc kasta oo insuliin ah oo firfircoon wuxuu leeyahay calaamado qiyaasta ugu dambeysay, waqtigeeda, daqiiqadaha laga soo bilaabo, cutubyada haray iyo wadarta maanta</string>
     <string name="outbound_api_min_interval">Muddada ugu yar (daqiiqado)</string>
-    <string name="outbound_api_min_interval_desc">0 waxay dirtaa akhriska tooska ah ee la aqbalo.</string>
-    <string name="outbound_api_trigger">Kicin</string>
-    <string name="outbound_api_change_trigger">Beddel</string>
-    <string name="outbound_api_trigger_always">Akhris kasta oo la aqbalo</string>
-    <string name="outbound_api_trigger_always_desc">Isticmaal kaliya koobabka iyo xadka dhexda.</string>
-    <string name="outbound_api_trigger_at_or_below">Xagga ama ka hooseeya heerka ugu hooseeya</string>
-    <string name="outbound_api_trigger_at_or_below_desc">Soo dir marka gulukoosku uu joogo ama ka hooseeyo qiimaha hoose.</string>
-    <string name="outbound_api_trigger_at_or_above">Xagga ama ka sarreeya heerka ugu sarreeya</string>
-    <string name="outbound_api_trigger_at_or_above_desc">Soo dir marka gulukoosku uu joogo ama ka sarreeyo qiimaha sare.</string>
-    <string name="outbound_api_trigger_outside_range">Ka baxsan xadka hoose/sare</string>
-    <string name="outbound_api_trigger_outside_range_desc">Soo dir marka gulukoosku ka gudbo xadka midkood.</string>
-    <string name="outbound_api_trigger_low_threshold">Xadka hooseeya (%1$s)</string>
-    <string name="outbound_api_trigger_high_threshold">Xadka ugu sarreeya (%1$s)</string>
-    <string name="outbound_api_trigger_summary_always">Akhris kasta oo la aqbalo</string>
-    <string name="outbound_api_trigger_summary_low">Xagga ama ka hooseeya %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_high">At ama ka sareeya %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_range">At ama ka hooseeya %1$s ama xaga ama ka sareeya %2$s %3$s</string>
+    <string name="outbound_api_min_interval_desc">Geli 0 si aan loo xaddidin muddada u dhexaysa dirista</string>
+    <string name="outbound_api_trigger">Goorta la dirayo</string>
+    <string name="outbound_api_trigger_summary_always">Heer kasta oo gulukoos ah</string>
+    <string name="outbound_api_trigger_summary_low">%1$s ama ka hooseeya</string>
+    <string name="outbound_api_trigger_summary_high">%1$s ama ka sarreeya</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s ama ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Xumbo Telegram</string>
     <string name="outbound_api_bubble_refresh_title">Ku cusboonaysii meesha</string>
-    <string name="outbound_api_bubble_refresh_desc">Daaqadda dib-u-cusboonaysiinta dhexdeeda, wax ka beddel isla xumbo intii aad mid cusub soo dhejin lahayd.</string>
+    <string name="outbound_api_bubble_refresh_desc">Daaqadda dib-u-cusboonaysiinta dhexdeeda, wax ka beddel isla xumbo intii aad mid cusub soo dhejin lahayd</string>
     <string name="outbound_api_bubble_refresh_window">Daaqadda dib u cusboonaysii (daqiiqado)</string>
     <string name="outbound_api_bubble_suppress_title">Ka bood haddii qiimihiisu aanu isbeddelin</string>
-    <string name="outbound_api_bubble_suppress_desc">Ka fogow tafatirka xumbo marka akhriskii u dambeeyay uu la mid yahay qiimihii ugu dambeeyay ee la soo diray.</string>
+    <string name="outbound_api_bubble_suppress_desc">Ka fogow tafatirka xumbo marka akhriskii u dambeeyay uu la mid yahay qiimihii ugu dambeeyay ee la soo diray</string>
     <string name="outbound_api_bubble_stale_title">Tus fariinta akhriska ee seegtay markaad aamusan tahay</string>
-    <string name="outbound_api_bubble_stale_desc">Ku dheji fariin taagan ama seegtay haddii wax akhrin cusubi ku iman wakhtiga.</string>
+    <string name="outbound_api_bubble_stale_desc">Ku dheji fariin taagan ama seegtay haddii wax akhrin cusubi ku iman wakhtiga</string>
     <string name="outbound_api_bubble_stale_threshold">Heerka joogsiga (daqiiqado)</string>
     <string name="outbound_api_bubble_missed_threshold">Xadka la seegay (daqiiqado)</string>
     <string name="outbound_api_decrease_value">Hoos u dhig qiimaha</string>
@@ -2407,29 +2411,23 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="api_source_status_config_needed">Geli isha URL</string>
     <string name="api_source_status_no_readings">Wax akhrinta API wali ma jiro</string>
     <string name="api_source_status_sync_failed">Isku xidhka isha API wuu fashilmay</string>
-    <string name="outbound_api_preset_sheet_title">Dooro meel u dejisan</string>
-    <string name="outbound_api_preset_custom_json_desc">Ku dhaji gulukoosta caadiga ah ee JSON meel kasta oo dhamaadka ah</string>
-    <string name="outbound_api_preset_telegram_desc">Ku dir qoraalka Telegram Bot API. URL wuxuu tilmaami karaa gudbinta</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">U dir qoraal GV kooban fariimaha bulshada VK</string>
-    <string name="outbound_api_preset_vk_desc">U dir qoraal gulukoos la akhriyi karo fariimaha bulshada VK</string>
-    <string name="outbound_api_change_preset">Beddel</string>
-    <string name="outbound_api_telegram_recipient_help">Isticmaal aqoonsiga wada sheekaysiga nambarka ah ama @channel name user. Qofku waa inuu marka hore bilaabo bot-ka.</string>
-    <string name="outbound_api_vk_recipient_help">Isticmaal isticmaale VK-ga ama aqoonsiga asaaga ah. Qof kastaa waa inuu marka hore fariin u diraa bulshada.</string>
-    <string name="outbound_api_url_template_help">Waxay taageertaa {calaamad}; Isticmaal URL gudbinta haddii api.telegram.org aan la heli karin.</string>
-    <string name="api_source_preset">Isha hore loo dejiyay</string>
-    <string name="api_source_preset_sheet_title">Dooro horudhaca isha</string>
+    <string name="outbound_api_telegram_recipient_help">Isticmaal aqoonsiga wada sheekaysiga nambarka ah ama @channel name user. Qofku waa inuu marka hore bilaabo bot-ka</string>
+    <string name="outbound_api_vk_recipient_help">Isticmaal isticmaale VK-ga ama aqoonsiga asaaga ah. Qof kastaa waa inuu marka hore fariin u diraa bulshada</string>
+    <string name="outbound_api_url_template_help">Waxay taageertaa {calaamad}; Isticmaal URL gudbinta haddii api.telegram.org aan la heli karin</string>
+    <string name="api_source_import_readings">Soo geli akhrisyada</string>
+    <string name="api_source_preset">Dejin hore</string>
     <string name="api_source_preset_custom_json">Meesha ugu dambeysa ee JSON</string>
-    <string name="api_source_preset_custom_json_desc">Ra\'yi ururin URL soo celiya qorshaha gulukoosta JSON ee caadiga ah.</string>
+    <string name="api_source_preset_custom_json_desc">Ra\'yi ururin URL soo celiya qorshaha gulukoosta JSON ee caadiga ah</string>
     <string name="api_source_preset_telegram">Wixii ku soo kordha Telegram bot</string>
-    <string name="api_source_preset_telegram_desc">Poll Telegram bot bot cusboonaysiinta oo soo deji JSON ama akhrinta GV kooban.</string>
+    <string name="api_source_preset_telegram_desc">Poll Telegram bot bot cusboonaysiinta oo soo deji JSON ama akhrinta GV kooban</string>
     <string name="api_source_preset_vk_direct">Taariikhda fariinta tooska ah ee VK</string>
-    <string name="api_source_preset_vk_direct_desc">Codbixinta farriimaha VK oo soo deji akhrinta GV ee kooban.</string>
+    <string name="api_source_preset_vk_direct_desc">Codbixinta farriimaha VK oo soo deji akhrinta GV ee kooban</string>
     <string name="api_source_vk_token">VK calaamad</string>
     <string name="api_source_vk_sender_id">Aqoonsiga soo dirida ama asaagga</string>
-    <string name="api_source_vk_note">Wuxuu adeegsadaa farriimaha VK-ga kooban. Farriimaha ka weyn 24 saacadood way baabi karaan.</string>
+    <string name="api_source_vk_note">Wuxuu adeegsadaa farriimaha VK-ga kooban. Farriimaha ka weyn 24 saacadood way baabi karaan</string>
     <string name="api_source_telegram_token">Telegram bot token</string>
     <string name="api_source_telegram_chat_ids">Aqoonsiga wada sheekaysiga la oggol yahay</string>
-    <string name="api_source_telegram_note">Telegram waxa uu hayaa cusboonaysiinta bot ilaa 24 saacadood. Geli hal ama in ka badan IDs/magacyada isticmaalayaasha kuwaas oo fariimaha bot-ka la soo dejiyo.</string>
+    <string name="api_source_telegram_note">Telegram waxa uu hayaa cusboonaysiinta bot ilaa 24 saacadood. Geli hal ama in ka badan IDs/magacyada isticmaalayaasha kuwaas oo fariimaha bot-ka la soo dejiyo</string>
     <string name="voice_schedule_title">Jadwalka hadalka</string>
     <string name="voice_schedule_desc">Kaliya ku hadal akhrinta inta lagu jiro wakhtigan daaqada</string>
     <string name="voice_schedule_from">Ka</string>
@@ -2754,6 +2752,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="outbound_api_preset_sms">SMS degdeg ah</string>
     <string name="outbound_api_sms_removed">App-kani hadda SMS ma diro. Cidna fariin ma heli doonto haddii digniin aan laga jawaabin. Qoraalkan waad tirtiri kartaa.</string>
     <string name="sms_contact_label">Magaca (ikhtiyaari)</string>
+    <string name="sms_contact_invalid">Geli lambar taleefan sax ah</string>
 
     <!-- In-app updates (GitHub releases) -->
     <string name="app_updates_title">Cusboonaysiinta abka</string>
@@ -2792,7 +2791,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="app_updates_verifying_title">Soo dejinta ayaa la hubinayaa</string>
     <string name="app_updates_verifying_body">Saxeexa iyo nooca ayaa la hubinayaa ka hor rakibaadda.</string>
     <string name="app_updates_ready_title">%1$s waa diyaar u yahay rakibaad</string>
-    <string name="app_updates_ready_body">Android ayaa ku weydiin doona xaqiijin. Feejig wuu xirmi doonaa oo dib u furmi doonaa; xiriirka dareemayaasha ayaa iskiis u soo noqonaya.</string>
+    <string name="app_updates_ready_body">Android ayaa ku weydiin doona xaqiijin</string>
     <string name="app_updates_up_to_date_title">Waxaad haysataa nooca ugu dambeeyay</string>
     <string name="app_updates_last_checked">Markii ugu dambeysay la hubiyay %1$s</string>
     <string name="app_updates_never_checked">waligeed</string>
@@ -2878,6 +2877,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     </plurals>
     <string name="status_watch_reading">Saacaddu waxay akhrinaysaa dareemahan</string>
     <string name="return_sensor_to_phone">Dareemaha ku celi telefoonka</string>
+    <string name="sibionics_v3_return_to_phone">Dareemaha ku celi telefoonka oo dami isbeddelka otomaatiga ah ka hor intaadan beddelin Adaptive V3.</string>
     <string name="clone_take_over_sensor">La wareeg dareemaha</string>
     <string name="clone_return_sensor_to_sender">Dareemaha u celi diraha</string>
     <string name="wear_prediction_title">Saadaal</string>
@@ -2971,6 +2971,8 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="quiet_window_select_end_time">Aamusan ilaa</string>
     <string name="sibionics_adaptive_v2">Adaptive V2 (tijaabo)</string>
     <string name="sibionics_adaptive_v2_desc">Qiyaas madaxbannaan oo xaaladda dareemaha leh kala duwanaansho suurtogal ah</string>
+    <string name="sibionics_adaptive_v3">Adaptive V3 (tijaabo, algooritam furan)</string>
+    <string name="sibionics_adaptive_v3_desc">Qaab fiisigis furan oo leh kala duwanaansho suurtogal ah</string>
     <string name="glucose_likely_range">Kala duwanaanshaha suurtogalka ah</string>
     <string name="glucose_likely_range_value">kala duwanaansho suurtogal ah %1$s–%2$s</string>
     <string name="glucose_estimated">Sonkorta la qiyaasay</string>
@@ -3236,7 +3238,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="dexcom_share_warning">Interface aan rasmi ahayn: Dexcom wuu beddeli karaa ama xannibi karaa wakhti kasta. Tani maaha hawl qalab caafimaad.</string>
     <string name="stream_history_mode">Gudbin+Taariikh</string>
     <string name="history_stream_mode">Taariikh+Gudbin</string>
-    <string name="libre_history_mode_caption">Taariikhdu waa qiimaha dareemaha laftiisa, oo la kaydiyo 15-kii daqiiqo kasta, kana dambeeya gudbinta qiyaastii 16 daqiiqo. Ilaa taariikhda daqiiqad timaado, gudbintu ayaa meesheeda gasha.</string>
+    <string name="libre_history_mode_caption">Gudbintu waxay muujisaa akhrisyada hadda. Dareemuhu wuxuu kaydiyaa taariikhda 15-kii daqiiqoba; waxay timaaddaa qiyaastii 16 daqiiqo ka dib. Hababka la isku daray, isha koowaad ayaa ugu muhiimsan. Gudbinta ayaa la isticmaalaa ilaa taariikhdu timaaddo.</string>
     <!-- Settings tab -->
     <string name="settings_section_display">Muuqaal</string>
     <string name="settings_section_sharing">Wadaagid</string>
@@ -3401,6 +3403,17 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     </plurals>
     <string name="nightscout_upload_sensor_start">Dir bilowga dareemaha</string>
     <string name="nightscout_upload_sensor_start_desc">Dir dhacdada Sensor Start ee dareeme kasta (daʼda, nooca iyo lambarka taxanaha)</string>
+
+    <!-- Glucifer setup and compact destination controls. -->
+    <string name="glucifer_data_title">Xog dheeraad ah</string>
+    <string name="glucifer_live_short">Isbeddellada isla markiiba dir</string>
+    <string name="glucifer_spacing_summary">Ugu yaraan %1$s u dhexeeya codsiyada</string>
+    <string name="glucifer_fallback_short">Hubin ka dib firfircooni la’aan</string>
+    <string name="glucifer_spacing_short">Kala fogaanta codsiyada gadaasha</string>
+    <string name="glucifer_help_install">1. Home Assistant gudaheeda, ku dar pannal/glucifer-ha HACS sida isdhexgal gaar ah. Ku rakib, dib u bilow, ka dibna ku dar Glucifer HA qaybta Qalabka iyo adeegyada.</string>
+    <string name="glucifer_help_pair">2. Fur dejinta isdhexgalka. Halkan ku sawir koodhka QR ama ku dheji URL-ka isku xirka oo buuxa. URL-kan sir ka dhig.</string>
+    <string name="glucifer_help_test">3. Daar bartilmaameedkan oo dir farriin tijaabo ah. Ka hubi qiimaha Home Assistant. Isbeddellada si toos ah ayaa loo kaydiyaa.</string>
+    <string name="glucifer_setup_guide">Fur hagaha dejinta</string>
     <string name="ican_calibration_marker">Qalabayn (F6)</string>
     <string name="ican_calibration_status">Qalabayn</string>
     <string name="ican_calibration_installed">Waa la rakibay</string>
@@ -3554,7 +3567,6 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="food_reorder">Dib u kala hagaaji cuntada</string>
     <string name="food_move_up">Kor u dhaqaaji</string>
     <string name="food_move_down">Hoos u dhaqaaji</string>
-    <string name="spanish">Isbaanish</string>
     <string name="portuguese_portugal">Bortuqiis (Bortuqaal)</string>
     <string name="portuguese_brazil">Bortuqiis (Baraasiil)</string>
     <string name="floating_layout_reading">Akhris</string>
@@ -3987,4 +3999,7 @@ Marka la cadaadiyo OK waxay dhalin doontaa xidhiidh teleefankan oo waxa ay soo b
     <string name="wear_alarms_all_enabled">Shidan dhammaan digniinaha</string>
     <string name="wear_alarms_some_enabled">%1$d ka mid ah %2$d digniinood</string>
     <string name="wear_alarms_phone_settings_desc">Xuduudaha, jadwallada, iyo digniinaha shidan</string>
+    <string name="glucifer_journal_clear_title">Ma tirtirtaa diiwaanka Home Assistant?</string>
+    <string name="glucifer_journal_clear_body">Waxay joojinaysaa isku-dubaridka diiwaanka, waxayna tirtiraysaa qoraallada ku jira Home Assistant ka dib isku-xirka xiga ee guulaysta. Qoraallada Feejig way sii jiraan.</string>
+    <string name="glucifer_journal_clear_action">Tirtir oo jooji isku-dubaridka</string>
 </resources>

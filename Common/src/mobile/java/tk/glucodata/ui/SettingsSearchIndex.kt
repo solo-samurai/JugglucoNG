@@ -138,6 +138,7 @@ internal enum class SettingsSearchCondition {
     /** Restricted mode's fingerprint unlock, on a phone that has biometrics set up. */
     RESTRICTED_BIOMETRICS,
 
+
     /** Dose hint horizon, shown while dose hints are on. */
     DOSE_HINTS,
 

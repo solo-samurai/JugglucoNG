@@ -33,6 +33,14 @@ class SettingsSearchResolveTests {
     }
 
     @Test
+    fun inherentMediaButtonSilenceHasNoPreferenceOrSearchRow() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val resourcePackage = context.resources.getResourcePackageName(R.string.glucose_alerts_title)
+        assertEquals(0, context.resources.getIdentifier("media_button_silence", "string", resourcePackage))
+        assertEquals(0, context.resources.getIdentifier("media_button_silence_desc", "string", resourcePackage))
+    }
+
+    @Test
     fun watchAlarmsOpensWatchAlarmSettingsEvenWithoutAConnectedWatch() {
         val result = checkNotNull(resolve(shown = false).of(R.string.wear_alarms_title))
         assertEquals(SettingsSearchTarget.Route("settings/watch/wearos-alerts"), result.entry.target)

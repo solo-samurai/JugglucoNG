@@ -353,7 +353,6 @@
     <string name="sensor_reading_age_minutes">%1$dм</string>
     <string name="select_unit">Выберите единицу</string>
     <string name="select_theme">Выберите тему</string>
-    <string name="select_language">Выберите язык</string>
     <string name="system_default">Как в системе</string>
 
     <!-- Debug Settings Strings -->
@@ -424,6 +423,8 @@
     <string name="libreview_active">Отправлять в LibreView</string>
     <string name="libreview_active_desc">Включить загрузку в LibreView</string>
     <string name="libreview_current">Показывать текущую глюкозу</string>
+    <string name="libreview_current_desc">Новые показания могут запускать отправку.</string>
+    <string name="libreview_current_history">История отправляется в обоих случаях.</string>
     <string name="libreview_is_viewed">Отмечать как просмотренные</string>
     <string name="libreview_send_numbers">Отправлять инсулин/углеводы</string>
     <string name="libreview_send_now">Отправить сейчас</string>
@@ -528,6 +529,8 @@
     <string name="batch_code_label">Код партии (10)</string>
     <string name="batch_code_supporting">Первый код на этикетке (8-16 симв.), напр. %1$s</string>
     <string name="serial_number_label">Серийный номер</string>
+    <string name="field_example">Например, %1$s</string>
+    <string name="field_read_only">Только для чтения</string>
     <string name="serial_number_supporting">Второй код (10-20 симв.), напр. %1$s</string>
     <string name="confirm">Подтвердить</string>
     <string name="enter_transmitter_code">Введите код трансмиттера</string>
@@ -1052,7 +1055,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Непрозрачность фона</string>
-    <string name="calibrate_sensor_desc">Enter a blood glucose value in %1$s to calibrate the sensor.</string>
+    <string name="calibrate_sensor_desc">Введите результат измерения глюкозы из пальца</string>
     <string name="calibrate_sensor_timing_note">Не калибруйте в течение 2 часов после еды или инсулина.</string>
     <string name="calibration_with_mode">Калибровка (%1$s)</string>
     <string name="calibration_model_table_action">Открыть данные калибровки</string>
@@ -1117,7 +1120,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="disabled_calibrations_count">Отключенные калибровки: %1$d</string>
     <string name="disabled_count">Отключено: %1$d</string>
     <string name="dp_value">%1$d дп</string>
-    <string name="end_time_with_value">Конец: %1$s</string>
     <string name="export_failed_with_error">Не удалось экспортировать: %1$s</string>
     <string name="gap_width_label">Ширина зазора</string>
     <string name="glucose_with_unit">Глюкоза (%1$s)</string>
@@ -1129,7 +1131,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mirror_error_with_code">Ошибка зеркала (%1$d)</string>
     <string name="new_calibration_with_mode">Новая калибровка (%1$s)</string>
     <string name="selected_count">Выбрано (%1$d)</string>
-    <string name="start_time_with_value">Начало: %1$s</string>
     <string name="vertical_offset_dp">Вертикальное смещение: %1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1209,8 +1210,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="size_label">Размер</string>
     <string name="sp_value">%1$d сп</string>
     <string name="font_weight_label">Вес шрифта</string>
-    <string name="regular">Обычный</string>
-    <string name="medium">Средний</string>
     <string name="DeviceList">Список устройств</string>
     <string name="GlucoseMeter">Глюкометр</string>
     <string name="GlucoseMeterList">Список глюкометров</string>
@@ -1220,14 +1219,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="Nightscouthelp">Помощь Nightscout</string>
     <string name="about">О</string>
     <string name="active_positions_randomized">Активные позиции (рандомизированные)</string>
-    <string name="active_time_range">Активный диапазон времени</string>
     <string name="add_custom_sound">Добавить собственный звук</string>
     <string name="addconnection">Добавить соединение</string>
     <string name="adjust_sensor_readings">Отрегулируйте показания датчика</string>
     <string name="advancedAlarmshelp">Расширенная справка по сигналам тревоги</string>
     <string name="aidex_probe_scanning">Сканирование устройств AiDex…</string>
     <string name="alarmhelp">Помощь по тревоге</string>
-    <string name="alert_name_example">например Феномен рассвета</string>
     <string name="all_calibrations_cleared">Все калибровки удалены</string>
     <string name="anchor">Якорь</string>
     <string name="api_secret_label">Секрет API</string>
@@ -1279,7 +1276,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="disturbhelp">Справка по беспокойству</string>
     <string name="dynamic_island_desc">Док-станция с вырезом для камеры</string>
     <string name="dynamic_island_mode">Режим динамического острова</string>
-    <string name="edit_alert">Изменить оповещение</string>
     <string name="edit_calibration_title">Редактировать калибровку</string>
     <string name="edit_connection">Изменить соединение</string>
     <string name="enable_bluetooth_first">Сначала включите Bluetooth</string>
@@ -1333,7 +1329,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="model">Модель</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">Разрешение поблизости</string>
-    <string name="new_custom_alert">Новое персонализированное оповещение</string>
     <string name="newamount">Новая сумма</string>
     <string name="newlabelhelp">Справка по Newlabel</string>
     <string name="nightnumhelp">Помощь Найтнума</string>
@@ -1420,7 +1415,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="test_alert">Тестовое оповещение</string>
     <string name="text_alignment">Выравнивание текста</string>
     <string name="this_action_can_be_undone">Это действие можно отменить.</string>
-    <string name="threshold_mgdl">Порог (мг/дл)</string>
     <string name="typography">Типография</string>
     <string name="unable_to_open_destination_file">Невозможно открыть файл назначения</string>
     <string name="unable_to_open_source_file">Невозможно открыть исходный файл</string>
@@ -1634,7 +1628,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mq_account_session_valid">Сессия действительна</string>
     <string name="mq_account_session_invalid">Сессия недействительна</string>
     <string name="mq_manual_calibration_title">Ручная калибровка</string>
-    <string name="mq_manual_calibration_desc">Локально в Glucy. Введите значение глюкозы из пальца в %1$s. Нужен свежий живой пакет MQ.</string>
+    <string name="mq_manual_calibration_desc">Калибровка действует только в Glucy. Введите результат измерения глюкозы из пальца. Нужно недавнее показание MQ в реальном времени</string>
     <string name="mq_follower_title">Наблюдатель Glutec</string>
     <string name="mq_follower_desc">Следите за другим аккаунтом Glutec через облако производителя. При включении в Glucy создается датчик-наблюдатель только для чтения.</string>
     <string name="mq_follower_account_label">Аккаунт для наблюдения</string>
@@ -2055,6 +2049,26 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="haptic_profile_steady">Ровная</string>
     <string name="haptic_profile_strong">Сильная</string>
     <string name="haptic_profile_escalating">Нарастающая</string>
+    <string name="glucifer_delivery_failed">Ошибка отправки в Glucifer HA; ожидается повторная попытка</string>
+    <string name="glucifer_not_acknowledged">Glucifer HA не подтвердил данные; ожидается повторная попытка</string>
+    <string name="glucifer_qr_confirm">Использовать приёмник по адресу %1$s?</string>
+    <string name="glucifer_journal_help">Отправляет записи инсулина и углеводов при создании, изменении или удалении. Выключение очищает дневник в Home Assistant после следующего успешного подключения.</string>
+    <string name="glucifer_journal_notes">Включать заметки и записи заметок</string>
+    <string name="glucifer_journal_failed">Получение дневника не подтверждено</string>
+    <string name="glucifer_description">Отправлять выбранные данные в Home Assistant</string>
+    <string name="glucifer_glucose_required">Глюкоза и время измерения отправляются всегда. Ниже выберите каждое дополнительное поле и оповещение.</string>
+    <string name="glucifer_delta">Изменение глюкозы (5 мин)</string>
+    <string name="glucifer_rate">Скорость изменения</string>
+    <string name="glucifer_raw">Исходная глюкоза</string>
+    <string name="glucifer_auto">Автоматически откалиброванная глюкоза</string>
+    <string name="glucifer_fallback_help">После этого времени без успешной отправки текущих данных проверять изменения. Неизменённые данные не отправляются.</string>
+    <string name="glucifer_background_spacing_help">Ограничивает скорость отправки фоновых данных в очереди. Не запускает периодические обновления. События в реальном времени имеют приоритет.</string>
+    <string name="glucifer_all_spacing_help">Задаёт паузу между текущими обновлениями и фоновыми запросами. Ожидающие обновления отправляются после паузы.</string>
+    <string name="glucifer_all_spacing_title">Пауза между всеми запросами</string>
+    <string name="glucifer_live_bypass_help">Вкл.: новые показания, изменения дневника и тревоги отправляются быстро, не чаще раза в секунду. Выкл.: к ним также применяется пауза ниже.</string>
+    <string name="glucifer_phone_battery">Уровень заряда телефона</string>
+    <string name="glucifer_sensor_id">Идентификатор сенсора</string>
+    <string name="glucifer_sensor_generation">Поколение сенсора</string>
     <string name="outbound_api_title">Назначения API</string>
     <string name="outbound_api_desc">Доставка в чат-боты и webhooks на основе пресетов</string>
     <string name="outbound_api_settings_title">Назначения API</string>
@@ -2062,11 +2076,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destinations">Назначения</string>
     <string name="outbound_api_add_destination">Добавить назначение</string>
     <string name="outbound_api_no_destinations">Назначения не добавлены</string>
+    <string name="outbound_api_empty_hint">Отправляйте показания глюкозы боту или на вебхук.</string>
     <string name="outbound_api_delete_destination_message">%1$s будет удалено.</string>
     <string name="outbound_api_destination_name">Название назначения</string>
     <string name="outbound_api_preset_custom_json">Свой webhook</string>
     <string name="outbound_api_preset_telegram">Бот Telegram</string>
-    <string name="outbound_api_preset_gluco_watch_vk">Личное сообщение VK</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · Компактный GV</string>
     <string name="outbound_api_preset_vk">Текстовое сообщение VK</string>
     <string name="outbound_api_provider">Тип назначения</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2082,35 +2097,24 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_headers">Заголовки</string>
     <string name="outbound_api_headers_placeholder">Authorization: Bearer token</string>
     <string name="outbound_api_message_template">Шаблон сообщения</string>
-    <string name="outbound_api_template_desc">Нажмите токен ниже, чтобы вставить его.</string>
+    <string name="outbound_api_template_desc">Нажмите токен ниже, чтобы вставить его</string>
     <string name="outbound_api_insulin_tokens">Типы инсулина</string>
-    <string name="outbound_api_insulin_tokens_desc">У каждого активного типа инсулина есть токены для последней дозы, её времени, минут с момента ввода, остатка единиц и суммы за сегодня.</string>
+    <string name="outbound_api_insulin_tokens_desc">У каждого активного типа инсулина есть токены для последней дозы, её времени, минут с момента ввода, остатка единиц и суммы за сегодня</string>
     <string name="outbound_api_min_interval">Минимальный интервал (минуты)</string>
-    <string name="outbound_api_min_interval_desc">0 отправляет каждое принятое текущее показание.</string>
-    <string name="outbound_api_trigger">Триггер</string>
-    <string name="outbound_api_change_trigger">Изменить</string>
-    <string name="outbound_api_trigger_always">Каждое принятое показание</string>
-    <string name="outbound_api_trigger_always_desc">Использовать только ограничения дублей и интервала.</string>
-    <string name="outbound_api_trigger_at_or_below">На нижнем пороге или ниже</string>
-    <string name="outbound_api_trigger_at_or_below_desc">Отправлять, когда глюкоза на нижнем значении или ниже.</string>
-    <string name="outbound_api_trigger_at_or_above">На верхнем пороге или выше</string>
-    <string name="outbound_api_trigger_at_or_above_desc">Отправлять, когда глюкоза на верхнем значении или выше.</string>
-    <string name="outbound_api_trigger_outside_range">Вне нижнего/верхнего диапазона</string>
-    <string name="outbound_api_trigger_outside_range_desc">Отправлять, когда глюкоза пересекает любой порог.</string>
-    <string name="outbound_api_trigger_low_threshold">Нижний порог (%1$s)</string>
-    <string name="outbound_api_trigger_high_threshold">Верхний порог (%1$s)</string>
-    <string name="outbound_api_trigger_summary_always">Каждое принятое показание</string>
-    <string name="outbound_api_trigger_summary_low">На уровне %1$s %2$s или ниже</string>
-    <string name="outbound_api_trigger_summary_high">На уровне %1$s %2$s или выше</string>
-    <string name="outbound_api_trigger_summary_range">На уровне %1$s или ниже, либо на уровне %2$s %3$s или выше</string>
+    <string name="outbound_api_min_interval_desc">Введите 0, чтобы убрать минимальный интервал</string>
+    <string name="outbound_api_trigger">Когда отправлять</string>
+    <string name="outbound_api_trigger_summary_always">Любой уровень глюкозы</string>
+    <string name="outbound_api_trigger_summary_low">На уровне %1$s или ниже</string>
+    <string name="outbound_api_trigger_summary_high">На уровне %1$s или выше</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s или ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Пузырь Telegram</string>
     <string name="outbound_api_bubble_refresh_title">Обновлять на месте</string>
-    <string name="outbound_api_bubble_refresh_desc">В течение окна обновления редактировать то же сообщение, а не отправлять новое.</string>
+    <string name="outbound_api_bubble_refresh_desc">В течение окна обновления редактировать то же сообщение, а не отправлять новое</string>
     <string name="outbound_api_bubble_refresh_window">Окно обновления (минуты)</string>
     <string name="outbound_api_bubble_suppress_title">Пропускать, если значение не изменилось</string>
-    <string name="outbound_api_bubble_suppress_desc">Не редактировать сообщение, если последнее показание совпадает с последним отправленным значением.</string>
+    <string name="outbound_api_bubble_suppress_desc">Не редактировать сообщение, если последнее показание совпадает с последним отправленным значением</string>
     <string name="outbound_api_bubble_stale_title">Показывать сообщение о пропущенном показании при тишине</string>
-    <string name="outbound_api_bubble_stale_desc">Отправлять сообщение об устаревшем или пропущенном показании, если новое показание не пришло вовремя.</string>
+    <string name="outbound_api_bubble_stale_desc">Отправлять сообщение об устаревшем или пропущенном показании, если новое показание не пришло вовремя</string>
     <string name="outbound_api_bubble_stale_threshold">Порог устаревания (минуты)</string>
     <string name="outbound_api_bubble_missed_threshold">Порог пропуска (минуты)</string>
     <string name="outbound_api_decrease_value">Уменьшить значение</string>
@@ -2158,7 +2162,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_format_json">JSON глюкозы</string>
     <string name="api_source_format_gluco_watch">Компактный текст VK</string>
     <string name="api_source_poll_seconds">Интервал опроса (секунды)</string>
-    <string name="api_source_poll_seconds_desc">Минимум 30 секунд.</string>
+    <string name="api_source_poll_seconds_desc">Минимум 30 секунд</string>
     <string name="api_source_status_idle">Источник API бездействует</string>
     <string name="api_source_status_following">Получение из источника API</string>
     <string name="api_source_status_syncing">Обновление источника API</string>
@@ -2166,29 +2170,23 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_status_config_needed">Введите URL источника</string>
     <string name="api_source_status_no_readings">Показаний API пока нет</string>
     <string name="api_source_status_sync_failed">Сбой синхронизации источника API</string>
-    <string name="outbound_api_preset_sheet_title">Выберите пресет назначения</string>
-    <string name="outbound_api_preset_custom_json_desc">POST нормализованного JSON глюкозы на любой endpoint</string>
-    <string name="outbound_api_preset_telegram_desc">Отправка текста через Telegram Bot API. URL можно заменить на relay</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">Отправка компактного текста GV через сообщения сообщества VK</string>
-    <string name="outbound_api_preset_vk_desc">Отправка читаемого текста глюкозы через сообщения сообщества VK</string>
-    <string name="outbound_api_change_preset">Изменить</string>
-    <string name="outbound_api_telegram_recipient_help">Используйте числовой chat ID или @имя_канала. Пользователь должен сначала написать боту.</string>
-    <string name="outbound_api_vk_recipient_help">Используйте числовые ID пользователей или peer ID VK. Каждый получатель должен сначала написать сообществу.</string>
-    <string name="outbound_api_url_template_help">Поддерживает {token}; используйте relay URL, если api.telegram.org недоступен.</string>
-    <string name="api_source_preset">Пресет источника</string>
-    <string name="api_source_preset_sheet_title">Выберите пресет источника</string>
+    <string name="outbound_api_telegram_recipient_help">Используйте числовой chat ID или @имя_канала. Пользователь должен сначала написать боту</string>
+    <string name="outbound_api_vk_recipient_help">Используйте числовые ID пользователей или peer ID VK. Каждый получатель должен сначала написать сообществу</string>
+    <string name="outbound_api_url_template_help">Поддерживает {token}; используйте relay URL, если api.telegram.org недоступен</string>
+    <string name="api_source_import_readings">Импорт показаний</string>
+    <string name="api_source_preset">Пресет</string>
     <string name="api_source_preset_custom_json">Свой JSON endpoint</string>
-    <string name="api_source_preset_custom_json_desc">Опрос URL, который возвращает нормализованную JSON-схему глюкозы.</string>
+    <string name="api_source_preset_custom_json_desc">Опрос URL, который возвращает нормализованную JSON-схему глюкозы</string>
     <string name="api_source_preset_telegram">Обновления Telegram-бота</string>
-    <string name="api_source_preset_telegram_desc">Опрос обновлений Telegram-бота и импорт JSON или компактных GV-показаний.</string>
+    <string name="api_source_preset_telegram_desc">Опрос обновлений Telegram-бота и импорт JSON или компактных GV-показаний</string>
     <string name="api_source_preset_vk_direct">История личных сообщений VK</string>
-    <string name="api_source_preset_vk_direct_desc">Опрос сообщений VK и импорт компактных значений GV.</string>
+    <string name="api_source_preset_vk_direct_desc">Опрос сообщений VK и импорт компактных значений GV</string>
     <string name="api_source_vk_token">Токен VK</string>
     <string name="api_source_vk_sender_id">ID отправителя или peer ID</string>
-    <string name="api_source_vk_note">Использует компактные сообщения VK. Сообщения старше 24 часов могут исчезать.</string>
+    <string name="api_source_vk_note">Использует компактные сообщения VK. Сообщения старше 24 часов могут исчезать</string>
     <string name="api_source_telegram_token">Токен Telegram-бота</string>
     <string name="api_source_telegram_chat_ids">Разрешённые chat ID</string>
-    <string name="api_source_telegram_note">Telegram хранит обновления бота до 24 часов. Укажите один или несколько chat ID/имён пользователей, сообщения которых можно импортировать.</string>
+    <string name="api_source_telegram_note">Telegram хранит обновления бота до 24 часов. Укажите один или несколько chat ID/имён пользователей, сообщения которых можно импортировать</string>
     <string name="status_waiting_for_data">Подключено, ожидание данных…</string>
     <string name="status_sensor_not_found">Датчик не найден поблизости</string>
     <string name="status_auth_failed">Ошибка аутентификации</string>
@@ -2636,6 +2634,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_preset_sms">Экстренные SMS</string>
     <string name="outbound_api_sms_removed">Это приложение больше не отправляет SMS. Никто не получит сообщение, если на тревогу не ответят. Эту запись можно удалить.</string>
     <string name="sms_contact_label">Имя (необязательно)</string>
+    <string name="sms_contact_invalid">Введите корректный номер телефона</string>
 
     <!-- In-app updates (GitHub releases) -->
     <string name="app_updates_title">Обновления приложения</string>
@@ -2674,7 +2673,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="app_updates_verifying_title">Проверка загрузки</string>
     <string name="app_updates_verifying_body">Проверяем подпись и версию перед установкой.</string>
     <string name="app_updates_ready_title">%1$s готова к установке</string>
-    <string name="app_updates_ready_body">Android попросит подтверждение. Glucy закроется и откроется снова; связь с сенсорами восстановится сама.</string>
+    <string name="app_updates_ready_body">Android попросит подтверждение</string>
     <string name="app_updates_up_to_date_title">У вас последняя версия</string>
     <string name="app_updates_last_checked">Последняя проверка: %1$s</string>
     <string name="app_updates_never_checked">никогда</string>
@@ -2764,6 +2763,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     </plurals>
     <string name="status_watch_reading">Часы читают этот датчик</string>
     <string name="return_sensor_to_phone">Вернуть датчик на телефон</string>
+    <string name="sibionics_v3_return_to_phone">Верните датчик на телефон и отключите автоматическое переключение перед изменением Adaptive V3.</string>
     <string name="clone_take_over_sensor">Забрать датчик</string>
     <string name="clone_return_sensor_to_sender">Вернуть датчик отправителю</string>
     <string name="wear_prediction_title">Прогноз</string>
@@ -2863,6 +2863,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="quiet_window_select_end_time">Без звука до</string>
     <string name="sibionics_adaptive_v2">Adaptive V2 (экспериментально)</string>
     <string name="sibionics_adaptive_v2_desc">Независимая оценка состояния датчика с вероятным диапазоном</string>
+    <string name="sibionics_adaptive_v3">Adaptive V3 (экспериментально, без алгоритма производителя)</string>
+    <string name="sibionics_adaptive_v3_desc">Открытая физическая модель с вероятным диапазоном</string>
     <string name="glucose_likely_range">Вероятный диапазон</string>
     <string name="glucose_likely_range_value">вероятный диапазон %1$s–%2$s</string>
     <string name="glucose_estimated">Оценка глюкозы</string>
@@ -3098,7 +3100,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="alert_sound_volume">Громкость звука тревоги</string>
     <string name="stream_history_mode">Поток+История</string>
     <string name="history_stream_mode">История+Поток</string>
-    <string name="libre_history_mode_caption">История — собственное значение датчика, сохраняется каждые 15 минут и отстаёт от потока примерно на 16 минут. Пока история за минуту не пришла, вместо неё используется поток.</string>
+    <string name="libre_history_mode_caption">Поток показывает текущие показания. История датчика записывается каждые 15 минут и поступает с задержкой около 16 минут. В комбинированных режимах первый источник — основной. Пока история не поступила, используется поток.</string>
     <string name="watch_forwarding_section">Через уведомления телефона</string>
     <string name="watch_forwarding_title">Пересылка уведомлений</string>
     <string name="watch_forwarding_standard">Стандартный Android</string>
@@ -3284,6 +3286,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     </plurals>
     <string name="nightscout_upload_sensor_start">Отправлять запуск сенсора</string>
     <string name="nightscout_upload_sensor_start_desc">Отправлять событие Sensor Start для каждого сенсора (возраст, тип и серийный номер)</string>
+
+    <!-- Glucifer setup and compact destination controls. -->
+    <string name="glucifer_data_title">Дополнительные данные</string>
+    <string name="glucifer_live_short">Отправлять изменения сразу</string>
+    <string name="glucifer_spacing_summary">Не менее %1$s между запросами</string>
+    <string name="glucifer_fallback_short">Проверка при отсутствии обновлений</string>
+    <string name="glucifer_spacing_short">Интервал фоновых запросов</string>
+    <string name="glucifer_help_install">1. В Home Assistant добавьте pannal/glucifer-ha в HACS как пользовательскую интеграцию. Установите её, перезапустите Home Assistant и добавьте Glucifer HA в разделе «Устройства и службы».</string>
+    <string name="glucifer_help_pair">2. Откройте настройки интеграции. Отсканируйте её QR-код здесь или вставьте полный URL подключения. Не передавайте этот URL другим.</string>
+    <string name="glucifer_help_test">3. Включите это назначение и отправьте тестовое сообщение. Проверьте значение в Home Assistant. Изменения сохраняются автоматически.</string>
+    <string name="glucifer_setup_guide">Открыть руководство</string>
     <string name="ican_calibration_marker">Калибровка (F6)</string>
     <string name="ican_calibration_status">Калибровка</string>
     <string name="ican_calibration_installed">Установлена</string>
@@ -3502,7 +3515,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="food_move_up">Переместить выше</string>
     <string name="food_move_down">Переместить ниже</string>
     <string name="scan_sensor_qr">Отсканируйте QR-код датчика</string>
-    <string name="spanish">Испанский</string>
     <string name="portuguese_portugal">Португальский (Португалия)</string>
     <string name="portuguese_brazil">Португальский (Бразилия)</string>
     <string name="floating_layout_reading">Показание</string>
@@ -3903,4 +3915,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_alarms_all_enabled">Включено для всех тревог</string>
     <string name="wear_alarms_some_enabled">%1$d из %2$d тревог</string>
     <string name="wear_alarms_phone_settings_desc">Пороги, расписание и включённые тревоги</string>
+    <string name="glucifer_journal_clear_title">Очистить дневник Home Assistant?</string>
+    <string name="glucifer_journal_clear_body">Синхронизация дневника остановится, а записи в Home Assistant будут удалены после следующего успешного подключения. Записи в Glucy сохранятся.</string>
+    <string name="glucifer_journal_clear_action">Очистить и остановить синхронизацию</string>
 </resources>

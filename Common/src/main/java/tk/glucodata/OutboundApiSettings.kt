@@ -9,6 +9,7 @@ import java.util.UUID
 
 @Keep
 object OutboundApiSettings {
+    const val PRESET_GLUCIFER = "glucifer"
     const val PRESET_CUSTOM_JSON = "custom_json"
     const val PRESET_TELEGRAM_BOT = "telegram_bot"
     const val PRESET_GLUCO_WATCH_VK = "glucowatch_vk"
@@ -120,8 +121,18 @@ object OutboundApiSettings {
         val lastMessageIdByRecipient: Map<String, Long> = emptyMap(),
         val lastSentAtMsByRecipient: Map<String, Long> = emptyMap(),
         val lastSentMgdlByRecipient: Map<String, Int> = emptyMap(),
-        val lastStaleAtMsByRecipient: Map<String, Long> = emptyMap()
+        val lastStaleAtMsByRecipient: Map<String, Long> = emptyMap(),
+        val gluciferFields: Set<String> = GluciferPayload.defaults,
+        val gluciferHistory: Boolean = false,
+        val gluciferMinIntervalSeconds: Int = 1,
+        val gluciferFallbackSeconds: Int = 3600,
+        val gluciferLiveBypass: Boolean = true,
+        val gluciferJournal: Boolean = false,
+        val gluciferJournalDays: Int = 7,
+        val gluciferJournalNotes: Boolean = false
     ) {
+        fun isGlucifer(): Boolean = normalizedPreset() == PRESET_GLUCIFER
+
         fun isSms(): Boolean = normalizedPreset() == PRESET_SMS
 
         fun normalizedPreset(): String = normalizePreset(preset)
@@ -166,6 +177,7 @@ object OutboundApiSettings {
         fun isReady(globalEnabled: Boolean = true): Boolean {
             if (!globalEnabled || !enabled) return false
             if (isSms()) return false
+            if (isGlucifer()) return GluciferSetup.parseQr(url) != null
             if (resolvedUrl().isBlank()) return false
             return when (normalizedPreset()) {
                 PRESET_TELEGRAM_BOT -> token.isNotBlank() && recipients().isNotEmpty() &&
@@ -179,6 +191,7 @@ object OutboundApiSettings {
 
         fun shouldSendForGlucose(mgdl: Int): Boolean {
             if (mgdl <= 0) return false
+            if (isGlucifer()) return true
             val low = triggerLowMgdl.coerceIn(1, 600)
             val high = triggerHighMgdl.coerceIn(1, 600)
             return when (normalizedTriggerMode()) {
@@ -208,7 +221,8 @@ object OutboundApiSettings {
             val oldDefaultName = defaultName(oldPreset)
             return copy(
                 preset = normalized,
-                url = if (url.isBlank() || url == oldDefaultUrl) defaultUrl(normalized, token) else url,
+                url = if (url.isBlank() || url == oldDefaultUrl ||
+                    (oldPreset != normalized && (isGlucifer() || normalized == PRESET_GLUCIFER))) defaultUrl(normalized, token) else url,
                 messageTemplate = if (messageTemplate.isBlank() || messageTemplate == oldDefaultTemplate) {
                     defaultTemplate(normalized)
                 } else {
@@ -252,13 +266,23 @@ object OutboundApiSettings {
     }
 
     @JvmStatic
-    fun save(context: Context = Applic.app, config: Config) {
+    fun save(context: Context = Applic.app, config: Config) = save(context, config, wakeGlucifer = true)
+
+    @Synchronized
+    internal fun onSettingsImported(context: Context) {
+        cachedConfig = null
+        GluciferSender.ensureRunning(context)
+    }
+
+    @Synchronized
+    private fun save(context: Context, config: Config, wakeGlucifer: Boolean) {
         val normalized = config.copy(enabled = true)
         cachedConfig = normalized
         prefs(context).edit()
             .putBoolean(KEY_ENABLED, true)
             .putString(KEY_DESTINATIONS_JSON, encodeDestinations(normalized.destinations).toString())
             .apply()
+        if (wakeGlucifer) runCatching { GluciferSender.ensureRunning(context) }
     }
 
     @JvmStatic
@@ -327,6 +351,7 @@ object OutboundApiSettings {
             PRESET_GLUCO_WATCH_VK -> "VK direct message"
             PRESET_VK_MESSAGES -> "VK text message"
             PRESET_SMS -> "Emergency SMS"
+            PRESET_GLUCIFER -> "Glucifer HA"
             else -> "Custom JSON webhook"
         }
 
@@ -346,7 +371,7 @@ object OutboundApiSettings {
     }
 
     fun recordAttempt(context: Context, destinationId: String, responseCode: Int, error: String?) {
-        updateDestination(context, destinationId) {
+        updateDestination(context, destinationId, wakeGlucifer = false) {
             it.copy(
                 lastAttemptAtMs = System.currentTimeMillis(),
                 lastResponseCode = responseCode,
@@ -357,7 +382,7 @@ object OutboundApiSettings {
 
     fun recordSuccess(context: Context, destinationId: String, responseCode: Int) {
         val now = System.currentTimeMillis()
-        updateDestination(context, destinationId) {
+        updateDestination(context, destinationId, wakeGlucifer = false) {
             it.copy(
                 lastAttemptAtMs = now,
                 lastSuccessAtMs = now,
@@ -433,10 +458,12 @@ object OutboundApiSettings {
         }
     }
 
+    @Synchronized
     fun updateDestination(
         context: Context,
         destinationId: String,
         persist: Boolean = true,
+        wakeGlucifer: Boolean = true,
         transform: (Destination) -> Destination
     ) {
         val config = load(context)
@@ -445,7 +472,7 @@ object OutboundApiSettings {
         }
         val updatedConfig = config.copy(destinations = updated)
         if (persist) {
-            save(context, updatedConfig)
+            save(context, updatedConfig, wakeGlucifer)
         } else {
             cachedConfig = updatedConfig
         }
@@ -505,7 +532,8 @@ object OutboundApiSettings {
             PRESET_TELEGRAM_BOT,
             PRESET_GLUCO_WATCH_VK,
             PRESET_VK_MESSAGES,
-            PRESET_SMS -> preset
+            PRESET_SMS,
+            PRESET_GLUCIFER -> preset
             else -> PRESET_CUSTOM_JSON
         }
 
@@ -571,6 +599,17 @@ object OutboundApiSettings {
                             "lastStaleAtMsByRecipient",
                             encodeLongMap(destination.lastStaleAtMsByRecipient)
                         )
+                        .apply {
+                            if (!destination.isGlucifer()) return@apply
+                            put("gluciferFields", JSONArray(destination.gluciferFields.sorted()))
+                            put("gluciferHistory", destination.gluciferHistory)
+                            put("gluciferMinIntervalSeconds", GluciferSendLimiter.interval(destination.gluciferMinIntervalSeconds))
+                            put("gluciferFallbackSeconds", GluciferSendLimiter.interval(destination.gluciferFallbackSeconds))
+                            put("gluciferLiveBypass", destination.gluciferLiveBypass)
+                            put("gluciferJournal", destination.gluciferJournal)
+                            put("gluciferJournalDays", destination.gluciferJournalDays.coerceIn(1, 90))
+                            put("gluciferJournalNotes", destination.gluciferJournalNotes)
+                        }
                 )
             }
         }
@@ -640,7 +679,18 @@ object OutboundApiSettings {
                 lastMessageIdByRecipient = decodeLongMap(item.optJSONObject("lastMessageIdByRecipient")),
                 lastSentAtMsByRecipient = decodeLongMap(item.optJSONObject("lastSentAtMsByRecipient")),
                 lastSentMgdlByRecipient = decodeIntMap(item.optJSONObject("lastSentMgdlByRecipient")),
-                lastStaleAtMsByRecipient = decodeLongMap(item.optJSONObject("lastStaleAtMsByRecipient"))
+                lastStaleAtMsByRecipient = decodeLongMap(item.optJSONObject("lastStaleAtMsByRecipient")),
+                gluciferHistory = item.optBoolean("gluciferHistory", false),
+                gluciferMinIntervalSeconds = GluciferSendLimiter.interval(item.optInt("gluciferMinIntervalSeconds", 1)),
+                gluciferFallbackSeconds = GluciferSendLimiter.interval(item.optInt("gluciferFallbackSeconds", 3600)),
+                gluciferLiveBypass = item.optBoolean("gluciferLiveBypass", true),
+                gluciferJournal = item.optBoolean("gluciferJournal", false),
+                gluciferJournalDays = item.optInt("gluciferJournalDays", 7).coerceIn(1, 90),
+                gluciferJournalNotes = item.optBoolean("gluciferJournalNotes", false),
+                gluciferFields = item.optJSONArray("gluciferFields")?.let { array ->
+                    (0 until array.length()).map { array.optString(it) }.toSet()
+                        .intersect(GluciferPayload.supported)
+                } ?: GluciferPayload.defaults
             )
         }
         return destinations.distinctBy { it.id.lowercase(Locale.US) }
@@ -676,6 +726,15 @@ object OutboundApiSettings {
             out[key] = obj.optInt(key, 0)
         }
         return out
+    }
+
+    internal fun observe(context: Context, onChange: (Config) -> Unit): () -> Unit {
+        val store = prefs(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            onChange(load(context))
+        }
+        store.registerOnSharedPreferenceChangeListener(listener)
+        return { store.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
     private fun prefs(context: Context) =

@@ -365,7 +365,6 @@
     <string name="sensor_reading_age_minutes">%1$d分</string>
     <string name="select_unit">选择单位</string>
     <string name="select_theme">选择主题</string>
-    <string name="select_language">选择语言</string>
     <string name="system_default">系统默认</string>
 
     <!-- Debug Settings Strings -->
@@ -435,6 +434,8 @@
     <string name="batch_code_label">批次代码 (10)</string>
     <string name="batch_code_supporting">标签上的第一个代码 (8-16 字符)，例如 %1$s</string>
     <string name="serial_number_label">序列号</string>
+    <string name="field_example">例如 %1$s</string>
+    <string name="field_read_only">只读</string>
     <string name="serial_number_supporting">第二个代码 (10-20 字符)，例如 %1$s</string>
     <string name="confirm">确认</string>
     <string name="enter_transmitter_code">输入发射器代码</string>
@@ -851,6 +852,8 @@
     <string name="libreview_active_desc">启用 LibreView 上传</string>
     <string name="libreview_config">LibreView</string>
     <string name="libreview_current">显示当前血糖</string>
+    <string name="libreview_current_desc">新读数可触发上传。</string>
+    <string name="libreview_current_history">无论开关是否开启，都会上传历史记录。</string>
     <string name="libreview_desc">与 Abbott LibreView 同步</string>
     <string name="libreview_email">电子邮件</string>
     <string name="libreview_get_account_id">获取账户ID</string>
@@ -1024,7 +1027,7 @@
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">背景不透明度</string>
-    <string name="calibrate_sensor_desc">输入以 %1$s 为单位的指尖血糖值以校准传感器</string>
+    <string name="calibrate_sensor_desc">输入指尖血糖值</string>
     <string name="calibrate_sensor_timing_note">进餐或使用胰岛素后 2 小时内避免校准。</string>
     <string name="calibration_with_mode">校准 (%1$s)</string>
     <string name="calibration_model_table_action">打开校准数据</string>
@@ -1089,7 +1092,6 @@
     <string name="disabled_calibrations_count">禁用校准：%1$d</string>
     <string name="disabled_count">已禁用：%1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">结束： %1$s</string>
     <string name="export_failed_with_error">导出失败：%1$s</string>
     <string name="gap_width_label">间隙宽度</string>
     <string name="glucose_with_unit">血糖（%1$s）</string>
@@ -1099,7 +1101,6 @@
     <string name="mirror_error_with_code">镜像错误 (%1$d)</string>
     <string name="new_calibration_with_mode">新校准 (%1$s)</string>
     <string name="selected_count">已选择 (%1$d)</string>
-    <string name="start_time_with_value">开始： %1$s</string>
     <string name="vertical_offset_dp">垂直偏移：%1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1184,8 +1185,6 @@
     <string name="size_label">尺寸</string>
     <string name="sp_value">%1$d sp</string>
     <string name="font_weight_label">字体粗细</string>
-    <string name="regular">常规</string>
-    <string name="medium">中等</string>
     <string name="DeviceList">设备列表</string>
     <string name="GlucoseMeter">血糖仪</string>
     <string name="GlucoseMeterList">血糖仪清单</string>
@@ -1195,14 +1194,12 @@
     <string name="Nightscouthelp">夜巡帮助</string>
     <string name="about">关于</string>
     <string name="active_positions_randomized">活跃职位（随机）</string>
-    <string name="active_time_range">活跃时间范围</string>
     <string name="add_custom_sound">添加自定义声音</string>
     <string name="addconnection">添加连接</string>
     <string name="adjust_sensor_readings">调整传感器读数</string>
     <string name="advancedAlarmshelp">高级警报帮助</string>
     <string name="aidex_probe_scanning">正在扫描 AiDex 设备…</string>
     <string name="alarmhelp">报警帮助</string>
-    <string name="alert_name_example">例如黎明现象</string>
     <string name="all_calibrations_cleared">所有校准均已清除</string>
     <string name="anchor">锚</string>
     <string name="api_secret_label">API秘密</string>
@@ -1254,7 +1251,6 @@
     <string name="disturbhelp">打扰帮助</string>
     <string name="dynamic_island_desc">停靠到相机切口</string>
     <string name="dynamic_island_mode">动态孤岛模式</string>
-    <string name="edit_alert">编辑提醒</string>
     <string name="edit_calibration_title">编辑校准</string>
     <string name="edit_connection">编辑连接</string>
     <string name="enable_bluetooth_first">首先启用蓝牙</string>
@@ -1308,7 +1304,6 @@
     <string name="model">型号</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">附近的许可</string>
-    <string name="new_custom_alert">新的自定义警报</string>
     <string name="newamount">新量</string>
     <string name="newlabelhelp">新标签帮助</string>
     <string name="nightnumhelp">Nightnum 帮助</string>
@@ -1395,7 +1390,6 @@
     <string name="test_alert">测试警报</string>
     <string name="text_alignment">文本对齐</string>
     <string name="this_action_can_be_undone">此操作可以撤消。</string>
-    <string name="threshold_mgdl">阈值（毫克/分升）</string>
     <string name="typography">字体与排版</string>
     <string name="unable_to_open_destination_file">无法打开目标文件</string>
     <string name="unable_to_open_source_file">无法打开源文件</string>
@@ -1604,7 +1598,7 @@
     <string name="mq_account_session_valid">会话有效</string>
     <string name="mq_account_session_invalid">会话无效</string>
     <string name="mq_manual_calibration_title">手动校准</string>
-    <string name="mq_manual_calibration_desc">仅在 Glucy 本地生效。输入一个 %1$s 单位的指尖血糖值。需要最近的 MQ 实时数据包。</string>
+    <string name="mq_manual_calibration_desc">校准仅在 Glucy 中生效。请输入指尖血糖值。需要最近的 MQ 实时读数</string>
     <string name="mq_follower_title">Glutec 关注</string>
     <string name="mq_follower_desc">通过厂商云端关注另一个 Glutec 账户。启用后，Glucy 会创建一个只读的关注传感器。</string>
     <string name="mq_follower_account_label">要关注的账户</string>
@@ -2024,6 +2018,26 @@
     <string name="haptic_profile_steady">稳定</string>
     <string name="haptic_profile_strong">强烈</string>
     <string name="haptic_profile_escalating">递增</string>
+    <string name="glucifer_delivery_failed">Glucifer HA 发送失败；等待重试</string>
+    <string name="glucifer_not_acknowledged">Glucifer HA 未确认数据；等待重试</string>
+    <string name="glucifer_qr_confirm">使用 %1$s 的接收器？</string>
+    <string name="glucifer_journal_help">创建、修改或删除胰岛素和碳水化合物条目时发送。关闭后，将在下次成功连接时清除 Home Assistant 中的日记。</string>
+    <string name="glucifer_journal_notes">包含备注和笔记条目</string>
+    <string name="glucifer_journal_failed">日记接收未确认</string>
+    <string name="glucifer_description">向 Home Assistant 发送所选数据</string>
+    <string name="glucifer_glucose_required">始终发送葡萄糖和测量时间。请在下方逐项选择其他数据和警报。</string>
+    <string name="glucifer_delta">葡萄糖变化（5 分钟）</string>
+    <string name="glucifer_rate">变化速率</string>
+    <string name="glucifer_raw">原始葡萄糖</string>
+    <string name="glucifer_auto">自动校准的葡萄糖</string>
+    <string name="glucifer_fallback_help">超过此时间没有成功发送实时更新时，检查数据变化。不会发送未变化的数据。</string>
+    <string name="glucifer_background_spacing_help">限制待发送后台数据的发送速度。不会触发定期更新。实时事件优先发送。</string>
+    <string name="glucifer_all_spacing_help">控制实时更新和后台请求之间的间隔。待发送的更新会等到此间隔结束。</string>
+    <string name="glucifer_all_spacing_title">所有请求之间的间隔</string>
+    <string name="glucifer_live_bypass_help">开启：新的血糖读数、日志更改和警报会及时发送，每秒最多一次。关闭：这些更新也遵守下方的请求间隔。</string>
+    <string name="glucifer_phone_battery">手机电量</string>
+    <string name="glucifer_sensor_id">传感器标识</string>
+    <string name="glucifer_sensor_generation">传感器代次</string>
     <string name="outbound_api_title">API 目标</string>
     <string name="outbound_api_desc">基于预设的聊天机器人和 Webhook 发送</string>
     <string name="outbound_api_settings_title">API 目标</string>
@@ -2031,11 +2045,12 @@
     <string name="outbound_api_destinations">目标</string>
     <string name="outbound_api_add_destination">添加目标</string>
     <string name="outbound_api_no_destinations">未添加目标</string>
+    <string name="outbound_api_empty_hint">将血糖读数发送到机器人或 webhook。</string>
     <string name="outbound_api_delete_destination_message">%1$s 将被移除。</string>
     <string name="outbound_api_destination_name">目标名称</string>
     <string name="outbound_api_preset_custom_json">自定义 Webhook</string>
     <string name="outbound_api_preset_telegram">Telegram 机器人</string>
-    <string name="outbound_api_preset_gluco_watch_vk">VK 私信</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · 精简 GV</string>
     <string name="outbound_api_preset_vk">VK 文本消息</string>
     <string name="outbound_api_provider">目标类型</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2051,35 +2066,24 @@
     <string name="outbound_api_headers">请求头</string>
     <string name="outbound_api_headers_placeholder">Authorization: Bearer token</string>
     <string name="outbound_api_message_template">消息模板</string>
-    <string name="outbound_api_template_desc">点按下方令牌即可插入。</string>
+    <string name="outbound_api_template_desc">点按下方令牌即可插入</string>
     <string name="outbound_api_insulin_tokens">胰岛素类型</string>
-    <string name="outbound_api_insulin_tokens_desc">每种启用的胰岛素类型都有对应的标记：上次剂量、时间、距今分钟数、剩余单位和今日总量。</string>
+    <string name="outbound_api_insulin_tokens_desc">每种启用的胰岛素类型都有对应的标记：上次剂量、时间、距今分钟数、剩余单位和今日总量</string>
     <string name="outbound_api_min_interval">最小间隔（分钟）</string>
-    <string name="outbound_api_min_interval_desc">0 会发送每个已接受的实时读数。</string>
-    <string name="outbound_api_trigger">触发条件</string>
-    <string name="outbound_api_change_trigger">更改</string>
-    <string name="outbound_api_trigger_always">每个已接受的读数</string>
-    <string name="outbound_api_trigger_always_desc">只使用重复和间隔限制。</string>
-    <string name="outbound_api_trigger_at_or_below">达到或低于低阈值</string>
-    <string name="outbound_api_trigger_at_or_below_desc">当血糖达到或低于低阈值时发送。</string>
-    <string name="outbound_api_trigger_at_or_above">达到或高于高阈值</string>
-    <string name="outbound_api_trigger_at_or_above_desc">当血糖达到或高于高阈值时发送。</string>
-    <string name="outbound_api_trigger_outside_range">超出低/高范围</string>
-    <string name="outbound_api_trigger_outside_range_desc">当血糖超出任一阈值时发送。</string>
-    <string name="outbound_api_trigger_low_threshold">低阈值（%1$s）</string>
-    <string name="outbound_api_trigger_high_threshold">高阈值（%1$s）</string>
-    <string name="outbound_api_trigger_summary_always">每个已接受的读数</string>
-    <string name="outbound_api_trigger_summary_low">达到或低于 %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_high">达到或高于 %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_range">达到或低于 %1$s，或达到或高于 %2$s %3$s</string>
+    <string name="outbound_api_min_interval_desc">输入 0 取消最短间隔限制</string>
+    <string name="outbound_api_trigger">发送条件</string>
+    <string name="outbound_api_trigger_summary_always">任意葡萄糖水平</string>
+    <string name="outbound_api_trigger_summary_low">达到或低于 %1$s</string>
+    <string name="outbound_api_trigger_summary_high">达到或高于 %1$s</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s 或 ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Telegram 气泡</string>
     <string name="outbound_api_bubble_refresh_title">就地刷新</string>
-    <string name="outbound_api_bubble_refresh_desc">在刷新窗口内编辑同一个气泡，而不是发布新消息。</string>
+    <string name="outbound_api_bubble_refresh_desc">在刷新窗口内编辑同一个气泡，而不是发布新消息</string>
     <string name="outbound_api_bubble_refresh_window">刷新窗口（分钟）</string>
     <string name="outbound_api_bubble_suppress_title">数值未变化时跳过</string>
-    <string name="outbound_api_bubble_suppress_desc">当最新读数与上次发送的数值相同时，不编辑气泡。</string>
+    <string name="outbound_api_bubble_suppress_desc">当最新读数与上次发送的数值相同时，不编辑气泡</string>
     <string name="outbound_api_bubble_stale_title">静默时显示错过读数消息</string>
-    <string name="outbound_api_bubble_stale_desc">如果新读数未及时到达，则发布过期或错过读数消息。</string>
+    <string name="outbound_api_bubble_stale_desc">如果新读数未及时到达，则发布过期或错过读数消息</string>
     <string name="outbound_api_bubble_stale_threshold">过期阈值（分钟）</string>
     <string name="outbound_api_bubble_missed_threshold">错过阈值（分钟）</string>
     <string name="outbound_api_decrease_value">减小数值</string>
@@ -2104,7 +2108,7 @@
     <string name="api_source_format_json">血糖 JSON</string>
     <string name="api_source_format_gluco_watch">VK 紧凑文本</string>
     <string name="api_source_poll_seconds">轮询间隔（秒）</string>
-    <string name="api_source_poll_seconds_desc">最少 30 秒。</string>
+    <string name="api_source_poll_seconds_desc">最少 30 秒</string>
     <string name="api_source_status_idle">API 源空闲</string>
     <string name="api_source_status_following">正在跟随 API 源</string>
     <string name="api_source_status_syncing">正在刷新 API 源</string>
@@ -2112,29 +2116,23 @@
     <string name="api_source_status_config_needed">输入源 URL</string>
     <string name="api_source_status_no_readings">还没有 API 读数</string>
     <string name="api_source_status_sync_failed">API 源同步失败</string>
-    <string name="outbound_api_preset_sheet_title">选择目标预设</string>
-    <string name="outbound_api_preset_custom_json_desc">将标准化血糖 JSON 通过 POST 发送到任意端点</string>
-    <string name="outbound_api_preset_telegram_desc">通过 Telegram Bot API 发送文本。URL 可指向中继服务</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">通过 VK 社区消息发送紧凑 GV 文本</string>
-    <string name="outbound_api_preset_vk_desc">通过 VK 社区消息发送可读血糖文本</string>
-    <string name="outbound_api_change_preset">更改</string>
-    <string name="outbound_api_telegram_recipient_help">使用数字 chat ID 或 @频道名。用户必须先启动机器人。</string>
-    <string name="outbound_api_vk_recipient_help">使用数字 VK 用户 ID 或 peer ID。每个接收者必须先给社区发消息。</string>
-    <string name="outbound_api_url_template_help">支持 {token}；如果无法访问 api.telegram.org，请使用中继 URL。</string>
-    <string name="api_source_preset">来源预设</string>
-    <string name="api_source_preset_sheet_title">选择来源预设</string>
+    <string name="outbound_api_telegram_recipient_help">使用数字 chat ID 或 @频道名。用户必须先启动机器人</string>
+    <string name="outbound_api_vk_recipient_help">使用数字 VK 用户 ID 或 peer ID。每个接收者必须先给社区发消息</string>
+    <string name="outbound_api_url_template_help">支持 {token}；如果无法访问 api.telegram.org，请使用中继 URL</string>
+    <string name="api_source_import_readings">导入读数</string>
+    <string name="api_source_preset">预设</string>
     <string name="api_source_preset_custom_json">自定义 JSON 端点</string>
-    <string name="api_source_preset_custom_json_desc">轮询返回标准化血糖 JSON 架构的 URL。</string>
+    <string name="api_source_preset_custom_json_desc">轮询返回标准化血糖 JSON 架构的 URL</string>
     <string name="api_source_preset_telegram">Telegram 机器人更新</string>
-    <string name="api_source_preset_telegram_desc">轮询 Telegram 机器人更新并导入 JSON 或紧凑 GV 读数。</string>
+    <string name="api_source_preset_telegram_desc">轮询 Telegram 机器人更新并导入 JSON 或紧凑 GV 读数</string>
     <string name="api_source_preset_vk_direct">VK 私信历史</string>
-    <string name="api_source_preset_vk_direct_desc">轮询 VK 消息并导入紧凑 GV 读数。</string>
+    <string name="api_source_preset_vk_direct_desc">轮询 VK 消息并导入紧凑 GV 读数</string>
     <string name="api_source_vk_token">VK 令牌</string>
     <string name="api_source_vk_sender_id">发送者或 peer ID</string>
-    <string name="api_source_vk_note">使用紧凑 VK 消息。超过 24 小时的消息可能消失。</string>
+    <string name="api_source_vk_note">使用紧凑 VK 消息。超过 24 小时的消息可能消失</string>
     <string name="api_source_telegram_token">Telegram 机器人令牌</string>
     <string name="api_source_telegram_chat_ids">允许的聊天 ID</string>
-    <string name="api_source_telegram_note">Telegram 最多保留机器人更新 24 小时。输入一个或多个允许导入机器人消息的聊天 ID/用户名。</string>
+    <string name="api_source_telegram_note">Telegram 最多保留机器人更新 24 小时。输入一个或多个允许导入机器人消息的聊天 ID/用户名</string>
     <string name="status_waiting_for_data">已连接，正在等待数据…</string>
     <string name="status_sensor_not_found">附近未找到传感器</string>
     <string name="status_auth_failed">认证失败</string>
@@ -2578,6 +2576,7 @@
     <string name="outbound_api_preset_sms">紧急短信</string>
     <string name="outbound_api_sms_removed">此应用不再发送短信。警报无人响应时，不会有人收到短信。可以删除此条目。</string>
     <string name="sms_contact_label">姓名（可选）</string>
+    <string name="sms_contact_invalid">请输入有效的电话号码</string>
 
     <!-- In-app updates (GitHub releases) -->
     <string name="app_updates_title">应用更新</string>
@@ -2616,7 +2615,7 @@
     <string name="app_updates_verifying_title">正在校验下载</string>
     <string name="app_updates_verifying_body">安装前检查签名与版本。</string>
     <string name="app_updates_ready_title">%1$s 已可安装</string>
-    <string name="app_updates_ready_body">Android 会请你确认。Glucy 将关闭并重新打开；传感器连接会自动恢复。</string>
+    <string name="app_updates_ready_body">Android 会请你确认</string>
     <string name="app_updates_up_to_date_title">你使用的已是最新版本</string>
     <string name="app_updates_last_checked">上次检查：%1$s</string>
     <string name="app_updates_never_checked">从未</string>
@@ -2702,6 +2701,7 @@
     </plurals>
     <string name="status_watch_reading">手表正在读取此传感器</string>
     <string name="return_sensor_to_phone">将传感器切回手机</string>
+    <string name="sibionics_v3_return_to_phone">更改 Adaptive V3 前，请将传感器切回手机并关闭自动切换。</string>
     <string name="clone_take_over_sensor">接管传感器</string>
     <string name="clone_return_sensor_to_sender">将传感器交还给发送端</string>
     <string name="wear_prediction_title">预测</string>
@@ -2801,6 +2801,8 @@
     <string name="quiet_window_select_end_time">静音至</string>
     <string name="sibionics_adaptive_v2">Adaptive V2（实验性）</string>
     <string name="sibionics_adaptive_v2_desc">独立的传感器状态估计，并给出可能范围</string>
+    <string name="sibionics_adaptive_v3">Adaptive V3（实验性，无厂商算法）</string>
+    <string name="sibionics_adaptive_v3_desc">带可能范围的开放物理模型</string>
     <string name="glucose_likely_range">可能范围</string>
     <string name="glucose_likely_range_value">可能范围 %1$s–%2$s</string>
     <string name="glucose_estimated">估计血糖</string>
@@ -3064,7 +3066,7 @@
     <string name="dexcom_share_warning">非官方接口：Dexcom 可能随时更改或封锁它。这不是医疗器械功能。</string>
     <string name="stream_history_mode">蓝牙+历史</string>
     <string name="history_stream_mode">历史+蓝牙</string>
-    <string name="libre_history_mode_caption">历史是传感器自身的数值，每 15 分钟保存一次，比蓝牙数据晚约 16 分钟。某一分钟的历史到达之前，以蓝牙数据代替。</string>
+    <string name="libre_history_mode_caption">蓝牙显示实时读数。传感器每 15 分钟记录一次历史数据，约 16 分钟后收到。组合模式中，第一项为主要数据源。历史数据到达前使用蓝牙读数。</string>
     <!-- Settings tab -->
     <string name="settings_section_display">显示</string>
     <string name="settings_section_sharing">共享</string>
@@ -3225,6 +3227,17 @@
     </plurals>
     <string name="nightscout_upload_sensor_start">发送传感器启动事件</string>
     <string name="nightscout_upload_sensor_start_desc">为每个传感器发送 Sensor Start 事件（使用时长、类型和序列号）</string>
+
+    <!-- Glucifer setup and compact destination controls. -->
+    <string name="glucifer_data_title">附加数据</string>
+    <string name="glucifer_live_short">立即发送变化</string>
+    <string name="glucifer_spacing_summary">请求间隔至少 %1$s</string>
+    <string name="glucifer_fallback_short">无更新时检查</string>
+    <string name="glucifer_spacing_short">后台请求间隔</string>
+    <string name="glucifer_help_install">1. 在 Home Assistant 中，将 pannal/glucifer-ha 作为自定义集成添加到 HACS。安装并重启后，在“设备与服务”中添加 Glucifer HA。</string>
+    <string name="glucifer_help_pair">2. 打开集成的配置页面。在此扫描二维码，或粘贴完整的连接 URL。请勿泄露此 URL。</string>
+    <string name="glucifer_help_test">3. 启用此目标并发送测试消息。在 Home Assistant 中检查数值。更改会自动保存。</string>
+    <string name="glucifer_setup_guide">打开设置指南</string>
     <string name="ican_calibration_marker">校准 (F6)</string>
     <string name="ican_calibration_status">校准</string>
     <string name="ican_calibration_installed">已安装</string>
@@ -3376,7 +3389,6 @@
     <string name="food_move_up">上移</string>
     <string name="food_move_down">下移</string>
     <string name="scan_sensor_qr">扫描传感器二维码</string>
-    <string name="spanish">西班牙语</string>
     <string name="portuguese_portugal">葡萄牙语（葡萄牙）</string>
     <string name="portuguese_brazil">葡萄牙语（巴西）</string>
     <string name="floating_layout_reading">读数</string>
@@ -3934,4 +3946,7 @@
     <string name="wear_alarms_all_enabled">已为所有警报开启</string>
     <string name="wear_alarms_some_enabled">%1$d / %2$d 项警报</string>
     <string name="wear_alarms_phone_settings_desc">阈值、时段和已启用的警报</string>
+    <string name="glucifer_journal_clear_title">清空 Home Assistant 日志？</string>
+    <string name="glucifer_journal_clear_body">停止同步日志，并在下次成功连接后清空 Home Assistant 中的日志记录。Glucy 中的记录将保留。</string>
+    <string name="glucifer_journal_clear_action">清空并停止同步</string>
 </resources>

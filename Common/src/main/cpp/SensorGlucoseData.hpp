@@ -788,7 +788,7 @@ public:
     if (!poll)
       return 0;
     const ptrdiff_t idx = poll - polls.data();
-    if (idx >= 0 && idx < (ptrdiff_t)polls.size())
+    if (idx >= 0 && static_cast<size_t>(idx) < std::min(polls.size(), rawpolls.size()))
       return rawpolls[idx].raw;
     return 0;
   }
@@ -866,6 +866,36 @@ public:
                      info && info->managedFamilyCode() == 9u ? size_t{32 * 24 * 60} : size_t{0}}),
                  static_cast<size_t>(std::numeric_limits<int32_t>::max())));
   }
+  // Ordinary Clone and read-only Watch Clone both write these native arrays
+  // from outside their current mapping. Reserve only the mobile receiver's
+  // poll arrays; Wear/other builds keep their original virtual-space budget.
+  static constexpr size_t externalPollReservation() {
+#if defined(__ANDROID__) && !defined(WEAROS)
+    return maxminutes;
+#else
+    return 0;
+#endif
+  }
+
+  bool refreshMirrorPollStorage() {
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+    const auto *info = getinfo();
+    if (!info) return false;
+    const size_t required = info->pollcount;
+    if (required <= pollStorageCapacity()) return true;
+    // The stream completion follows data, raw and temperature writes. Expose
+    // only backed ranges, and publish the poll array last: readers may already
+    // hold ScanData pointers, so none of these mappings can move.
+    const bool ready = rawpolls.refreshExternalGrowth(pathconcat(sensordir, "rawpolls.dat"), required) &&
+                       temppolls.refreshExternalGrowth(pathconcat(sensordir, "temppolls.dat"), required) &&
+                       polls.refreshExternalGrowth(pathconcat(sensordir, "polls.dat"), required);
+    if (!ready) {
+      LOGGER("Mirror poll range unavailable: required=%zu capacity=%zu\n", required, pollStorageCapacity());
+      return false;
+    }
+    return required <= pollStorageCapacity();
+  }
+
   size_t pollStorageCapacity() const {
     if (!polls.data() || !rawpolls.data() || !temppolls.data())
       return 0;
@@ -1811,7 +1841,8 @@ bool libreviewable() const {
                             uint32_t sensorStart = 0) {
     if ((wearDays != 10 && wearDays != 15) || sensorgegs.size() > sizeof(Info::siId))
       return false;
-    LOGGER("mkdatabaseDex %s payload length=%zu\n", sensordir.data(), sensorgegs.size());
+    LOGGER("mkdatabaseDex %s payload length=%zu\n",
+           dexcom::redactSensorPathForLog(sensordir).c_str(), sensorgegs.size());
     mkdir(sensordir.data(), 0700);
     pathconcat infoname(sensordir, infopdat);
     if (access(infoname, F_OK) != -1) {
@@ -1985,11 +2016,11 @@ private:
       : sensordir(sensordir), meminfo(sensordir, infopdat, sizeof(struct Info)),
         historydata(sensordir, "data.dat", initialHistoryBytes()),
         scansize(maxscansize()), scans(sensordir, "current.dat", scansize),
-        polls(sensordir, "polls.dat", pollStorageSize(minimumPollRecords)),
+        polls(sensordir, "polls.dat", pollStorageSize(minimumPollRecords), externalPollReservation()),
         rawpolls(sensordir, "rawpolls.dat",
-                 pollStorageSize(minimumPollRecords)),
+                 pollStorageSize(minimumPollRecords), externalPollReservation()),
         temppolls(sensordir, "temppolls.dat",
-                  pollStorageSize(minimumPollRecords)),
+                  pollStorageSize(minimumPollRecords), externalPollReservation()),
         trends(sensordir, trendsdat, scansize), specstart(spec),
         polluit(baseuit, "polls.dat"), rawpolluit(baseuit, "rawpolls.dat"),
         temppolluit(baseuit, "temppolls.dat"), infopath(baseuit, infopdat),
@@ -2004,10 +2035,12 @@ private:
 #endif
         ,
         sensorIndex(sensorindex) {
-    LOGGER("%p=SensorGlucoseData(%s)\n", this, baseuit.data());
+    LOGGER("%p=SensorGlucoseData(%s)\n", this,
+           dexcom::redactSensorPathForLog(baseuit).c_str());
     if (error()) {
-      LOGGER("SensorGlucoseData %s %s Error\n", sensordir.data(),
-             baseuit.data());
+      LOGGER("SensorGlucoseData %s %s Error\n",
+             dexcom::redactSensorPathForLog(sensordir).c_str(),
+             dexcom::redactSensorPathForLog(baseuit).c_str());
       return;
     }
     repairPollMetadata();
@@ -3330,10 +3363,10 @@ public:
     return 2;
   }
 
-  // Dexcom's native folder/roster identity ends in its four-byte pairing
-  // PIN (getDexPin). Omitting info.dat credentials alone cannot make that
-  // lane read-only. Do not send any part of it until identities are separated.
-  bool canShareWearCloneReadOnly() const { return !isDexcom(); }
+  // Watch Clone uses the same authenticated pairing trust model as ordinary
+  // phone-to-phone Clone; wearCloneMetadataParts still omits pairing keys,
+  // BLE addresses, and QR setup strings.
+  bool canShareWearCloneReadOnly() const { return true; }
 
   // Explicit read-only schema using existing info.dat offsets. Never send
   // the raw prefix/union/device address from an authenticated sensor. Sparse
@@ -3351,6 +3384,7 @@ public:
     safe.interval = src.interval;
     safe.pollstart = src.pollstart;
     safe.dupl = src.dupl;
+    safe.dexcom = src.dexcom;
     safe.days = src.days;
     safe.sibionics = src.sibionics;
     safe.lastLifeCountReceived = src.lastLifeCountReceived;
@@ -3469,7 +3503,9 @@ public:
                                              : startstreambuf + streamstart;
       time_t tim = fn->t;
       LOGGER("GLU: streamstart=%d streamend=%d %s %.1f (%d) dowith=%d %s",
-             streamstart, streamend, polluit.data(), fn->getmgdL() / convfactordL,
+             streamstart, streamend,
+             dexcom::redactSensorPathForLog(polluit).c_str(),
+             fn->getmgdL() / convfactordL,
              fn->getmgdL(), cmd, ctime(&tim));
 #endif
 

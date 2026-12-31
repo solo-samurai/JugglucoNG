@@ -269,6 +269,7 @@ fun ExpressiveSettingsScreen(
     val heartRateChartView by viewModel.heartRateChartView.collectAsStateWithLifecycle()
     val heartRateEnabled = heartRateChartView != HeartRateChartView.OFF
     val chartDotsEnabled = GlucoseChartDots.enabled
+    val restrictedState by tk.glucodata.RestrictedMode.state.collectAsStateWithLifecycle()
     val searchCandidates = remember(
         context, searchLocales, showLibre3, showLibreView, showDexcomShare, showClarity, showMqAccount, showOttaiSettings,
         showLibre2Identity, showAppTrend, nightscoutUploadMode, journalEnabled, journalQuickAddButton, showLumiflex, showSyai,
@@ -420,7 +421,6 @@ fun ExpressiveSettingsScreen(
     )
 
     // Restricted mode: the tab opens to the switch to full mode and a few safe settings.
-    val restrictedState by tk.glucodata.RestrictedMode.state.collectAsStateWithLifecycle()
     // Back to restricted with a full-mode dialog still open (the app came back after the
     // grace): close it. Theme stays, as it is open while restricted too; so does the
     // Language screen, which restricted mode keeps open.
